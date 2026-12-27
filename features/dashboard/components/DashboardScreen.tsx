@@ -145,34 +145,21 @@ export function DashboardScreen({ email, initial = null }: { email: string; init
 
       <LateStatusPills customersMonth={lateParts.customersMonth} debt={lateParts.debt} />
 
-      {/* Phones read it top to bottom in this order. On PC: the period cards on top, today's
-          money beside the debt card and shortcuts, then two columns that each stack their own
-          cards. One grid of shared rows left ~1,600px empty under a short list of today while
-          the right column went on (QA DEF-17). */}
+      {/* On PC: the period cards on top, then two columns that each stack their own cards
+          from the top (QA DEF-17). Rows shared across the columns left a gap under the
+          shorter card, first under the list of today, then under today's money.
+          On phones the column boxes are display: contents, so every card is an item of
+          the one grid and order-* keeps them in reading order. */}
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
-        <div className="lg:col-span-7 lg:row-start-2">
-          <MoneyHero stats={stats} error={messageOf(data?.today)} onRetry={refresh} />
-        </div>
-
-        <div className="lg:col-span-12 lg:row-start-1">
+        <div className="max-lg:order-2 lg:col-span-12">
           <LatePeriodCards today={lateParts.today} week={lateParts.week} month={lateParts.month} />
         </div>
 
-        <div className="grid grid-cols-1 content-start gap-4 lg:col-span-5 lg:col-start-8 lg:row-start-2">
-          <div className="empty:hidden">
-            {loading && <DebtSummarySkeleton />}
-            {debt && <DebtSummaryCard debt={debt} />}
-            {data && !data.unpaidRecords.ok && (
-              <Card tone="warning">
-                <ErrorState title="โหลดยอดค้างชำระไม่สำเร็จ" message={messageOf(data.unpaidRecords)} onRetry={refresh} />
-              </Card>
-            )}
+        <div className="contents lg:col-span-7 lg:flex lg:flex-col lg:gap-4">
+          <div className="max-lg:order-1">
+            <MoneyHero stats={stats} error={messageOf(data?.today)} onRetry={refresh} />
           </div>
-          <LateQuickLinks debt={lateParts.debt ?? null} />
-        </div>
-
-        <div className="grid grid-cols-1 content-start gap-4 lg:col-span-7 lg:row-start-3">
-          <Card as="section" aria-labelledby={listId}>
+          <Card as="section" aria-labelledby={listId} className="max-lg:order-5">
             <CardHeader id={listId} title={`รายการวันนี้${records.length ? ` (${records.length})` : ''}`}>
               <AppLink href="/add" className={buttonClassName({ variant: 'ghost' })}>
                 <Icon name="plus" />
@@ -215,13 +202,28 @@ export function DashboardScreen({ email, initial = null }: { email: string; init
               </>
             )}
           </Card>
-
-          <LateChartCard series={lateParts.series} today={day} error={lateParts.seriesError} onRetry={refresh} />
+          <div className="max-lg:order-6">
+            <LateChartCard series={lateParts.series} today={day} error={lateParts.seriesError} onRetry={refresh} />
+          </div>
         </div>
 
-        <div className="grid grid-cols-1 content-start gap-4 lg:col-span-5 lg:col-start-8 lg:row-start-3">
-          <LateTodaySplit stats={lateParts.stats} />
-          <LateCustomerBreakdownCard items={lateParts.customers} error={lateParts.customersError} onRetry={refresh} />
+        <div className="contents lg:col-span-5 lg:flex lg:flex-col lg:gap-4">
+          <div className="empty:hidden max-lg:order-3">
+            {loading && <DebtSummarySkeleton />}
+            {debt && <DebtSummaryCard debt={debt} />}
+            {data && !data.unpaidRecords.ok && (
+              <Card tone="warning">
+                <ErrorState title="โหลดยอดค้างชำระไม่สำเร็จ" message={messageOf(data.unpaidRecords)} onRetry={refresh} />
+              </Card>
+            )}
+          </div>
+          <LateQuickLinks debt={lateParts.debt ?? null} className="max-lg:order-4" />
+          <div className="max-lg:order-7">
+            <LateTodaySplit stats={lateParts.stats} />
+          </div>
+          <div className="max-lg:order-8">
+            <LateCustomerBreakdownCard items={lateParts.customers} error={lateParts.customersError} onRetry={refresh} />
+          </div>
         </div>
       </div>
 
