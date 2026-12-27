@@ -3,8 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { appError } from '@/lib/errors'
 import { ToastProvider } from '@/components/ui/Toast'
 import type { Expense, Record as AppRecord } from '@/types'
+import { RECORDS, forget } from '@/lib/data-store'
 
-const api = vi.hoisted(() => ({ updateEntry: vi.fn(), deleteEntry: vi.fn(), countVisitsByPlate: vi.fn() }))
+const api = vi.hoisted(() => ({ updateEntry: vi.fn(), deleteEntry: vi.fn(), countVisitsByPlate: vi.fn(), listCustomerNames: vi.fn() }))
 vi.mock('../api', () => api)
 vi.mock('@/lib/observability', () => ({ reportAppError: vi.fn() }))
 
@@ -37,6 +38,17 @@ describe('edit-mode rules', () => {
     const checked = checkIncomeEdit(draft)
     if (!checked.ok) throw new Error('valid')
     expect(incomePatch(record, draft, checked.data, record.created_at)).toEqual({ price: 200 })
+  })
+
+  it('keeps an older plate as typed unless the plate was changed (QA DEF-04)', () => {
+    const same = { ...incomeDraftFrom(record), note: 'ใหม่' }
+    const kept = checkIncomeEdit(same)
+    if (!kept.ok) throw new Error('valid')
+    expect(incomePatch(record, same, kept.data, record.created_at)).not.toHaveProperty('plate')
+    const changed = { ...incomeDraftFrom(record), plate: 'กข-9999' }
+    const next = checkIncomeEdit(changed)
+    if (!next.ok) throw new Error('valid')
+    expect(incomePatch(record, changed, next.data, record.created_at)).toMatchObject({ plate: 'กข9999' })
   })
 
   it('keeps a car type the catalogue no longer has', () => {
@@ -76,6 +88,8 @@ beforeEach(() => {
   api.updateEntry.mockReset().mockResolvedValue({ ok: true, data: undefined })
   api.deleteEntry.mockReset().mockResolvedValue({ ok: true, data: undefined })
   api.countVisitsByPlate.mockReset().mockResolvedValue({ ok: true, data: 0 })
+  api.listCustomerNames.mockReset().mockResolvedValue({ ok: true, data: ['วาโยคาร์เซ็นเตอร์', 'วาโย'] })
+  forget(RECORDS)
 })
 
 describe('EditRecordDialog', () => {
@@ -175,6 +189,16 @@ describe('EditRecordDialog', () => {
     })
     expect(api.deleteEntry).toHaveBeenCalledTimes(2)
     expect(screen.getByRole('status')).toHaveTextContent('ลบ กข 1234 ฿150 แล้ว')
+  })
+
+  it('offers names in use and points a rare spelling to the main one (QA DEF-02)', async () => {
+    renderDialog({ kind: 'income', row: { ...record, customer_name: 'วาโย' } })
+    const hint = await screen.findByRole('button', { name: 'ใช้ชื่อ วาโยคาร์เซ็นเตอร์' })
+    await act(async () => {
+      fireEvent.click(hint)
+    })
+    expect(screen.getByLabelText(/ลูกค้า \/ เต็นท์/)).toHaveValue('วาโยคาร์เซ็นเตอร์')
+    expect(screen.queryByRole('button', { name: /^ใช้ชื่อ/ })).not.toBeInTheDocument()
   })
 
   it('asks before throwing away unsaved changes', async () => {

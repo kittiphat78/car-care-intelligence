@@ -11,7 +11,7 @@ export interface IncomeDraft {
   plate: string
   carType: string | null
   brand: string | null
-  /** Digits only */
+  /** As typed in the money box: digits, maybe a decimal point (toMoney) */
   price: string
   paymentStatus: PaymentStatus
   customerName: string
@@ -20,7 +20,7 @@ export interface IncomeDraft {
 
 export interface ExpenseDraft {
   title: string
-  /** Digits only */
+  /** As typed in the money box: digits, maybe a decimal point (toMoney) */
   amount: string
   note: string
 }
@@ -38,8 +38,8 @@ export const EMPTY_INCOME: IncomeDraft = {
 
 export const EMPTY_EXPENSE: ExpenseDraft = { title: '', amount: '', note: '' }
 
-/** Expense shortcuts (same eight as v1) */
-export const EXPENSE_PRESETS = ['ค่าน้ำยา', 'ค่าแรง', 'ค่าข้าว', 'ค่าเช่า', 'ค่าไฟ', 'ค่าน้ำ', 'ค่าขยะ', 'อุปกรณ์'] as const
+/** Expense shortcuts: v1's eight plus fuel, which was filed under other titles (QA SUG-02) */
+export const EXPENSE_PRESETS = ['ค่าน้ำยา', 'ค่าแรง', 'ค่าข้าว', 'ค่าน้ำมัน', 'ค่าเช่า', 'ค่าไฟ', 'ค่าน้ำ', 'ค่าขยะ', 'อุปกรณ์'] as const
 
 /** DOM ids of the fields, in screen order (used by the error summary and focus) */
 export const INCOME_FIELDS = [
@@ -78,8 +78,17 @@ function collect(fields: FieldList, issues: ReadonlyArray<{ path: PropertyKey[];
   return fields.flatMap((f) => (byKey.has(f.key) ? [{ id: f.id, label: f.label, message: byKey.get(f.key)! }] : []))
 }
 
+/**
+ * A plate as records store it: upper case, without spaces or dashes, so "กล 6166",
+ * "กล-6166" and "กล6166" are one car for search and the regular-customer count
+ * (QA DEF-04, owner 2026-12-20). Older records keep what was typed.
+ */
+export function recordPlate(input: string): string {
+  return input.trim().toUpperCase().replace(/[\s-]/g, '')
+}
+
 export function checkIncome(draft: IncomeDraft) {
-  const parsed = newIncomeSchema.safeParse({ ...draft, carType: draft.carType ?? '' })
+  const parsed = newIncomeSchema.safeParse({ ...draft, plate: recordPlate(draft.plate), carType: draft.carType ?? '' })
   return parsed.success
     ? ({ ok: true, data: parsed.data } as const)
     : ({ ok: false, errors: collect(INCOME_FIELDS, parsed.error.issues) } as const)
@@ -95,6 +104,34 @@ export function checkExpense(draft: ExpenseDraft) {
 /** Unpaid with no name ends up under "ลูกค้าทั่วไป" and is hard to collect: warn (UF-REC-01 D1) */
 export function needsNameWarning(draft: IncomeDraft): boolean {
   return draft.paymentStatus === 'unpaid' && draft.customerName.trim() === ''
+}
+
+/** Above this an income price is asked about before saving (owner, 2026-12-20) */
+export const HIGH_PRICE = 20_000
+
+/**
+ * A price worth a second look before it is saved (QA DEF-05): ฿0 (a free job, or a
+ * price not typed) or more than HIGH_PRICE (a zero too many). Null when it looks normal.
+ */
+export function unusualPrice(price: number): 'zero' | 'high' | null {
+  if (price === 0) return 'zero'
+  return price > HIGH_PRICE ? 'high' : null
+}
+
+// ── Recent prices (QA SUG-01) ────────────────────────────────────────────────
+// The last prices used on this device for a job type and car type, offered as quick picks.
+
+export const RECENT_PRICE_COUNT = 3
+
+export type RecentPrices = { readonly [key: string]: readonly number[] }
+
+export const recentPriceKey = (type: RecordType, carType: string | null) => `${type}:${carType ?? ''}`
+
+/** `price` first, without repeats, at most RECENT_PRICE_COUNT per key; ฿0 is not kept */
+export function withRecentPrice(prices: RecentPrices, key: string, price: number): RecentPrices {
+  if (!(price > 0)) return prices
+  const list = [price, ...(prices[key] ?? []).filter((p) => p !== price)].slice(0, RECENT_PRICE_COUNT)
+  return { ...prices, [key]: list }
 }
 
 export interface SaveContext {
@@ -204,7 +241,7 @@ export function editedCreatedAt(stored: string, day: string, time: string): stri
 
 /** Edits are checked with the v1 edit rule: an old record may have no car type */
 export function checkIncomeEdit(draft: IncomeDraft) {
-  const parsed = incomeSchema.safeParse(draft)
+  const parsed = incomeSchema.safeParse({ ...draft, plate: recordPlate(draft.plate) })
   return parsed.success
     ? ({ ok: true, data: parsed.data } as const)
     : ({ ok: false, errors: collect(INCOME_FIELDS, parsed.error.issues) } as const)
@@ -224,9 +261,11 @@ export function incomePatch(original: AppRecord, draft: IncomeDraft, data: Check
   const brandName = draft.brand
     ? CAR_BRANDS.find((b) => b.id === draft.brand)!.name
     : brandIdOf(storedBrand) === null ? storedBrand : ''
+  // An older record keeps its plate as typed ("กล 6166") unless the plate itself was changed
+  const plate = recordPlate(original.plate ?? '') === data.plate ? original.plate : data.plate
   return changedFields<EntryPatch>(original, {
     type: data.type,
-    plate: data.plate.toUpperCase(),
+    plate,
     price: data.price,
     customer_name: data.customerName,
     payment_status: data.paymentStatus,

@@ -46,11 +46,26 @@ describe('topCustomers (D-04)', () => {
       'month',
       2,
     )
-    // Total 1,000: the two biggest named customers, then the general customer last
+    // Total 1,000: the two biggest named customers, the rest summed, then the general customer last
     expect(rows.map((r) => [r.name, r.percent])).toEqual([
       ['B', 40],
       ['C', 20],
+      ['อื่น ๆ (1 ราย)', 10],
       ['ลูกค้าทั่วไป', 30],
+    ])
+  })
+
+  it('sums the customers below the top ones in one row, so the shares add up (QA DEF-13)', () => {
+    const rows = topCustomers(
+      [item('A', 100), item('B', 400), item('ลูกค้าทั่วไป', 300), item('C', 120), item('D', 80)],
+      'month',
+      2,
+    )
+    expect(rows.map((r) => [r.name, r.total, r.percent])).toEqual([
+      ['B', 400, 40],
+      ['C', 120, 12],
+      ['อื่น ๆ (2 ราย)', 180, 18],
+      ['ลูกค้าทั่วไป', 300, 30],
     ])
   })
 

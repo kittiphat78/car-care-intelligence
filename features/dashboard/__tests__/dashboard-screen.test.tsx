@@ -15,7 +15,7 @@ const channel = { on: () => channel, subscribe: () => channel }
 vi.mock('@/lib/supabase', () => ({ supabase: { channel: () => channel, removeChannel: vi.fn() } }))
 vi.mock('@/hooks/useWeather', () => ({ useWeather: () => ({ data: null, refetch: vi.fn(), isRefetching: false }) }))
 vi.mock('@/lib/observability', () => ({ reportAppError: vi.fn() }))
-vi.mock('@/features/records/api', () => ({ getEntry: vi.fn(), updateEntry: vi.fn(), deleteEntry: vi.fn(), countVisitsByPlate: vi.fn() }))
+vi.mock('@/features/records/api', () => ({ getEntry: vi.fn(), updateEntry: vi.fn(), deleteEntry: vi.fn(), countVisitsByPlate: vi.fn(), listCustomerNames: vi.fn().mockResolvedValue({ ok: true, data: [] }) }))
 
 const load = vi.hoisted(() => ({ loadDashboard: vi.fn() }))
 vi.mock('../api', () => load)

@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react'
 import { Button, buttonClassName } from '@/components/ui/Button'
 import { Dialog } from '@/components/ui/Dialog'
 import { Icon } from '@/components/ui/Icon'
+import { Skeleton } from '@/components/ui/Skeleton'
 import { matchDebtGroup, primaryPhone } from '../logic'
 import type { Customer } from '../types'
 import { CallActions, CallLink } from './CallButton'
@@ -19,14 +20,19 @@ export interface DebtContactProps {
   plates: readonly string[]
   /** The directory; null while it loads or when it failed (then nothing is shown) */
   customers: readonly Customer[] | null
+  /** The directory is still on its way: hold the button's place */
+  loading?: boolean
   /** No customer found: add one from this card */
   onAdd: () => void
 }
 
-export function DebtContact({ name, plates, customers, onAdd }: DebtContactProps) {
+export function DebtContact({ name, plates, customers, loading = false, onAdd }: DebtContactProps) {
   const [picking, setPicking] = useState(false)
   const matches = useMemo(() => (customers ? matchDebtGroup(customers, { name, plates }) : []), [customers, name, plates])
-  if (!customers) return null
+  // A named card always gets a button (call or add), so its place is kept while the
+  // directory loads: it appeared a moment later and pushed "เคลียร์ยอด" down as it was
+  // being tapped (QA DEF-03). The unnamed card may get none, so it keeps no place.
+  if (!customers) return loading && name ? <Skeleton className="h-12 w-full rounded-md" /> : null
 
   // Not in the directory yet (AC-10-3); the unnamed group has nobody to add
   if (matches.length === 0) {

@@ -6,7 +6,7 @@ import { ToastProvider } from '@/components/ui/Toast'
 const router = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }))
 vi.mock('next/navigation', () => ({ useRouter: () => router, usePathname: () => '/add', useSearchParams: () => new URLSearchParams() }))
 
-const api = vi.hoisted(() => ({ createIncome: vi.fn(), createExpense: vi.fn(), countVisitsByPlate: vi.fn() }))
+const api = vi.hoisted(() => ({ createIncome: vi.fn(), createExpense: vi.fn(), countVisitsByPlate: vi.fn(), listCustomerNames: vi.fn() }))
 vi.mock('../api', () => api)
 vi.mock('@/lib/observability', () => ({ reportAppError: vi.fn() }))
 const customersApi = vi.hoisted(() => ({ listCustomers: vi.fn(), saveCustomer: vi.fn(), deleteCustomer: vi.fn(), getCustomer: vi.fn() }))
@@ -17,6 +17,7 @@ vi.mock('@/features/dashboard/hooks', () => dashboard)
 import { ExpenseEditor, IncomeEditor } from '../components/RecordEditor'
 import { clearOutbox, outboxItems, restoreDraft } from '../outbox'
 import { forgetCustomers } from '@/features/customers/memory'
+import { RECORDS, forget } from '@/lib/data-store'
 import { plateCore, plateKey } from '@/features/customers/logic'
 import type { Customer } from '@/features/customers/types'
 
@@ -66,6 +67,8 @@ beforeEach(() => {
   api.createIncome.mockReset().mockResolvedValue({ ok: true, data: undefined })
   api.createExpense.mockReset().mockResolvedValue({ ok: true, data: undefined })
   api.countVisitsByPlate.mockReset().mockResolvedValue({ ok: true, data: 0 })
+  api.listCustomerNames.mockReset().mockResolvedValue({ ok: true, data: ['วาโยคาร์เซ็นเตอร์', 'วาโย'] })
+  forget(RECORDS)
   sessionStorage.clear()
   localStorage.clear()
   customersApi.listCustomers.mockReset().mockResolvedValue({ ok: true, data: [tent] })
@@ -94,10 +97,10 @@ describe('IncomeEditor', () => {
     await press('บันทึก')
     expect(api.createIncome).toHaveBeenCalledOnce()
     const row = api.createIncome.mock.calls[0][0]
-    expect(row).toMatchObject({ type: 'wash', plate: 'กข 1234', price: 150, payment_status: 'paid', created_by: 'user-1' })
+    expect(row).toMatchObject({ type: 'wash', plate: 'กข1234', price: 150, payment_status: 'paid', created_by: 'user-1' })
     expect(row).not.toHaveProperty('seq_number')
     expect(router.push).toHaveBeenCalledWith('/')
-    expect(screen.getByRole('status')).toHaveTextContent('บันทึก กข 1234 ฿150 แล้ว')
+    expect(screen.getByRole('status')).toHaveTextContent('บันทึก กข1234 ฿150 แล้ว')
     // The dashboard's data starts loading once the database has the row (ADR-29, ADR-30)
     expect(dashboard.loadTodayDashboard).toHaveBeenCalledOnce()
     expect(dashboard.loadTodayDashboard.mock.invocationCallOrder[0]).toBeGreaterThan(api.createIncome.mock.invocationCallOrder[0])
@@ -138,7 +141,7 @@ describe('IncomeEditor', () => {
     fireEvent.change(screen.getByLabelText(/ป้ายทะเบียน/), { target: { value: 'กข 5678' } })
     fireEvent.change(screen.getByLabelText(/ราคา \(บาท\)/), { target: { value: '200' } })
     await press('บันทึกแล้วทำต่อ')
-    expect(api.createIncome.mock.calls.map((c) => c[0].plate)).toEqual(['กข 1234', 'กข 5678'])
+    expect(api.createIncome.mock.calls.map((c) => c[0].plate)).toEqual(['กข1234', 'กข5678'])
   })
 
   it('moves on at once and says when the database has it (ADR-30)', async () => {
@@ -149,11 +152,11 @@ describe('IncomeEditor', () => {
     await press('บันทึก')
     // Gone to the dashboard before the database answered; the row is on its way
     expect(router.push).toHaveBeenCalledWith('/')
-    expect(outboxItems().map((i) => [i.table === 'records' ? i.row.plate : i.row.title, i.status])).toEqual([['กข 1234', 'sending']])
-    expect(screen.queryByText(/บันทึก กข 1234 ฿150 แล้ว/)).toBeNull()
+    expect(outboxItems().map((i) => [i.table === 'records' ? i.row.plate : i.row.title, i.status])).toEqual([['กข1234', 'sending']])
+    expect(screen.queryByText(/บันทึก กข1234 ฿150 แล้ว/)).toBeNull()
     await act(async () => finish({ ok: true, data: undefined }))
     expect(outboxItems()[0].status).toBe('sent')
-    expect(screen.getByRole('status')).toHaveTextContent('บันทึก กข 1234 ฿150 แล้ว')
+    expect(screen.getByRole('status')).toHaveTextContent('บันทึก กข1234 ฿150 แล้ว')
   })
 
   it('a network failure keeps the row as "ยังไม่ส่ง" and sends it again with the same request id (AC-35-1)', async () => {
@@ -163,7 +166,7 @@ describe('IncomeEditor', () => {
     await press('บันทึก')
     expect(outboxItems()[0].status).toBe('unsent')
     const toast = screen.getByRole('alert')
-    expect(toast).toHaveTextContent('ส่ง กข 1234 ไม่ได้ ไม่มีสัญญาณ')
+    expect(toast).toHaveTextContent('ส่ง กข1234 ไม่ได้ ไม่มีสัญญาณ')
 
     await act(async () => {
       fireEvent.click(within(toast).getByRole('button', { name: 'ส่งอีกครั้ง' }))
@@ -181,7 +184,7 @@ describe('IncomeEditor', () => {
     await press('บันทึก')
     expect(outboxItems()).toEqual([])
     const toast = screen.getByRole('alert')
-    expect(toast).toHaveTextContent('บันทึก กข 1234 ไม่สำเร็จ')
+    expect(toast).toHaveTextContent('บันทึก กข1234 ไม่สำเร็จ')
     fireEvent.click(within(toast).getByRole('button', { name: 'กลับไปแก้' }))
     expect(router.push).toHaveBeenLastCalledWith('/add')
     unmount()
@@ -211,6 +214,94 @@ describe('IncomeEditor', () => {
     await press('บันทึกโดยไม่ใส่ชื่อ')
     expect(api.createIncome).toHaveBeenCalledOnce()
     expect(api.createIncome.mock.calls[0][0]).toMatchObject({ payment_status: 'unpaid', customer_name: '' })
+  })
+
+  it('saves "1500.00" as ฿1,500 and refuses satang instead of joining the digits (QA DEF-01)', async () => {
+    renderIncome()
+    fillIncome()
+    const price = screen.getByLabelText(/ราคา \(บาท\)/)
+    // While typing the box shows exactly what was typed, point included
+    fireEvent.focus(price)
+    fireEvent.change(price, { target: { value: '250.50' } })
+    expect(price).toHaveValue('250.50')
+    fireEvent.blur(price)
+    await press('บันทึก')
+    expect(api.createIncome).not.toHaveBeenCalled()
+    expect(screen.getByRole('alert')).toHaveTextContent('ใส่เป็นบาทเต็ม ไม่มีสตางค์')
+
+    fireEvent.change(price, { target: { value: '1500.00' } })
+    await press('บันทึก')
+    expect(api.createIncome).toHaveBeenCalledOnce()
+    expect(api.createIncome.mock.calls[0][0]).toMatchObject({ price: 1500 })
+  })
+
+  it('asks before saving ฿0 or an unusually high price; "แก้ราคา" goes back to the price (QA DEF-05)', async () => {
+    renderIncome()
+    fillIncome()
+    const price = screen.getByLabelText(/ราคา \(บาท\)/)
+    fireEvent.change(price, { target: { value: '150000' } })
+    await press('บันทึก')
+    const dialog = screen.getByRole('alertdialog', { name: 'ยืนยันราคา ฿150,000?' })
+    expect(dialog).toHaveTextContent('เกิน ฿20,000')
+    expect(api.createIncome).not.toHaveBeenCalled()
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole('button', { name: 'แก้ราคา' }))
+      await new Promise((r) => requestAnimationFrame(r))
+    })
+    expect(price).toHaveFocus()
+
+    fireEvent.change(price, { target: { value: '0' } })
+    await press('บันทึก')
+    expect(screen.getByRole('alertdialog', { name: 'ยืนยันราคา ฿0?' })).toBeInTheDocument()
+    await press('บันทึก ฿0')
+    expect(api.createIncome).toHaveBeenCalledOnce()
+    expect(api.createIncome.mock.calls[0][0]).toMatchObject({ price: 0 })
+  })
+
+  it('asks about a missing name first, then about the price', async () => {
+    renderIncome()
+    fillIncome()
+    fireEvent.change(screen.getByLabelText(/ราคา \(บาท\)/), { target: { value: '25050' } })
+    fireEvent.click(screen.getByRole('radio', { name: 'ค้างชำระ' }))
+    await press('บันทึก')
+    await press('บันทึกโดยไม่ใส่ชื่อ')
+    expect(api.createIncome).not.toHaveBeenCalled()
+    await press('บันทึก ฿25,050')
+    expect(api.createIncome).toHaveBeenCalledOnce()
+  })
+
+  it('offers the last prices used for the same job and car type (QA SUG-01)', async () => {
+    renderIncome()
+    fillIncome()
+    await press('บันทึกแล้วทำต่อ')
+    expect(api.createIncome).toHaveBeenCalledOnce()
+    // Job and car type are kept by "บันทึกแล้วทำต่อ"; the price is empty again
+    const picks = screen.getByRole('group', { name: 'ราคาที่ใช้ล่าสุด' })
+    fireEvent.click(within(picks).getByRole('button', { name: '฿150' }))
+    expect(screen.getByLabelText(/ราคา \(บาท\)/)).toHaveValue('150')
+    expect(within(picks).getByRole('button', { name: '฿150' })).toHaveAttribute('aria-pressed', 'true')
+    // Another car type has its own prices
+    fireEvent.click(screen.getByRole('radio', { name: 'SUV / MPV' }))
+    expect(screen.queryByRole('group', { name: 'ราคาที่ใช้ล่าสุด' })).not.toBeInTheDocument()
+  })
+
+  it('saves the plate without spaces or dashes, so search and the visit count find it (QA DEF-04)', async () => {
+    renderIncome()
+    fillIncome()
+    fireEvent.change(screen.getByLabelText(/ป้ายทะเบียน/), { target: { value: 'กล-61 66' } })
+    await press('บันทึก')
+    expect(api.createIncome.mock.calls[0][0]).toMatchObject({ plate: 'กล6166' })
+  })
+
+  it('suggests names already on records and points a short name to the one in use (QA DEF-02)', async () => {
+    renderIncome()
+    fireEvent.click(screen.getByRole('button', { name: 'เพิ่มชื่อลูกค้า' }))
+    const field = screen.getByLabelText(/ลูกค้า \/ เต็นท์/)
+    await waitFor(() => expect(document.querySelector(`#${CSS.escape(field.getAttribute('list') ?? '')} option[value="วาโยคาร์เซ็นเตอร์"]`)).not.toBeNull())
+    fireEvent.change(field, { target: { value: 'วาโย' } })
+    await press('ใช้ชื่อ วาโยคาร์เซ็นเตอร์')
+    expect(field).toHaveValue('วาโยคาร์เซ็นเตอร์')
+    expect(screen.queryByRole('button', { name: /^ใช้ชื่อ/ })).not.toBeInTheDocument()
   })
 
   it('keeps a draft through a reload and can clear it (AC-12-1)', async () => {
@@ -243,7 +334,7 @@ describe('IncomeEditor', () => {
       await vi.advanceTimersByTimeAsync(700)
     })
     expect(screen.getByText(/ลูกค้าประจำ · ครั้งที่ 3/)).toBeInTheDocument()
-    expect(api.countVisitsByPlate).toHaveBeenCalledWith('กข 1234')
+    expect(api.countVisitsByPlate).toHaveBeenCalledWith('กข1234')
   })
 
   it('Enter in a field moves to the next field and never saves (interaction-specifications §2)', async () => {
@@ -294,7 +385,7 @@ describe('text typed before the page is ready (D-08)', () => {
     expect(screen.getByLabelText(/ป้ายทะเบียน/)).toHaveValue('กข 1234')
     expect(screen.getByLabelText(/ราคา \(บาท\)/)).toHaveValue('1,200')
     await press('บันทึก')
-    expect(api.createIncome.mock.calls[0][0]).toMatchObject({ plate: 'กข 1234', price: 1200 })
+    expect(api.createIncome.mock.calls[0][0]).toMatchObject({ plate: 'กข1234', price: 1200 })
   })
 
   it('wins over an older draft, which still fills the other fields', async () => {

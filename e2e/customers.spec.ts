@@ -202,7 +202,7 @@ test('/add names the customer of a plate; the debts card calls them (US-11, US-1
   const { prefix, name, n } = testData(info)
   const plate = `${info.project.name === 'phone' ? 'ฮซ' : 'ฮฌ'} ${n}`
   await removeLeftovers(prefix)
-  await removeRecords(plate)
+  await removeRecords(plate.replace(' ', ''))
   await signIn(page, '/customers')
 
   // A customer with a number and a car
@@ -233,15 +233,18 @@ test('/add names the customer of a plate; the debts card calls them (US-11, US-1
   await expect(card.getByRole('link', { name: `โทร 080-000-0001 ${name}` })).toHaveAttribute('href', 'tel:0800000001')
   await expectAccessible(page, info, 'debts with call buttons')
 
-  await removeRecords(plate.replace(' ', '-'))
+  // Saved without the dash (QA DEF-04)
+  await removeRecords(plate.replace(' ', ''))
   await removeLeftovers(prefix)
 })
 
 test('"บันทึกเป็นลูกค้า" after saving a job keeps the name and plate (US-13)', async ({ page }, info) => {
   const { prefix, name, n } = testData(info)
   const plate = `${info.project.name === 'phone' ? 'ฮญ' : 'ฮฐ'} ${n}`
+  // Records keep plates without spaces (QA DEF-04)
+  const saved = plate.replace(' ', '')
   await removeLeftovers(prefix)
-  await removeRecords(plate)
+  await removeRecords(saved)
   await signIn(page, '/add')
 
   await page.getByLabel(/^ป้ายทะเบียน/).fill(plate)
@@ -250,19 +253,19 @@ test('"บันทึกเป็นลูกค้า" after saving a job keep
   await page.getByRole('button', { name: 'เพิ่มชื่อลูกค้า' }).click()
   await page.getByLabel(/^ลูกค้า \/ เต็นท์/).fill(name)
   await page.getByRole('button', { name: 'บันทึกแล้วทำต่อ' }).click()
-  const toast = page.getByRole('status').filter({ hasText: `บันทึก ${plate} ฿120 แล้ว` })
+  const toast = page.getByRole('status').filter({ hasText: `บันทึก ${saved} ฿120 แล้ว` })
   await toast.getByRole('button', { name: 'บันทึกเป็นลูกค้า' }).click()
 
   const form = page.getByRole('dialog', { name: 'เพิ่มลูกค้า' })
   await expect(form.getByRole('textbox', { name: /ชื่อลูกค้า/ })).toHaveValue(name)
-  await expect(form.getByRole('textbox', { name: 'ทะเบียน' })).toHaveValue(plate)
+  await expect(form.getByRole('textbox', { name: 'ทะเบียน' })).toHaveValue(saved)
   await form.getByRole('textbox', { name: 'เบอร์', exact: true }).fill('080-000-0002')
   await form.getByRole('button', { name: 'บันทึก', exact: true }).click()
   await expect(page.getByRole('status').filter({ hasText: `เพิ่มลูกค้า ${name} แล้ว` })).toBeVisible()
   await expect(form).toHaveCount(0)
   await expect(page).toHaveURL(/\/add/)
 
-  await removeRecords(plate)
+  await removeRecords(saved)
   await removeLeftovers(prefix)
 })
 

@@ -90,11 +90,18 @@ function inRange(createdAt: string, from: string, to: string): boolean {
 
 const has = (text: string | null | undefined, q: string) => (text ?? '').toLowerCase().includes(q)
 
+/** Plates without spaces, dots or dashes: "กล 6166" and "กล-6166" find "กล6166" and back (QA DEF-04) */
+const plateText = (text: string | null | undefined) => (text ?? '').toLowerCase().replace(/[\s.-]/g, '')
+const hasPlate = (plate: string | null | undefined, q: string) => {
+  const key = plateText(q)
+  return key !== '' && plateText(plate).includes(key)
+}
+
 export function filterIncome(records: readonly AppRecord[], f: HistoryFilters): AppRecord[] {
   const q = f.q.trim().toLowerCase()
   return inMonth(records, f.month).filter(
     (r) =>
-      (!q || has(r.plate, q) || has(r.customer_name, q) || has(r.services?.[2], q)) &&
+      (!q || hasPlate(r.plate, q) || has(r.customer_name, q) || has(r.services?.[2], q)) &&
       (f.job === 'all' || r.type === f.job) &&
       inRange(r.created_at, f.from, f.to),
   )
@@ -164,6 +171,44 @@ export function groupByDay<T extends Row>(rows: readonly T[]): DayGroup<T>[] {
     }
   })
 }
+
+/** Rows a list shows at first and adds each time "แสดงเพิ่ม" is pressed (QA DEF-14) */
+export const ROWS_STEP = 100
+
+/**
+ * The first whole days of `groups` that hold at least `limit` rows, so a day is never cut
+ * in two under its total. A year has ~1,000 rows: drawn at once, the page scrolled for
+ * ever and was slow to open on phones (QA DEF-14). `hidden` counts the rows left out.
+ */
+export function firstRows<T>(groups: readonly DayGroup<T>[], limit: number): { shown: DayGroup<T>[]; hidden: number } {
+  const shown: DayGroup<T>[] = []
+  let rows = 0
+  for (const g of groups) {
+    if (rows >= limit) break
+    shown.push(g)
+    rows += g.items.length
+  }
+  const all = groups.reduce((n, g) => n + g.items.length, 0)
+  return { shown, hidden: all - rows }
+}
+
+/** What the filters left: "พบ 3 รายการ · รวม ฿650", next to the period's summary (QA DEF-08) */
+export function groupsTotal<T>(groups: readonly DayGroup<T>[]): { count: number; total: number } {
+  return groups.reduce((s, g) => ({ count: s.count + g.items.length, total: s.total + g.total }), { count: 0, total: 0 })
+}
+
+/** First and last day of the period shown, the only days a date filter can find (QA DEF-10) */
+export function periodDays(f: Pick<HistoryFilters, 'year' | 'month'>): { first: string; last: string } {
+  const pad = (n: number) => String(n).padStart(2, '0')
+  if (f.month === 0) return { first: `${f.year}-01-01`, last: `${f.year}-12-31` }
+  const first = `${f.year}-${pad(f.month)}-01`
+  const next = f.month === 12 ? `${f.year + 1}-01-01` : `${f.year}-${pad(f.month + 1)}-01`
+  return { first, last: addDays(next, -1) }
+}
+
+/** The date filters are the wrong way round (DEF-10): said instead of finding nothing */
+export const dateRangeError = (from: string, to: string): string | null =>
+  from && to && to < from ? 'วันที่สิ้นสุดต้องไม่ก่อนวันที่เริ่มต้น' : null
 
 // ── Export (UF-EXP-01) ───────────────────────────────────────────────────────
 

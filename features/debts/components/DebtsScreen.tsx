@@ -204,6 +204,7 @@ export function DebtsScreen({ initial = null }: { initial?: ServerData<Result<Ap
                   name={g.key === UNNAMED_KEY ? null : g.name}
                   plates={g.plates}
                   customers={directory.customers}
+                  loading={directory.result === null}
                   onAdd={() => {
                     setAddFor(g)
                     addCustomer.open('new')

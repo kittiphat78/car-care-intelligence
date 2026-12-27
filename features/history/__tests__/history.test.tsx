@@ -12,7 +12,7 @@ vi.mock('next/navigation', () => ({
 }))
 const api = vi.hoisted(() => ({ loadPeriod: vi.fn(), loadExportRange: vi.fn() }))
 vi.mock('../api', () => api)
-vi.mock('@/features/records/api', () => ({ getEntry: vi.fn(), updateEntry: vi.fn(), deleteEntry: vi.fn(), countVisitsByPlate: vi.fn() }))
+vi.mock('@/features/records/api', () => ({ getEntry: vi.fn(), updateEntry: vi.fn(), deleteEntry: vi.fn(), countVisitsByPlate: vi.fn(), listCustomerNames: vi.fn().mockResolvedValue({ ok: true, data: [] }) }))
 vi.mock('@/lib/observability', () => ({ reportAppError: vi.fn() }))
 const xlsx = vi.hoisted(() => ({ exportToExcel: vi.fn() }))
 vi.mock('@/lib/export', () => xlsx)
@@ -21,6 +21,10 @@ import { HistoryScreen } from '../components/HistoryScreen'
 import {
   activeFilterCount,
   countInRange,
+  dateRangeError,
+  firstRows,
+  groupsTotal,
+  periodDays,
   exportFileName,
   exportRangeError,
   filterIncome,
@@ -70,6 +74,14 @@ describe('history rules', () => {
     expect(activeFilterCount({ ...base, q: 'x', job: 'wash' })).toBe(2)
   })
 
+  it('finds a plate however spaces and dashes were typed (QA DEF-04)', () => {
+    const base = parseFilters(new URLSearchParams(), NOW)
+    const plates = [rec('a', '2026-10-14T03:00:00Z', { plate: 'กล6166' }), rec('b', '2026-10-14T04:00:00Z', { plate: 'กล 6166' })]
+    for (const q of ['กล6166', 'กล 6166', 'กล-6166', 'กล 61']) {
+      expect(filterIncome(plates, { ...base, q }).map((r) => r.id).sort()).toEqual(['a', 'b'])
+    }
+  })
+
   it('sums the month and groups by day, newest first', () => {
     expect(incomeSummary(records, 10)).toMatchObject({ total: 1600, washCount: 1, polishCount: 1, unpaidTotal: 100 })
     const groups = groupByDay(records.slice(0, 2))
@@ -86,6 +98,27 @@ describe('history rules', () => {
     expect(exportFileName('internal', { year: 2026, month: 9 }, { year: 2026, month: 10 })).toBe('รายงานภายใน_ตั้งแต่กันยายน2569_ถึงตุลาคม2569')
     expect(countInRange(records, expenses, 2026, { year: 2026, month: 10 }, { year: 2026, month: 10 })).toBe(3)
     expect(countInRange(records, expenses, 2026, { year: 2025, month: 10 }, { year: 2026, month: 10 })).toBeNull()
+  })
+
+  it('shows whole days, a step of rows at a time, and counts what is left (QA DEF-14)', () => {
+    const groups = groupByDay(records)
+    expect(firstRows(groups, 1)).toEqual({ shown: groups.slice(0, 1), hidden: 2 })
+    expect(firstRows(groups, 2)).toEqual({ shown: groups.slice(0, 2), hidden: 1 })
+    expect(firstRows(groups, 10)).toEqual({ shown: groups, hidden: 0 })
+  })
+
+  it('totals what the filters found (QA DEF-08)', () => {
+    expect(groupsTotal(groupByDay(records))).toEqual({ count: 3, total: 1700 })
+    expect(groupsTotal([])).toEqual({ count: 0, total: 0 })
+  })
+
+  it('knows the days of the period shown and a range the wrong way round (QA DEF-10)', () => {
+    expect(periodDays({ year: 2026, month: 2 })).toEqual({ first: '2026-02-01', last: '2026-02-28' })
+    expect(periodDays({ year: 2026, month: 12 })).toEqual({ first: '2026-12-01', last: '2026-12-31' })
+    expect(periodDays({ year: 2026, month: 0 })).toEqual({ first: '2026-01-01', last: '2026-12-31' })
+    expect(dateRangeError('2026-10-14', '2026-10-10')).toBe('วันที่สิ้นสุดต้องไม่ก่อนวันที่เริ่มต้น')
+    expect(dateRangeError('2026-10-10', '2026-10-10')).toBeNull()
+    expect(dateRangeError('2026-10-10', '')).toBeNull()
   })
 })
 
@@ -168,6 +201,8 @@ describe('HistoryScreen', () => {
     try {
       await renderScreen()
       expect(screen.getByRole('table', { name: 'รายการรายรับ' })).toHaveTextContent('กข 1')
+      // A job with no name is the general customer, as on phones (QA DEF-15)
+      expect(screen.getByRole('row', { name: /กข 1/ })).toHaveTextContent('ลูกค้าทั่วไป')
       expect(screen.queryByRole('region', { name: '15 ต.ค. 2569 · วันพฤหัสบดี' })).toBeNull()
     } finally {
       window.matchMedia = original
@@ -206,6 +241,39 @@ describe('HistoryScreen', () => {
     expect(replaceState).toHaveBeenCalledWith(null, '', '/history')
     replaceState.mockRestore()
   })
+
+  it('says how many rows the search found and their total (QA DEF-08)', async () => {
+    nav.search = 'q=' + encodeURIComponent('เต็นท์')
+    await renderScreen()
+    expect(screen.getByRole('status')).toHaveTextContent('พบ 1 รายการ · รวม ฿100')
+    // The summary stays the whole month's
+    expect(screen.getByRole('region', { name: /รายรับรวม ตุลาคม 2569/ })).toHaveTextContent('฿1,600')
+  })
+
+  it('says the date range is the wrong way round, in Thai dates, inside the month shown (QA DEF-07, DEF-10)', async () => {
+    nav.search = 'from=2026-10-14&to=2026-10-10'
+    await renderScreen()
+    const from = screen.getByLabelText('ตั้งแต่วันที่')
+    const to = screen.getByLabelText('ถึงวันที่')
+    expect(from).toHaveAttribute('min', '2026-10-01')
+    expect(to).toHaveAttribute('max', '2026-10-31')
+    expect(from).toHaveAccessibleDescription('14 ต.ค. 2569')
+    expect(to).toHaveAccessibleDescription(/วันที่สิ้นสุดต้องไม่ก่อนวันที่เริ่มต้น/)
+    expect(to).toHaveAttribute('aria-invalid', 'true')
+  })
+
+  it('shows a long period a step at a time (QA DEF-14)', async () => {
+    // 5 jobs a day on 30 days of October
+    const many = Array.from({ length: 150 }, (_, i) => rec(`m${i}`, `2026-10-${String(1 + Math.floor(i / 5)).padStart(2, '0')}T0${i % 5}:00:00Z`))
+    api.loadPeriod.mockResolvedValue({ records: { ok: true, data: many }, expenses: { ok: true, data: [] } })
+    await renderScreen()
+    // Newest days first: 1 October is past the first 100 rows
+    expect(screen.queryByText('กข m0')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'แสดงเพิ่ม (เหลืออีก 50 รายการ)' }))
+    expect(screen.queryByRole('button', { name: /แสดงเพิ่ม/ })).toBeNull()
+    expect(screen.getByText('กข m0')).toBeInTheDocument()
+    // It draws 150 rows: slow when the whole suite runs at once
+  }, 20_000)
 
   it('shows a load error above the list, not ฿0', async () => {
     api.loadPeriod.mockResolvedValue({ records: { ok: false, error: appError('NETWORK') }, expenses: { ok: true, data: [] } })
