@@ -49,7 +49,8 @@ import {
   type FieldError,
   type IncomeDraft,
 } from '../editor'
-import { draftKey, rememberLastSaved, useDraft, usePlateVisits, useRecentCustomers, useRecentPrices, useRequestId } from '../hooks'
+import { draftKey, rememberLastSaved, useDraft, useKnownCustomerNames, usePlateVisits, useRecentCustomers, useRecentPrices, useRequestId } from '../hooks'
+import { SimilarNames } from './SimilarNames'
 
 // RecordEditor in create mode (screen-specifications.md §4). Edit mode joins in C4.
 
@@ -293,7 +294,10 @@ export function IncomeEditor({ userId, email }: EditorProps) {
   // shows. It suggests, it never fills a field by itself.
   const directory = useCustomerDirectory({ enabled: plateKey(d.plate).length >= 2 || customerVisible })
   const plateCustomers = usePlateCustomers(directory.customers, d.plate)
+  // Names already on records first (most used first), then the directory's (QA DEF-02)
+  const knownNames = useKnownCustomerNames(customerVisible)
   const directoryNames = useMemo(() => directory.customers?.map((c) => c.name) ?? [], [directory.customers])
+  const nameSuggestions = useMemo(() => [...knownNames, ...directoryNames], [knownNames, directoryNames])
   const newCustomer = useUrlDialog('customer')
   const [newCustomerFrom, setNewCustomerFrom] = useState<{ name: string; plates: string[] } | null>(null)
 
@@ -453,7 +457,7 @@ export function IncomeEditor({ userId, email }: EditorProps) {
                 value={d.customerName}
                 onChange={(v) => set('customerName', v)}
                 recent={recent.names}
-                suggestions={directoryNames}
+                suggestions={nameSuggestions}
                 error={errorFor(errors, 'income-customer')}
                 hint={d.paymentStatus === 'unpaid' ? 'ใส่ชื่อเพื่อติดตามยอดค้างได้ง่าย' : undefined}
               />
@@ -462,6 +466,8 @@ export function IncomeEditor({ userId, email }: EditorProps) {
                 เพิ่มชื่อลูกค้า
               </Button>
             )}
+
+            {customerVisible && <SimilarNames value={d.customerName} known={knownNames} onPick={(name) => set('customerName', name)} />}
 
             {showBrand || d.brand ? (
               <BrandPicker id="income-brand" label="ยี่ห้อรถ" brands={CAR_BRANDS} value={d.brand} onChange={(v) => set('brand', v)} />

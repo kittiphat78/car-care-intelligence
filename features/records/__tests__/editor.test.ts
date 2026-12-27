@@ -52,13 +52,13 @@ describe('checkExpense (AC-10-2)', () => {
 })
 
 describe('incomeRow', () => {
-  it('builds the v1 row shape, upper-cases the plate and keeps the note as typed (AC-13-1)', () => {
+  it('builds the v1 row shape, upper-cases the plate without spaces (QA DEF-04) and keeps the note as typed (AC-13-1)', () => {
     const checked = checkIncome(filled)
     if (!checked.ok) throw new Error('should pass')
     const row = incomeRow(checked.data, filled, ctx)
     expect(row).toMatchObject({
       type: 'wash',
-      plate: 'กข 1234',
+      plate: 'กข1234',
       price: 150,
       services: ['รถเก๋ง', 'TOYOTA', 'ราคา <500 & ส่วนลด'],
       payment_status: 'paid',

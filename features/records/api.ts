@@ -3,7 +3,9 @@ import { appError, toAppError } from '@/lib/errors'
 import { err, ok, type Result } from '@/lib/result'
 import { fetchAllPages } from '@/lib/fetch-all-pages'
 import { RECORDS, forget } from '@/lib/data-store'
+import { addDays } from '@/lib/time/bangkok'
 import type { Expense, Record as AppRecord } from '@/types'
+import { namesByUse } from './names'
 
 export type EntryTable = 'records' | 'expenses'
 
@@ -65,6 +67,20 @@ const done = <T>(result: Result<T>): Result<void> => (result.ok ? ok(undefined) 
 function changed<T>(result: Result<T>): Result<T> {
   forget(RECORDS)
   return result
+}
+
+type BreakdownCounts = { customer_key: string } & { [column: string]: number | string }
+
+/**
+ * Customer names on income records, most used first (QA DEF-02). customer_breakdown()
+ * counts from the start of the year of its day with no upper bound, so a day a year back
+ * covers last year and this one: early in January the list is not empty.
+ */
+export async function listCustomerNames(today: string): Promise<Result<string[]>> {
+  const result = await run(supabase.rpc('customer_breakdown', { p_day: addDays(today, -365) }))
+  if (!result.ok) return result
+  const rows = (result.data as BreakdownCounts[] | null) ?? []
+  return ok(namesByUse(rows.map((r) => ({ name: r.customer_key, jobs: Number(r.year_wash_count ?? 0) + Number(r.year_polish_count ?? 0) }))))
 }
 
 /** How many times a plate has visited (all time). */

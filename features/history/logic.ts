@@ -90,11 +90,18 @@ function inRange(createdAt: string, from: string, to: string): boolean {
 
 const has = (text: string | null | undefined, q: string) => (text ?? '').toLowerCase().includes(q)
 
+/** Plates without spaces, dots or dashes: "กล 6166" and "กล-6166" find "กล6166" and back (QA DEF-04) */
+const plateText = (text: string | null | undefined) => (text ?? '').toLowerCase().replace(/[\s.-]/g, '')
+const hasPlate = (plate: string | null | undefined, q: string) => {
+  const key = plateText(q)
+  return key !== '' && plateText(plate).includes(key)
+}
+
 export function filterIncome(records: readonly AppRecord[], f: HistoryFilters): AppRecord[] {
   const q = f.q.trim().toLowerCase()
   return inMonth(records, f.month).filter(
     (r) =>
-      (!q || has(r.plate, q) || has(r.customer_name, q) || has(r.services?.[2], q)) &&
+      (!q || hasPlate(r.plate, q) || has(r.customer_name, q) || has(r.services?.[2], q)) &&
       (f.job === 'all' || r.type === f.job) &&
       inRange(r.created_at, f.from, f.to),
   )

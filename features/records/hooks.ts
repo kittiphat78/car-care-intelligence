@@ -2,9 +2,13 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { LOCAL_DRAFT_PREFIX } from '@/features/auth/drafts'
-import { countVisitsByPlate } from './api'
-import { recentPriceKey, withRecentPrice, type RecentPrices } from './editor'
+import { load, peek } from '@/lib/data-store'
+import { bangkokToday } from '@/lib/time/bangkok'
+import { reportAppError } from '@/lib/observability'
+import type { Result } from '@/lib/result'
 import type { RecordType } from '@/types'
+import { countVisitsByPlate, listCustomerNames } from './api'
+import { recentPriceKey, recordPlate, withRecentPrice, type RecentPrices } from './editor'
 
 // ── Draft (UF-REC-05) ────────────────────────────────────────────────────────
 // Kept in this tab's sessionStorage, per account and per form, so a reload or
@@ -149,6 +153,33 @@ export function useRecentPrices() {
   return { forJob, remember }
 }
 
+// ── Customer names in use (QA DEF-02) ────────────────────────────────────────
+// Kept in the shared store under "records:", so a save forgets them and the next
+// form asks again (lib/data-store.ts).
+
+const NAMES_KEY = 'records:customer-names'
+
+/** Names on income records, most used first; empty until loaded (or when loading failed) */
+export function useKnownCustomerNames(enabled: boolean): readonly string[] {
+  const [names, setNames] = useState<readonly string[]>(() => {
+    const kept = peek<Result<string[]>>(NAMES_KEY)
+    return kept?.ok ? kept.data : []
+  })
+  useEffect(() => {
+    if (!enabled) return
+    let cancelled = false
+    void load(NAMES_KEY, () => listCustomerNames(bangkokToday()), { keep: (r) => r.ok }).then((result) => {
+      if (cancelled) return
+      if (result.ok) setNames(result.data)
+      else reportAppError(result.error)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [enabled])
+  return names
+}
+
 // ── Visits of a plate (AC-08-1) ──────────────────────────────────────────────
 
 export const VISIT_LOOKUP_DELAY_MS = 600
@@ -156,7 +187,8 @@ export const VISIT_LOOKUP_DELAY_MS = 600
 /** Earlier visits of this plate; 0 while typing, for short plates, or if the lookup fails */
 export function usePlateVisits(plate: string): number {
   const [result, setResult] = useState<{ plate: string; count: number }>({ plate: '', count: 0 })
-  const key = plate.trim().toUpperCase()
+  // As saved (no spaces or dashes), so "กล 6166" counts the visits of "กล6166" (QA DEF-02/04)
+  const key = recordPlate(plate)
 
   useEffect(() => {
     if (key.length < 3) return
