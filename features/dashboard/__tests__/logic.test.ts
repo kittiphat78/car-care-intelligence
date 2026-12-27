@@ -37,6 +37,15 @@ describe('toChartData', () => {
     expect(toChartData([], 'week', '2026-10-14').at(-1)?.label).toBe(new Date('2026-10-14T00:00:00+07:00').toLocaleDateString('th-TH', { weekday: 'short', timeZone: 'Asia/Bangkok' }))
     expect(toChartData([], 'month', '2026-10-14').at(-1)?.label).toBe('14')
   })
+
+  it('names the month on the first day and on each 1st of 30 days, and the full date of every day (QA DEF-12)', () => {
+    const month = toChartData([], 'month', '2026-10-14')
+    const day = (d: string, options: Intl.DateTimeFormatOptions) => new Date(`${d}T00:00:00+07:00`).toLocaleDateString('th-TH', { ...options, timeZone: 'Asia/Bangkok' })
+    expect(month[0].label).toBe(day('2026-09-15', { day: 'numeric', month: 'short' }))
+    expect(month.find((d) => d.label.startsWith('1 '))?.label).toBe(day('2026-10-01', { day: 'numeric', month: 'short' }))
+    expect(month[1].label).toBe('16')
+    expect(month.at(-1)?.date).toBe(day('2026-10-14', { weekday: 'short', day: 'numeric', month: 'short' }))
+  })
 })
 
 describe('toCustomerBreakdown', () => {

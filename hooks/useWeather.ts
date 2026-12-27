@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
+import { bangkokParts } from '@/lib/time/bangkok'
 
 export interface WeatherData {
   icon: string
@@ -140,7 +141,7 @@ function getWeatherTheme(group: string, isNight: boolean) {
 
 // ── สร้างข้อความแนะนำสำหรับร้านล้างรถ ──
 function buildWeatherMessage(group: string, prob: number, probTom: number, temp: number, humidity: number): string {
-  const hour = new Date().getHours()
+  const hour = bangkokParts().hour
   if (hour >= 20 || hour < 6) {
     if (probTom > 50) return `⚠️ พรุ่งนี้ฝนตก ${probTom}% รีบเก็บอุปกรณ์เข้าที่ร่ม!`
     return 'พักผ่อนให้เต็มที่ พรุ่งนี้ลุยใหม่ครับ 💪'
@@ -173,7 +174,8 @@ function buildWeatherMessage(group: string, prob: number, probTom: number, temp:
 
 // ── ฟอร์แมตเวลาอัปเดต ──
 function formatUpdateTime(date: Date): string {
-  return date.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })
+  // The shop's clock, not the device's: a phone set to another zone showed 08:24 for 15:24 (QA DEF-18)
+  return date.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Bangkok' })
 }
 
 const FETCH_INTERVAL_MS = 5 * 60 * 1000
@@ -239,7 +241,7 @@ export function useWeather() {
 
     setIsRefetching(true)
     const timestamp = Date.now()
-    const hour = new Date().getHours()
+    const hour = bangkokParts().hour
     const isNight = hour >= 18 || hour < 6
 
     // ดึงพิกัดจาก Environment Variable (Fallback: เชียงราย 19.91, 99.84)
@@ -279,7 +281,7 @@ export function useWeather() {
       humidity = Math.round(data.current?.relative_humidity_2m ?? 0);
       windSpeed = Math.round(data.current?.wind_speed_10m ?? 0);
       
-      const currentHour = new Date().getHours();
+      const currentHour = bangkokParts().hour;
       const remainingProbsToday = data.hourly?.precipitation_probability?.slice(currentHour, 24) || [];
       prob = remainingProbsToday.length > 0 
         ? Math.max(...remainingProbsToday) 

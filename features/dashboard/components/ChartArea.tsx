@@ -34,12 +34,21 @@ export default function ChartArea({ data, mode, colours }: ChartAreaProps) {
           </linearGradient>
         </defs>
         <CartesianGrid strokeDasharray="3 4" vertical={false} stroke={colours['--color-border']} />
-        <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fill: colours['--color-text-tertiary'], fontSize: 14 }} interval={mode === 'week' ? 0 : 'preserveStartEnd'} />
+        {/* Room at both ends, so the first and last labels are not cut ("ศุกร์" showed as "ศุก", QA DEF-11) */}
+        <XAxis
+          dataKey="label"
+          axisLine={false}
+          tickLine={false}
+          tick={{ fill: colours['--color-text-tertiary'], fontSize: 14 }}
+          interval={mode === 'week' ? 0 : 'preserveStartEnd'}
+          padding={{ left: 12, right: 18 }}
+        />
         <YAxis axisLine={false} tickLine={false} tick={{ fill: colours['--color-text-tertiary'], fontSize: 14 }} width={44} tickFormatter={shortBaht} />
         <Tooltip
           cursor={{ stroke: colours['--color-border'] }}
           contentStyle={{ background: colours['--color-surface'], border: `1px solid ${colours['--color-border']}`, borderRadius: 14, color: colours['--color-text'] }}
           formatter={(value, name) => [baht(Number(value)), name === 'income' ? 'รายรับ' : 'รายจ่าย']}
+          labelFormatter={(label, payload) => (payload?.[0]?.payload as { date?: string } | undefined)?.date ?? label}
         />
         <Area type="monotone" dataKey="income" stroke={colours['--color-gradient-from']} strokeWidth={3} fill="url(#chart-income-fill)" isAnimationActive={false} />
         <Area type="monotone" dataKey="expense" stroke={colours['--color-expense']} strokeWidth={2.5} strokeDasharray="7 5" fill="none" isAnimationActive={false} />

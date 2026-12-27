@@ -101,7 +101,11 @@ export function MoneyHero({ stats, error, onRetry }: { stats: DashboardStats | n
               {negative ? '−' : ''}
               {baht(stats.netProfit)}
             </p>
-            <p className="text-caption text-text-tertiary">รับเงินแล้ว − รายจ่าย</p>
+            {/* The two figures it is made of, so it never reads as total income − expenses:
+                unpaid jobs are in "รายรับรวม" below but not received yet (QA DEF-06) */}
+            <p className="text-caption text-text-tertiary tabular-nums">
+              รับเงินแล้ว {baht(stats.todayPaid)} − รายจ่าย {baht(stats.todayExpense)}
+            </p>
           </>
         )}
       </div>

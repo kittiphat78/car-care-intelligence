@@ -107,7 +107,8 @@ export function IncomeRow({
               ค้างชำระ
             </Badge>
           )}
-          {record.seq_number != null && <span className="text-caption text-text-tertiary">#{record.seq_number}</span>}
+          {/* The car's number in its day (set by the database), said in words: "#2" meant nothing to a reader (QA DEF-16) */}
+          {record.seq_number != null && <span className="text-caption text-text-tertiary">คันที่ {record.seq_number}</span>}
           <SendStatus status={record.outbox} />
         </span>
         {/* The customer name is never cut (it is how a job is chased); a note may take two lines */}

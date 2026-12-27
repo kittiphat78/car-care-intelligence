@@ -122,7 +122,7 @@ export function ChartCard({ series, today, error, onRetry }: { series: DayTotal[
                 <tbody>
                   {data.map((d, i) => (
                     <tr key={i} className="border-t border-border">
-                      <th scope="row" className="px-3 py-1.5 text-left font-normal text-text">{d.label}</th>
+                      <th scope="row" className="px-3 py-1.5 text-left font-normal whitespace-nowrap text-text">{d.date}</th>
                       <td className="px-3 py-1.5 text-right text-income tabular-nums">{baht(d.income)}</td>
                       <td className="px-3 py-1.5 text-right text-expense tabular-nums">{baht(d.expense)}</td>
                     </tr>
