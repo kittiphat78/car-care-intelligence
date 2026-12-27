@@ -1,6 +1,6 @@
 # v2.4.1 — แก้ตามรายงานผลทดสอบ (QA v2.4.0)
 
-> สถานะ: **Release candidate** · RC `v2.4.1-rc.1` (`29e1807`) · ฐาน: `v2.4.0` (`2b63bc4`)
+> สถานะ: **Released** · production 2026-12-27 23:47 · PR #106 merge commit `01d7579` · tag `v2.4.1` · RC `v2.4.1-rc.1` (`29e1807`) · ฐาน: `v2.4.0` (`2b63bc4`)
 > SemVer: PATCH (แก้ข้อบกพร่อง 19 ข้อจากรายงานของ tester + ข้อเสนอ SUG-01, SUG-02 ที่เจ้าของเลือก · เมนู หน้า และ URL เหมือน v2.4.0 · ไม่มี migration) · ป้าย: **[V]** Verified · **[I]** Inferred · **[U]** Unknown
 
 ## สำหรับคนในร้าน
@@ -62,6 +62,18 @@
 | E2E Chromium ในเครื่อง มือถือ + PC (rc.1) | 83 ผ่าน · ข้าม 13 [V] |
 | E2E iPhone 13 WebKit (rc.1) | 37 ผ่าน · ข้าม 10 · ล้ม 1: ความคมชัดสีของปุ่มบันทึกใน `/add` ธีมสว่าง · test วัดสีตอนปุ่มกำลังจางจาก disabled (50%) เป็นกดได้ · รันซ้ำ 6 รอบผ่านทั้งหมด · โค้ดปุ่มและแถบบันทึกส่วนนี้เหมือน v2.4.0 [V] |
 | Preview + staging rc.1 (`e2e-preview`) | 15 ผ่าน · ข้าม 6 · มือถือ · PC · iPhone · ใช้ staging · ไม่มีคำขอไป production [V] |
+
+## Deploy และตรวจหลังขึ้น production [V]
+
+| เวลา (2026-12-27) | เหตุการณ์ |
+|---|---|
+| ก่อน merge | CI ของ `cbeadf1` (`chore(release): 2.4.1`) ผ่านทุกงาน · Preview แสดง 2.4.1 และใช้ staging |
+| 23:46:08 | เจ้าของ merge PR #106 แบบ merge commit → `01d7579` (โค้ดตรงกับ `release/2.4.1` @ `cbeadf1`) |
+| 23:47:13 | Vercel production deployment `8884670595` success |
+| หลัง deploy | ตรวจแบบอ่านอย่างเดียวที่ `car-care-intelligence-53wd.vercel.app` (ไม่ login, ไม่รัน SQL): `/login` 200 ขึ้น `v2.4.1` · ไม่มีแถบ Preview · `/`, `/add`, `/debts`, `/history`, `/customers`, `/more` ไม่ login → 307 ไป `/login` · header ความปลอดภัยครบ (CSP, HSTS, X-Frame-Options, nosniff, Referrer-Policy, Permissions-Policy) · JavaScript 12 ไฟล์ของหน้า `/login` ชี้ Supabase production (`fgze…`) เท่านั้น ไม่มี key ฝั่ง server |
+| หลังตรวจ | tag `v2.4.1` (annotated) บน `01d7579` · fast-forward `develop` = `main` = `01d7579` |
+
+ยังไม่ได้ทำ (เจ้าของ): ลองด้วยบัญชีร้าน: บันทึกรถ 1 คัน (ทะเบียนมีช่องว่าง) แล้วค้นในประวัติ · ใส่ราคา 25000 แล้วเห็นกล่องถามยืนยัน (กด "แก้ราคา") · ดูหน้าแรกบน PC
 
 ## Rollback
 
