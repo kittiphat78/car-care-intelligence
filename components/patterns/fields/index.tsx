@@ -192,6 +192,9 @@ export function DateField({ id, label, required, error, value, onChange, today =
 
 // ── TimeField ────────────────────────────────────────────────────────────────
 
+/** "15:15 น.": the box may show the browser's 12-hour clock ("03:15 PM", QA DEF-07) */
+export const thaiTime = (time: string) => `${time} น.`
+
 export interface TimeFieldProps extends FieldBase {
   /** HH:mm, 24-hour */
   value: string
@@ -199,8 +202,9 @@ export interface TimeFieldProps extends FieldBase {
 }
 
 export function TimeField({ id, label, required, error, hint, value, onChange }: TimeFieldProps) {
+  const shownHint = hint ?? (value ? thaiTime(value) : undefined)
   return (
-    <FormField id={id} label={label} required={required} error={error} hint={hint}>
+    <FormField id={id} label={label} required={required} error={error} hint={shownHint}>
       <TextInput
         id={id}
         type="time"
@@ -208,7 +212,7 @@ export function TimeField({ id, label, required, error, hint, value, onChange }:
         value={value}
         onChange={(e) => e.target.value && onChange(e.target.value)}
         invalid={!!error}
-        aria-describedby={describedBy(id, { hint, error })}
+        aria-describedby={describedBy(id, { hint: shownHint, error })}
       />
     </FormField>
   )
@@ -359,6 +363,8 @@ export function SearchField({
       enterKeyHint="search"
       autoComplete="off"
       placeholder={placeholder}
+      // It has its own clear button: Chrome and Safari drew a second × beside it (QA DEF-09)
+      inputClassName="[&::-webkit-search-cancel-button]:appearance-none"
       prefix={<Icon name="search" />}
       suffix={
         value ? (
