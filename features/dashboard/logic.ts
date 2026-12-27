@@ -81,6 +81,9 @@ export function toStats(t: TodayTotals): DashboardStats {
 /**
  * Chart bars for the last 7 or 30 days ending `today`. Days missing from `series`
  * show as 0, so the chart always has one bar per day.
+ * `label` is the axis text: the weekday, or for 30 days the day number with the month
+ * on the first day shown and on each 1st, since the range spans two months (QA DEF-12).
+ * `date` names the day in full for the table and the tooltip ("ศ. 18 ธ.ค.").
  */
 export function toChartData(series: DayTotal[], mode: ChartMode, today: string) {
   const days = mode === 'week' ? 7 : 30
@@ -89,13 +92,20 @@ export function toChartData(series: DayTotal[], mode: ChartMode, today: string) 
     const day = addDays(today, i - (days - 1))
     const start = startOfBangkokDay(day)
     const totals = byDay.get(day)
+    const withMonth = i === 0 || day.endsWith('-01')
     return {
-      label: mode === 'week' ? formatBangkok(start, { weekday: 'short' }) : formatBangkok(start, { day: 'numeric' }),
+      label:
+        mode === 'week'
+          ? formatBangkok(start, { weekday: 'short' })
+          : formatBangkok(start, withMonth ? { day: 'numeric', month: 'short' } : { day: 'numeric' }),
+      date: formatBangkok(start, { weekday: 'short', day: 'numeric', month: 'short' }),
       income: totals?.income ?? 0,
       expense: totals?.expense ?? 0,
     }
   })
 }
+
+const EMPTY_PERIOD: CustomerTimePeriod = { washCount: 0, washAmount: 0, polishCount: 0, polishAmount: 0, total: 0 }
 
 const addPeriod = (a: CustomerTimePeriod, b: CustomerTimePeriod): CustomerTimePeriod => ({
   washCount: a.washCount + b.washCount,
@@ -165,9 +175,13 @@ export interface CustomerShare {
   polishAmount: number
 }
 
+/** Name of the row that sums the customers below the top ones: "อื่น ๆ (12 ราย)" */
+export const otherCustomersName = (count: number) => `อื่น ๆ (${count} ราย)`
+
 /**
  * Top customers for a period plus the general customer (D-04). Customers with nothing
- * in the period are left out.
+ * in the period are left out. The rest are summed in one "อื่น ๆ" row, so the rows add
+ * up to the period's income and the shares to about 100% (QA DEF-13).
  */
 export function topCustomers(items: readonly CustomerBreakdownItem[], period: CustomerPeriodKey, top = 4): CustomerShare[] {
   const withSales = items.filter((i) => i[period].total > 0)
@@ -182,14 +196,17 @@ export function topCustomers(items: readonly CustomerBreakdownItem[], period: Cu
     polishAmount: i[period].polishAmount,
   })
   const sorted = [...withSales].sort((a, b) => b[period].total - a[period].total)
-  const named = sorted.filter((i) => i.customerName !== DEFAULT_CUSTOMER_NAME).slice(0, top)
+  const allNamed = sorted.filter((i) => i.customerName !== DEFAULT_CUSTOMER_NAME)
+  const named = allNamed.slice(0, top)
+  const rest = allNamed.slice(top)
   const general = sorted.find((i) => i.customerName === DEFAULT_CUSTOMER_NAME)
-  return [...named, ...(general ? [general] : [])].map(toShare)
+  const others: CustomerBreakdownItem[] = rest.length
+    ? [{ customerName: otherCustomersName(rest.length), week: EMPTY_PERIOD, month: EMPTY_PERIOD, year: EMPTY_PERIOD, [period]: rest.map((i) => i[period]).reduce(addPeriod, EMPTY_PERIOD) }]
+    : []
+  return [...named, ...others, ...(general ? [general] : [])].map(toShare)
 }
 
 // ── Glass home (ADR-28) — only data the dashboard already loads ──────────────
-
-const EMPTY_PERIOD: CustomerTimePeriod = { washCount: 0, washAmount: 0, polishCount: 0, polishAmount: 0, total: 0 }
 
 /** Income of this week (from Monday) and this month, summed over every customer of customer_breakdown() */
 export function periodTotals(rows: readonly CustomerTotals[]): { week: CustomerTimePeriod; month: CustomerTimePeriod } {

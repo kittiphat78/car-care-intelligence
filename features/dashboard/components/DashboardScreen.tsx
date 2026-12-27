@@ -145,7 +145,10 @@ export function DashboardScreen({ email, initial = null }: { email: string; init
 
       <LateStatusPills customersMonth={lateParts.customersMonth} debt={lateParts.debt} />
 
-      {/* Phones read it top to bottom in this order; on PC the cells are placed in two columns */}
+      {/* Phones read it top to bottom in this order. On PC: the period cards on top, today's
+          money beside the debt card and shortcuts, then two columns that each stack their own
+          cards. One grid of shared rows left ~1,600px empty under a short list of today while
+          the right column went on (QA DEF-17). */}
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
         <div className="lg:col-span-7 lg:row-start-2">
           <MoneyHero stats={stats} error={messageOf(data?.today)} onRetry={refresh} />
@@ -155,71 +158,69 @@ export function DashboardScreen({ email, initial = null }: { email: string; init
           <LatePeriodCards today={lateParts.today} week={lateParts.week} month={lateParts.month} />
         </div>
 
-        <div className="empty:hidden lg:col-span-5 lg:col-start-8 lg:row-start-2">
-          {loading && <DebtSummarySkeleton />}
-          {debt && <DebtSummaryCard debt={debt} />}
-          {data && !data.unpaidRecords.ok && (
-            <Card tone="warning">
-              <ErrorState title="โหลดยอดค้างชำระไม่สำเร็จ" message={messageOf(data.unpaidRecords)} onRetry={refresh} />
-            </Card>
-          )}
+        <div className="grid grid-cols-1 content-start gap-4 lg:col-span-5 lg:col-start-8 lg:row-start-2">
+          <div className="empty:hidden">
+            {loading && <DebtSummarySkeleton />}
+            {debt && <DebtSummaryCard debt={debt} />}
+            {data && !data.unpaidRecords.ok && (
+              <Card tone="warning">
+                <ErrorState title="โหลดยอดค้างชำระไม่สำเร็จ" message={messageOf(data.unpaidRecords)} onRetry={refresh} />
+              </Card>
+            )}
+          </div>
+          <LateQuickLinks debt={lateParts.debt ?? null} />
         </div>
 
-        <LateQuickLinks debt={lateParts.debt ?? null} className="lg:col-span-5 lg:col-start-8 lg:row-start-3" />
+        <div className="grid grid-cols-1 content-start gap-4 lg:col-span-7 lg:row-start-3">
+          <Card as="section" aria-labelledby={listId}>
+            <CardHeader id={listId} title={`รายการวันนี้${records.length ? ` (${records.length})` : ''}`}>
+              <AppLink href="/add" className={buttonClassName({ variant: 'ghost' })}>
+                <Icon name="plus" />
+                บันทึก
+              </AppLink>
+            </CardHeader>
+            {loading ? (
+              <SkeletonGroup className="grid grid-cols-1 divide-y divide-border">
+                <SkeletonRow />
+                <SkeletonRow />
+                <SkeletonRow />
+              </SkeletonGroup>
+            ) : !data!.todayRecords.ok ? (
+              <ErrorState message={messageOf(data!.todayRecords)} onRetry={refresh} />
+            ) : records.length === 0 ? (
+              <EmptyState
+                icon="car"
+                title="ยังไม่มีงานวันนี้"
+                action={
+                  <AppLink href="/add" className={buttonClassName({})}>
+                    <Icon name="plus" />
+                    บันทึกรายการแรก
+                  </AppLink>
+                }
+              />
+            ) : (
+              <>
+                <ul className="-mx-2 grid grid-cols-1 divide-y divide-border">
+                  {visible.map((r) => (
+                    <li key={r.id}>
+                      <IncomeRow record={r} highlight={!!highlight && r.client_request_id === highlight} onOpen={(row) => edit.open('income', row.id)} />
+                    </li>
+                  ))}
+                </ul>
+                {records.length > FIRST_ROWS && (
+                  <Button variant="ghost" fullWidth onClick={() => setShowAll((v) => !v)} aria-expanded={showAll} className="mt-2">
+                    {showAll ? 'แสดงน้อยลง' : `ดูทั้งหมด (${records.length})`}
+                  </Button>
+                )}
+              </>
+            )}
+          </Card>
 
-        <Card as="section" aria-labelledby={listId} className="lg:col-span-7 lg:row-span-4 lg:row-start-3">
-          <CardHeader id={listId} title={`รายการวันนี้${records.length ? ` (${records.length})` : ''}`}>
-            <AppLink href="/add" className={buttonClassName({ variant: 'ghost' })}>
-              <Icon name="plus" />
-              บันทึก
-            </AppLink>
-          </CardHeader>
-          {loading ? (
-            <SkeletonGroup className="grid grid-cols-1 divide-y divide-border">
-              <SkeletonRow />
-              <SkeletonRow />
-              <SkeletonRow />
-            </SkeletonGroup>
-          ) : !data!.todayRecords.ok ? (
-            <ErrorState message={messageOf(data!.todayRecords)} onRetry={refresh} />
-          ) : records.length === 0 ? (
-            <EmptyState
-              icon="car"
-              title="ยังไม่มีงานวันนี้"
-              action={
-                <AppLink href="/add" className={buttonClassName({})}>
-                  <Icon name="plus" />
-                  บันทึกรายการแรก
-                </AppLink>
-              }
-            />
-          ) : (
-            <>
-              <ul className="-mx-2 grid grid-cols-1 divide-y divide-border">
-                {visible.map((r) => (
-                  <li key={r.id}>
-                    <IncomeRow record={r} highlight={!!highlight && r.client_request_id === highlight} onOpen={(row) => edit.open('income', row.id)} />
-                  </li>
-                ))}
-              </ul>
-              {records.length > FIRST_ROWS && (
-                <Button variant="ghost" fullWidth onClick={() => setShowAll((v) => !v)} aria-expanded={showAll} className="mt-2">
-                  {showAll ? 'แสดงน้อยลง' : `ดูทั้งหมด (${records.length})`}
-                </Button>
-              )}
-            </>
-          )}
-        </Card>
-
-        <div className="lg:col-span-5 lg:col-start-8 lg:row-start-4">
           <LateChartCard series={lateParts.series} today={day} error={lateParts.seriesError} onRetry={refresh} />
         </div>
 
-        <div className="lg:col-span-5 lg:col-start-8 lg:row-start-5">
+        <div className="grid grid-cols-1 content-start gap-4 lg:col-span-5 lg:col-start-8 lg:row-start-3">
           <LateTodaySplit stats={lateParts.stats} />
-        </div>
-
-        <div className="lg:col-span-5 lg:col-start-8 lg:row-start-6">
           <LateCustomerBreakdownCard items={lateParts.customers} error={lateParts.customersError} onRetry={refresh} />
         </div>
       </div>
