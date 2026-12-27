@@ -21,15 +21,16 @@ import { Skeleton, SkeletonGroup, SkeletonRow } from '@/components/ui/Skeleton'
 import { Tabs, tabId, tabPanelId } from '@/components/ui/Tabs'
 import { TextInput } from '@/components/ui/TextInput'
 import { EmptyState } from '@/components/patterns/EmptyState'
-import { FormField } from '@/components/patterns/FormField'
-import { MonthYearPicker, SearchField } from '@/components/patterns/fields'
+import { FormField, describedBy } from '@/components/patterns/FormField'
+import { MonthYearPicker, SearchField, thaiDate } from '@/components/patterns/fields'
 import { EditRecordDialog } from '@/features/records/components/EditRecordDialog'
 import { ExpenseRow, IncomeRow } from '@/features/records/components/RecordRow'
 import { useEditParam } from '@/features/records/useEditParam'
-import type { Expense, Record as AppRecord } from '@/types'
+import { DEFAULT_CUSTOMER_NAME, type Expense, type Record as AppRecord } from '@/types'
 import { useMediaQuery, TABLE_SCREEN } from '@/lib/use-media-query'
 import {
   activeFilterCount,
+  dateRangeError,
   expenseSummary,
   filterExpenses,
   filterIncome,
@@ -37,8 +38,12 @@ import {
   groupByDay,
   incomeSummary,
   filterParams,
+  firstRows,
+  groupsTotal,
   parseFilters,
+  periodDays,
   periodLabel,
+  ROWS_STEP,
   type DayGroup,
   type HistoryFilters,
 } from '../logic'
@@ -218,6 +223,9 @@ export function HistoryScreen({ initial = null }: { initial?: ServerData<PeriodD
     [listData, listFilters],
   )
   const listFiltered = activeFilterCount(listFilters) > 0
+  const found = useMemo(() => groupsTotal<AppRecord | Expense>(listFilters.tab === 'income' ? incomeGroups : expenseGroups), [listFilters.tab, incomeGroups, expenseGroups])
+  // The list starts again from the top for other filters (a new key), not when a row is saved
+  const listKey = JSON.stringify(listFilters)
   // Handlers that keep their identity, so the memoised list skips the urgent render
   const latest = useRef({ clear: clearFilters, open: edit.open })
   useEffect(() => {
@@ -275,6 +283,13 @@ export function HistoryScreen({ initial = null }: { initial?: ServerData<PeriodD
           </Banner>
         )}
 
+        {/* How much the search and filters found: the summary above stays the whole period's (QA DEF-08) */}
+        {!loading && !failed && listFiltered && found.count > 0 && (
+          <p role="status" className="text-body text-text-secondary tabular-nums">
+            พบ {found.count} รายการ · รวม <span className={cn('font-bold', listFilters.tab === 'income' ? 'text-income' : 'text-expense')}>{baht(found.total)}</span>
+          </p>
+        )}
+
         {loading || listData === null ? (
           <Card>
             <SkeletonGroup>
@@ -288,6 +303,7 @@ export function HistoryScreen({ initial = null }: { initial?: ServerData<PeriodD
           <div aria-busy={listStale || undefined} inert={listStale || undefined} className={cn('transition-opacity duration-150', listStale && 'opacity-60')}>
             {listFilters.tab === 'income' ? (
               <RecordList
+                key={listKey}
                 groups={incomeGroups}
                 kind="income"
                 empty={listRecords.length === 0 || incomeGroups.length === 0}
@@ -298,6 +314,7 @@ export function HistoryScreen({ initial = null }: { initial?: ServerData<PeriodD
               />
             ) : (
               <RecordList
+                key={listKey}
                 groups={expenseGroups}
                 kind="expense"
                 empty={expenseGroups.length === 0}
@@ -441,6 +458,9 @@ function FilterPanel({
 }) {
   const [open, setOpen] = useState(!!(filters.from || filters.to || (filters.job !== 'all' && filters.tab === 'income')))
   const panelId = useId()
+  // Only days of the period shown can be found; the end not before the start (QA DEF-10)
+  const period = periodDays(filters)
+  const rangeError = dateRangeError(filters.from, filters.to)
   return (
     <div className="grid grid-cols-1 gap-3">
       <div className="flex gap-2">
@@ -459,11 +479,30 @@ function FilterPanel({
       </div>
       <div id={panelId} className={cn('grid-cols-1 gap-3 lg:grid lg:grid-cols-[1fr_1fr_auto] lg:items-end', open ? 'grid' : 'hidden')}>
         <div className="grid grid-cols-2 gap-2 lg:col-span-2">
-          <FormField id="history-from" label="ตั้งแต่วันที่">
-            <TextInput id="history-from" type="date" value={filters.from} onChange={(e) => onChange({ from: e.target.value })} />
+          {/* The box shows the date the browser's way (often mm/dd/yyyy in ค.ศ.); the hint
+              says it in Thai (QA DEF-07) */}
+          <FormField id="history-from" label="ตั้งแต่วันที่" hint={filters.from ? thaiDate(filters.from) : undefined}>
+            <TextInput
+              id="history-from"
+              type="date"
+              min={period.first}
+              max={filters.to && !rangeError ? filters.to : period.last}
+              value={filters.from}
+              onChange={(e) => onChange({ from: e.target.value })}
+              aria-describedby={describedBy('history-from', { hint: filters.from })}
+            />
           </FormField>
-          <FormField id="history-to" label="ถึงวันที่">
-            <TextInput id="history-to" type="date" value={filters.to} onChange={(e) => onChange({ to: e.target.value })} />
+          <FormField id="history-to" label="ถึงวันที่" hint={filters.to ? thaiDate(filters.to) : undefined} error={rangeError}>
+            <TextInput
+              id="history-to"
+              type="date"
+              min={filters.from && !rangeError ? filters.from : period.first}
+              max={period.last}
+              value={filters.to}
+              onChange={(e) => onChange({ to: e.target.value })}
+              invalid={!!rangeError}
+              aria-describedby={describedBy('history-to', { hint: filters.to, error: rangeError })}
+            />
           </FormField>
         </div>
         {filters.tab === 'income' && (
@@ -508,6 +547,7 @@ const RecordList = memo(function RecordList({
   onOpen: (id: string) => void
 }) {
   const wide = useMediaQuery(TABLE_SCREEN)
+  const [limit, setLimit] = useState(ROWS_STEP)
   if (empty || groups.length === 0) {
     return (
       <Card>
@@ -528,13 +568,28 @@ const RecordList = memo(function RecordList({
     )
   }
 
+  // A step of whole days at a time (QA DEF-14)
+  const { shown, hidden } = firstRows<AppRecord | Expense>(groups, limit)
+  const more =
+    hidden > 0 ? (
+      <Button variant="secondary" fullWidth onClick={() => setLimit((n) => n + ROWS_STEP)}>
+        แสดงเพิ่ม (เหลืออีก {hidden} รายการ)
+      </Button>
+    ) : null
+
   // One layout only: rendering both and hiding one doubled the work of every row
   // (optimization-log O-04)
-  if (wide) return <DataTable groups={groups} kind={kind} onOpen={onOpen} />
+  if (wide)
+    return (
+      <div className="grid grid-cols-1 gap-4">
+        <DataTable groups={shown as typeof groups} kind={kind} onOpen={onOpen} />
+        {more}
+      </div>
+    )
 
   return (
     <div className="grid grid-cols-1 gap-4">
-      {groups.map((g) => (
+      {(shown as typeof groups).map((g) => (
         <section key={g.day} aria-label={g.label}>
           <DayGroupHeader group={g} kind={kind} />
           <Card className="p-2!">
@@ -552,6 +607,7 @@ const RecordList = memo(function RecordList({
           </Card>
         </section>
       ))}
+      {more}
     </div>
   )
 })
@@ -627,7 +683,8 @@ function DataTable({ groups, kind, onOpen }: { groups: DayGroup<AppRecord>[] | D
                     <td className={td}>
                       <Badge tone={r.type === 'polish' ? 'polish' : 'wash'}>{r.type === 'polish' ? 'ขัดสี' : 'ล้างรถ'}</Badge>
                     </td>
-                    <td className={cn(td, 'text-text-secondary')}>{r.customer_name || '—'}</td>
+                    {/* Named the way the rows on phones name it, not "—" (QA DEF-15) */}
+                    <td className={cn(td, 'text-text-secondary')}>{r.customer_name || DEFAULT_CUSTOMER_NAME}</td>
                     <td className={td}>
                       {r.payment_status === 'unpaid' ? (
                         <Badge tone="warning" icon="clock">ค้างชำระ</Badge>
