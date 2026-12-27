@@ -8,6 +8,7 @@ import { toUserMessage } from '@/lib/errors'
 import { useKeepEarlyTyping } from '@/lib/use-early-typing'
 import { useHydrated } from '@/lib/use-hydrated'
 import { reportAppError } from '@/lib/observability'
+import { cn } from '@/lib/cn'
 import { Badge } from '@/components/ui/Badge'
 import { Banner } from '@/components/ui/Banner'
 import { Button } from '@/components/ui/Button'
@@ -20,7 +21,7 @@ import { FormErrorSummary } from '@/components/patterns/FormErrorSummary'
 import { enterMovesToNextField } from '@/components/patterns/form-keys'
 import { FormField, describedBy, labelId } from '@/components/patterns/FormField'
 import { useOnline } from '@/components/patterns/StatusBar'
-import { BrandPicker, CustomerField, DateField, MoneyField, PlateField, dayKind, thaiDate, toDigits } from '@/components/patterns/fields'
+import { BrandPicker, CustomerField, DateField, MoneyField, PlateField, dayKind, thaiDate, toMoney } from '@/components/patterns/fields'
 import { CustomerFormDialog } from '@/features/customers/components/CustomerFormDialog'
 import { useCustomerDirectory, usePlateCustomers } from '@/features/customers/hooks'
 import { useUrlDialog } from '@/lib/url-state'
@@ -32,6 +33,7 @@ import {
   EMPTY_EXPENSE,
   EMPTY_INCOME,
   EXPENSE_PRESETS,
+  HIGH_PRICE,
   checkExpense,
   checkIncome,
   expenseRow,
@@ -42,11 +44,12 @@ import {
   isIncomeDirty,
   needsNameWarning,
   nextIncome,
+  unusualPrice,
   type ExpenseDraft,
   type FieldError,
   type IncomeDraft,
 } from '../editor'
-import { draftKey, rememberLastSaved, useDraft, usePlateVisits, useRecentCustomers, useRequestId } from '../hooks'
+import { draftKey, rememberLastSaved, useDraft, usePlateVisits, useRecentCustomers, useRecentPrices, useRequestId } from '../hooks'
 
 // RecordEditor in create mode (screen-specifications.md §4). Edit mode joins in C4.
 
@@ -215,6 +218,35 @@ function SaveButtons({
   )
 }
 
+const baht = (n: number) => `฿${n.toLocaleString('en-US')}`
+
+/** Quick picks under the price: the last prices used for this job and car type on this device (QA SUG-01) */
+function RecentPrices({ prices, value, onPick }: { prices: readonly number[]; value: string; onPick: (price: string) => void }) {
+  if (prices.length === 0) return null
+  return (
+    <div role="group" aria-label="ราคาที่ใช้ล่าสุด" className="-mt-3 flex flex-wrap items-center gap-2">
+      <span className="text-caption text-text-secondary">ราคาล่าสุด</span>
+      {prices.map((p) => {
+        const chosen = value !== '' && Number(value) === p
+        return (
+          <button
+            key={p}
+            type="button"
+            aria-pressed={chosen}
+            onClick={() => onPick(String(p))}
+            className={cn(
+              'press focus-ring inline-flex min-h-11 items-center rounded-md border px-3.5 text-body tabular-nums',
+              chosen ? 'border-2 border-primary bg-primary-subtle font-semibold text-link' : 'border-border-strong bg-surface text-text hover:bg-surface-2',
+            )}
+          >
+            {baht(p)}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
 const submitIntent = (e: FormEvent<HTMLFormElement>) =>
   ((e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null)?.value === 'continue' ? 'continue' : 'save'
 
@@ -231,20 +263,23 @@ export function IncomeEditor({ userId, email }: EditorProps) {
   const set = <K extends keyof IncomeDraft>(key: K, value: IncomeDraft[K]) => draft.setValue((prev) => ({ ...prev, [key]: value }))
 
   const recent = useRecentCustomers()
+  const recentPrices = useRecentPrices()
   const visits = usePlateVisits(d.plate)
   const { requestId, sendRow, leaveForm, repeatTap } = useSend()
   useRestoredForm<IncomeDraft>('records', draft.restore, setDay)
   const [attempt, setAttempt] = useState(0)
   const [askName, setAskName] = useState<'save' | 'continue' | null>(null)
+  const [askPrice, setAskPrice] = useState<{ mode: 'save' | 'continue'; kind: 'zero' | 'high'; price: number } | null>(null)
   const [showCustomer, setShowCustomer] = useState(false)
   const [showBrand, setShowBrand] = useState(false)
   const plateRef = useRef<HTMLInputElement>(null)
+  const priceRef = useRef<HTMLInputElement>(null)
   const customerRef = useRef<HTMLInputElement>(null)
   const formRef = useRef<HTMLFormElement>(null)
   useKeepEarlyTyping(formRef, {
     'income-date': (v) => v && setDay(v),
     'income-plate': (v) => set('plate', v),
-    'income-price': (v) => set('price', toDigits(v)),
+    'income-price': (v) => set('price', toMoney(v)),
     'income-customer': (v) => set('customerName', v),
     'income-note': (v) => set('note', v),
   })
@@ -274,6 +309,7 @@ export function IncomeEditor({ userId, email }: EditorProps) {
     const row = { ...payload, client_request_id: requestId.idFor({ ...payload, created_at: day }) }
 
     recent.remember(row.customer_name)
+    recentPrices.remember(row.type, d.carType, row.price)
     // A name and plate the directory does not know yet: offer to keep them (US-13)
     const unknown = mode === 'continue' && row.customer_name.trim() !== '' && directory.customers !== null && matchDebtGroup(directory.customers, { name: row.customer_name, plates: [row.plate] }).length === 0
     const from = { name: row.customer_name.trim(), plates: [row.plate] }
@@ -316,7 +352,15 @@ export function IncomeEditor({ userId, email }: EditorProps) {
     const mode = submitIntent(e)
     setAttempt((n) => n + 1)
     if (!checkIncome(d).ok) return
-    if (needsNameWarning(d)) return setAskName(mode)
+    proceed(mode)
+  }
+
+  /** The questions before a save, one after the other: a missing name, then an unusual price */
+  function proceed(mode: 'save' | 'continue', passed: { name?: boolean } = {}) {
+    if (!passed.name && needsNameWarning(d)) return setAskName(mode)
+    const result = checkIncome(d)
+    const kind = result.ok ? unusualPrice(result.data.price) : null
+    if (result.ok && kind) return setAskPrice({ mode, kind, price: result.data.price })
     write(mode)
   }
 
@@ -384,7 +428,8 @@ export function IncomeEditor({ userId, email }: EditorProps) {
               />
             </FormField>
 
-            <MoneyField id="income-price" label="ราคา (บาท)" required value={d.price} onChange={(v) => set('price', v)} error={errorFor(errors, 'income-price')} />
+            <MoneyField ref={priceRef} id="income-price" label="ราคา (บาท)" required value={d.price} onChange={(v) => set('price', v)} error={errorFor(errors, 'income-price')} />
+            <RecentPrices prices={recentPrices.forJob(d.type, d.carType)} value={d.price} onPick={(p) => set('price', p)} />
           </div>
 
           <div className="grid grid-cols-1 content-start gap-5">
@@ -454,7 +499,7 @@ export function IncomeEditor({ userId, email }: EditorProps) {
                 onClick={() => {
                   const mode = askName ?? 'save'
                   setAskName(null)
-                  write(mode)
+                  proceed(mode, { name: true })
                 }}
               >
                 บันทึกโดยไม่ใส่ชื่อ
@@ -468,6 +513,43 @@ export function IncomeEditor({ userId, email }: EditorProps) {
                 }}
               >
                 ใส่ชื่อลูกค้า
+              </Button>
+            </>
+          }
+        >
+          {null}
+        </Dialog>
+
+        <Dialog
+          open={askPrice !== null}
+          onClose={() => setAskPrice(null)}
+          variant="alert"
+          title={`ยืนยันราคา ${baht(askPrice?.price ?? 0)}?`}
+          description={
+            askPrice?.kind === 'zero'
+              ? 'ราคาเป็น ฿0 ถ้าเป็นงานฟรีกดบันทึกได้เลย'
+              : `ราคานี้สูงกว่าปกติ (เกิน ${baht(HIGH_PRICE)}) ตรวจว่าไม่ได้พิมพ์เลขศูนย์เกิน`
+          }
+          footer={
+            <>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  const mode = askPrice?.mode ?? 'save'
+                  setAskPrice(null)
+                  write(mode)
+                }}
+              >
+                บันทึก {baht(askPrice?.price ?? 0)}
+              </Button>
+              <Button
+                autoFocus
+                onClick={() => {
+                  setAskPrice(null)
+                  requestAnimationFrame(() => priceRef.current?.focus())
+                }}
+              >
+                แก้ราคา
               </Button>
             </>
           }
@@ -513,7 +595,7 @@ export function ExpenseEditor({ userId, email }: EditorProps) {
   const formRef = useRef<HTMLFormElement>(null)
   useKeepEarlyTyping(formRef, {
     'expense-date': (v) => v && setDay(v),
-    'expense-amount': (v) => set('amount', toDigits(v)),
+    'expense-amount': (v) => set('amount', toMoney(v)),
     'expense-title': (v) => set('title', v),
     'expense-note': (v) => set('note', v),
   })

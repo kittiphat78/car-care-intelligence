@@ -20,6 +20,7 @@ import { deleteEntry, updateEntry, type EntryPatch } from '../api'
 import { reopenEdit, sendChange, takeReopenedEdit } from '../outbox'
 import {
   EXPENSE_PRESETS,
+  HIGH_PRICE,
   checkExpense,
   checkIncomeEdit,
   editedCreatedAt,
@@ -27,6 +28,7 @@ import {
   expensePatch,
   incomeDraftFrom,
   incomePatch,
+  unusualPrice,
   whenOf,
   type ExpenseDraft,
   type FieldError,
@@ -134,6 +136,8 @@ function EditBody({ target, onClose, onChanged }: { target: EditTarget; onClose:
   const [attempt, setAttempt] = useState(0)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [confirmDiscard, setConfirmDiscard] = useState(false)
+  /** A new price that looks wrong (฿0 or above HIGH_PRICE), asked about before saving (QA DEF-05) */
+  const [confirmPrice, setConfirmPrice] = useState<{ kind: 'zero' | 'high'; price: number } | null>(null)
   const cancelDeleteRef = useRef<HTMLButtonElement>(null)
 
   // Compared with the saved values; "บันทึกการแก้ไข" stays disabled until they differ
@@ -153,7 +157,7 @@ function EditBody({ target, onClose, onChanged }: { target: EditTarget; onClose:
     else onClose()
   }
 
-  function save() {
+  function save(priceConfirmed = false) {
     setAttempt((n) => n + 1)
     if (!checked.ok) return
     const createdAt = editedCreatedAt(row.created_at, day, time)
@@ -162,6 +166,8 @@ function EditBody({ target, onClose, onChanged }: { target: EditTarget; onClose:
     else if (checked.ok && 'title' in checked.data) patch = expensePatch(row as Expense, checked.data, createdAt)
     else return
     if (Object.keys(patch).length === 0) return onClose()
+    const unusual = !priceConfirmed && patch.price !== undefined ? unusualPrice(patch.price) : null
+    if (unusual) return setConfirmPrice({ kind: unusual, price: patch.price! })
 
     const values: EditValues = { day, time, income, expense }
     const table = isIncome ? 'records' : 'expenses'
@@ -220,7 +226,7 @@ function EditBody({ target, onClose, onChanged }: { target: EditTarget; onClose:
       >
         ลบ
       </Button>
-      <Button onClick={save} disabled={!dirty || !online}>
+      <Button onClick={() => save()} disabled={!dirty || !online}>
         {online ? 'บันทึกการแก้ไข' : 'รอเชื่อมต่อ'}
       </Button>
     </>
@@ -267,6 +273,24 @@ function EditBody({ target, onClose, onChanged }: { target: EditTarget; onClose:
         }}
       >
         <p>สิ่งที่แก้ไว้จะไม่ถูกบันทึก</p>
+      </ConfirmDialog>
+
+      <ConfirmDialog
+        open={confirmPrice !== null}
+        title={`ยืนยันราคา ${baht(confirmPrice?.price ?? 0)}?`}
+        cancelLabel="แก้ราคา"
+        confirmLabel={`บันทึก ${baht(confirmPrice?.price ?? 0)}`}
+        onCancel={() => setConfirmPrice(null)}
+        onConfirm={() => {
+          setConfirmPrice(null)
+          save(true)
+        }}
+      >
+        <p>
+          {confirmPrice?.kind === 'zero'
+            ? 'ราคาเป็น ฿0 ถ้าเป็นงานฟรีกดบันทึกได้เลย'
+            : `ราคานี้สูงกว่าปกติ (เกิน ${baht(HIGH_PRICE)}) ตรวจว่าไม่ได้พิมพ์เลขศูนย์เกิน`}
+        </p>
       </ConfirmDialog>
     </>
   )

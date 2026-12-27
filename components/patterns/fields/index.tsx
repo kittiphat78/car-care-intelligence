@@ -67,14 +67,30 @@ export function toDigits(input: string): string {
   return digits.replace(/^0+(?=\d)/, '')
 }
 
+/** Whole baht: up to 9 digits (999,999,999) */
+const MAX_BAHT_DIGITS = 9
+
+/**
+ * What the money box keeps: digits and, if typed, one decimal point with up to two
+ * decimals ("1,500.00" → "1500.00"). The point stays, so "1500.00" can never become
+ * 150000 (QA DEF-01); the form then checks that the amount is whole baht.
+ */
+export function toMoney(input: string): string {
+  const clean = input.replace(/[^\d.]/g, '')
+  const dot = clean.indexOf('.')
+  const whole = toDigits(dot < 0 ? clean : clean.slice(0, dot)).slice(0, MAX_BAHT_DIGITS)
+  if (dot < 0) return whole
+  return `${whole || '0'}.${clean.slice(dot + 1).replace(/\./g, '').slice(0, 2)}`
+}
+
 export function formatThousands(digits: string): string {
-  return digits ? Number(digits).toLocaleString('en-US') : ''
+  return digits ? Number(digits).toLocaleString('en-US', { maximumFractionDigits: 2 }) : ''
 }
 
 export interface MoneyFieldProps extends FieldBase {
-  /** Digits only, '' when empty */
+  /** As typed: digits, maybe a decimal point (see toMoney); '' when empty */
   value: string
-  onChange: (digits: string) => void
+  onChange: (value: string) => void
   tone?: 'default' | 'expense'
 }
 
@@ -90,13 +106,14 @@ export const MoneyField = forwardRef<HTMLInputElement, MoneyFieldProps>(function
         id={id}
         // Thousands separators only while not editing, so the caret never jumps
         value={focused ? value : formatThousands(value)}
-        onChange={(e) => onChange(toDigits(e.target.value))}
+        onChange={(e) => onChange(toMoney(e.target.value))}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
         inputMode="numeric"
         autoComplete="off"
         enterKeyHint="next"
-        maxLength={9}
+        // 9 digits, a point and 2 decimals; typed commas are dropped by toMoney
+        maxLength={MAX_BAHT_DIGITS + 3}
         invalid={!!error}
         aria-describedby={describedBy(id, { hint, error })}
         aria-required={required || undefined}

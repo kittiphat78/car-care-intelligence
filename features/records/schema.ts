@@ -6,11 +6,14 @@ import { z } from '@/lib/zod'
  * escaping (ADR-10), because every output (React, Excel, PDF) treats them as text.
  */
 
-/** '' → undefined so an empty field gets the "required" message instead of NaN */
+/**
+ * '' → undefined so an empty field gets the "required" message instead of NaN. The box
+ * keeps a typed decimal point (QA DEF-01): "1500.00" is ฿1,500, "250.50" is refused.
+ */
 const wholeBaht = (required: string, min: number, minMessage: string) =>
   z.pipe(
     z.transform((v: unknown) => (typeof v === 'string' ? (v.trim() === '' ? undefined : Number(v)) : v)),
-    z.number({ error: required }).check(z.refine(Number.isInteger, 'กรุณากรอกจำนวนเต็ม'), z.minimum(min, minMessage)),
+    z.number({ error: required }).check(z.refine(Number.isInteger, 'ใส่เป็นบาทเต็ม ไม่มีสตางค์'), z.minimum(min, minMessage)),
   )
 
 /** Trimmed text; `required` also refuses an empty value */
