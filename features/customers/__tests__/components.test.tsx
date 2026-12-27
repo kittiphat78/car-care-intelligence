@@ -11,7 +11,7 @@ vi.mock('next/navigation', () => ({
 }))
 const api = vi.hoisted(() => ({ listCustomers: vi.fn(), getCustomer: vi.fn(), saveCustomer: vi.fn(), deleteCustomer: vi.fn(), getCustomerHistory: vi.fn() }))
 vi.mock('../api', () => api)
-vi.mock('@/features/records/api', () => ({ countVisitsByPlate: vi.fn() }))
+vi.mock('@/features/records/api', () => ({ countVisitsByPlate: vi.fn(), listCustomerNames: vi.fn().mockResolvedValue({ ok: true, data: [] }) }))
 vi.mock('@/lib/observability', () => ({ reportAppError: vi.fn() }))
 
 import { plateCore, plateKey } from '../logic'

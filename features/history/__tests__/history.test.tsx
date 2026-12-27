@@ -12,7 +12,7 @@ vi.mock('next/navigation', () => ({
 }))
 const api = vi.hoisted(() => ({ loadPeriod: vi.fn(), loadExportRange: vi.fn() }))
 vi.mock('../api', () => api)
-vi.mock('@/features/records/api', () => ({ getEntry: vi.fn(), updateEntry: vi.fn(), deleteEntry: vi.fn(), countVisitsByPlate: vi.fn() }))
+vi.mock('@/features/records/api', () => ({ getEntry: vi.fn(), updateEntry: vi.fn(), deleteEntry: vi.fn(), countVisitsByPlate: vi.fn(), listCustomerNames: vi.fn().mockResolvedValue({ ok: true, data: [] }) }))
 vi.mock('@/lib/observability', () => ({ reportAppError: vi.fn() }))
 const xlsx = vi.hoisted(() => ({ exportToExcel: vi.fn() }))
 vi.mock('@/lib/export', () => xlsx)
@@ -68,6 +68,14 @@ describe('history rules', () => {
     expect(filterIncome(records, { ...base, q: 'เต็นท์' }).map((r) => r.id)).toEqual(['2'])
     expect(filterIncome(records, { ...base, job: 'polish' }).map((r) => r.id)).toEqual(['1'])
     expect(activeFilterCount({ ...base, q: 'x', job: 'wash' })).toBe(2)
+  })
+
+  it('finds a plate however spaces and dashes were typed (QA DEF-04)', () => {
+    const base = parseFilters(new URLSearchParams(), NOW)
+    const plates = [rec('a', '2026-10-14T03:00:00Z', { plate: 'กล6166' }), rec('b', '2026-10-14T04:00:00Z', { plate: 'กล 6166' })]
+    for (const q of ['กล6166', 'กล 6166', 'กล-6166', 'กล 61']) {
+      expect(filterIncome(plates, { ...base, q }).map((r) => r.id).sort()).toEqual(['a', 'b'])
+    }
   })
 
   it('sums the month and groups by day, newest first', () => {

@@ -78,8 +78,17 @@ function collect(fields: FieldList, issues: ReadonlyArray<{ path: PropertyKey[];
   return fields.flatMap((f) => (byKey.has(f.key) ? [{ id: f.id, label: f.label, message: byKey.get(f.key)! }] : []))
 }
 
+/**
+ * A plate as records store it: upper case, without spaces or dashes, so "กล 6166",
+ * "กล-6166" and "กล6166" are one car for search and the regular-customer count
+ * (QA DEF-04, owner 2026-12-20). Older records keep what was typed.
+ */
+export function recordPlate(input: string): string {
+  return input.trim().toUpperCase().replace(/[\s-]/g, '')
+}
+
 export function checkIncome(draft: IncomeDraft) {
-  const parsed = newIncomeSchema.safeParse({ ...draft, carType: draft.carType ?? '' })
+  const parsed = newIncomeSchema.safeParse({ ...draft, plate: recordPlate(draft.plate), carType: draft.carType ?? '' })
   return parsed.success
     ? ({ ok: true, data: parsed.data } as const)
     : ({ ok: false, errors: collect(INCOME_FIELDS, parsed.error.issues) } as const)
@@ -232,7 +241,7 @@ export function editedCreatedAt(stored: string, day: string, time: string): stri
 
 /** Edits are checked with the v1 edit rule: an old record may have no car type */
 export function checkIncomeEdit(draft: IncomeDraft) {
-  const parsed = incomeSchema.safeParse(draft)
+  const parsed = incomeSchema.safeParse({ ...draft, plate: recordPlate(draft.plate) })
   return parsed.success
     ? ({ ok: true, data: parsed.data } as const)
     : ({ ok: false, errors: collect(INCOME_FIELDS, parsed.error.issues) } as const)
@@ -252,9 +261,11 @@ export function incomePatch(original: AppRecord, draft: IncomeDraft, data: Check
   const brandName = draft.brand
     ? CAR_BRANDS.find((b) => b.id === draft.brand)!.name
     : brandIdOf(storedBrand) === null ? storedBrand : ''
+  // An older record keeps its plate as typed ("กล 6166") unless the plate itself was changed
+  const plate = recordPlate(original.plate ?? '') === data.plate ? original.plate : data.plate
   return changedFields<EntryPatch>(original, {
     type: data.type,
-    plate: data.plate.toUpperCase(),
+    plate,
     price: data.price,
     customer_name: data.customerName,
     payment_status: data.paymentStatus,
