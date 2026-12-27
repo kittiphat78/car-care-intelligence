@@ -278,6 +278,21 @@ describe('DebtsScreen', () => {
     expect(within(picker).getByText('ยังไม่มีเบอร์')).toBeInTheDocument()
   })
 
+  it('holds the place of the contact button while the directory loads, so the settle button stays put (QA DEF-03)', async () => {
+    let answer!: (value: unknown) => void
+    customersApi.listCustomers.mockReturnValue(new Promise((resolve) => (answer = resolve)))
+    await renderScreen()
+    const placeholder = (card: HTMLElement) => card.querySelector('.animate-shimmer')
+    const named = screen.getAllByRole('article').find((a) => within(a).queryByText('เต็นท์ B'))!
+    const unnamed = screen.getAllByRole('article').find((a) => within(a).queryByText(/ลูกค้าทั่วไป/))!
+    expect(placeholder(named)).not.toBeNull()
+    // The unnamed card may get no button at all: it keeps no place
+    expect(placeholder(unnamed)).toBeNull()
+    await act(async () => answer({ ok: true, data: [] }))
+    expect(placeholder(named)).toBeNull()
+    expect(within(named).getByRole('button', { name: 'เพิ่มเบอร์ เต็นท์ B' })).toBeInTheDocument()
+  })
+
   it('shows the cards without contact buttons when the directory cannot load', async () => {
     customersApi.listCustomers.mockResolvedValue({ ok: false, error: appError('SERVER') })
     await renderScreen()
