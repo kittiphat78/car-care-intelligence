@@ -12,9 +12,12 @@ import {
   isIncomeDirty,
   needsNameWarning,
   nextIncome,
+  recentPriceKey,
+  unusualPrice,
+  withRecentPrice,
   type IncomeDraft,
 } from '../editor'
-import { dayKind, formatThousands, thaiDate, toDigits } from '@/components/patterns/fields'
+import { dayKind, formatThousands, thaiDate, toDigits, toMoney } from '@/components/patterns/fields'
 
 const filled: IncomeDraft = { ...EMPTY_INCOME, plate: ' กข 1234 ', carType: 'sedan', brand: 'toyota', price: '150', note: 'ราคา <500 & ส่วนลด' }
 const ctx = { day: '2026-10-13', userId: 'u1', email: 'a@b.c', requestId: 'req-1', now: new Date('2026-10-15T03:15:00Z') }
@@ -114,6 +117,43 @@ describe('warnings and drafts', () => {
   })
 })
 
+describe('decimal prices (QA DEF-01)', () => {
+  it('accepts whole baht written with decimals and refuses satang', () => {
+    const whole = checkIncome({ ...filled, price: '1500.00' })
+    expect(whole.ok && whole.data.price).toBe(1500)
+    const satang = checkIncome({ ...filled, price: '250.50' })
+    expect(!satang.ok && satang.errors).toEqual([{ id: 'income-price', label: 'ราคา', message: 'ใส่เป็นบาทเต็ม ไม่มีสตางค์' }])
+    const expense = checkExpense({ title: 'ค่าน้ำมัน', amount: '99.00', note: '' })
+    expect(expense.ok && expense.data.amount).toBe(99)
+  })
+})
+
+describe('unusualPrice (QA DEF-05)', () => {
+  it('asks about ฿0 and anything above ฿20,000', () => {
+    expect(unusualPrice(0)).toBe('zero')
+    expect(unusualPrice(1)).toBeNull()
+    expect(unusualPrice(20_000)).toBeNull()
+    expect(unusualPrice(20_001)).toBe('high')
+    expect(unusualPrice(150_000)).toBe('high')
+  })
+})
+
+describe('withRecentPrice (QA SUG-01)', () => {
+  it('keeps the last three prices per job and car type, newest first, without repeats or ฿0', () => {
+    const key = recentPriceKey('wash', 'sedan')
+    expect(key).toBe('wash:sedan')
+    expect(recentPriceKey('polish', null)).toBe('polish:')
+    let prices = withRecentPrice({}, key, 200)
+    prices = withRecentPrice(prices, key, 240)
+    prices = withRecentPrice(prices, key, 200)
+    expect(prices[key]).toEqual([200, 240])
+    prices = withRecentPrice(withRecentPrice(prices, key, 260), key, 300)
+    expect(prices[key]).toEqual([300, 260, 200])
+    expect(withRecentPrice(prices, key, 0)).toBe(prices)
+    expect(withRecentPrice(prices, 'wash:suv', 300)['wash:suv']).toEqual([300])
+  })
+})
+
 describe('field helpers', () => {
   it('keeps digits only and formats thousands', () => {
     expect(toDigits('1,5a00')).toBe('1500')
@@ -121,6 +161,20 @@ describe('field helpers', () => {
     expect(toDigits('0')).toBe('0')
     expect(formatThousands('1500000')).toBe('1,500,000')
     expect(formatThousands('')).toBe('')
+  })
+
+  it('keeps a typed decimal point, so "1500.00" never becomes 150000 (QA DEF-01)', () => {
+    expect(toMoney('1500.00')).toBe('1500.00')
+    expect(toMoney('1,500.00')).toBe('1500.00')
+    expect(toMoney('250.50')).toBe('250.50')
+    expect(toMoney('1500.')).toBe('1500.')
+    expect(toMoney('.5')).toBe('0.5')
+    expect(toMoney('1.2.3')).toBe('1.23')
+    expect(toMoney('1.239')).toBe('1.23')
+    expect(toMoney('ab-50')).toBe('50')
+    expect(toMoney('1234567890')).toBe('123456789')
+    expect(formatThousands('1500.00')).toBe('1,500')
+    expect(formatThousands('250.5')).toBe('250.5')
   })
 
   it('tells today, past and future days apart and shows the Thai date', () => {

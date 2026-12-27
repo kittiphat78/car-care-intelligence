@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { LOCAL_DRAFT_PREFIX } from '@/features/auth/drafts'
 import { countVisitsByPlate } from './api'
+import { recentPriceKey, withRecentPrice, type RecentPrices } from './editor'
+import type { RecordType } from '@/types'
 
 // ── Draft (UF-REC-05) ────────────────────────────────────────────────────────
 // Kept in this tab's sessionStorage, per account and per form, so a reload or
@@ -102,6 +104,49 @@ export function useRecentCustomers() {
   }, [])
 
   return { names, remember }
+}
+
+// ── Recent prices (QA SUG-01) ────────────────────────────────────────────────
+// On this device only, like recent customers: prices are not private, and each phone
+// tends to record the same kinds of jobs.
+
+const PRICES_KEY = 'recentPrices'
+
+export function useRecentPrices() {
+  const [prices, setPrices] = useState<RecentPrices>({})
+
+  useEffect(() => {
+    try {
+      const stored: unknown = JSON.parse(localStorage.getItem(PRICES_KEY) ?? '{}')
+      if (stored && typeof stored === 'object' && !Array.isArray(stored)) {
+        const clean = Object.fromEntries(
+          Object.entries(stored).flatMap(([key, list]) =>
+            Array.isArray(list) ? [[key, list.filter((p): p is number => Number.isInteger(p) && p > 0)]] : [],
+          ),
+        )
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setPrices(clean)
+      }
+    } catch {
+      // Unreadable: start empty
+    }
+  }, [])
+
+  const forJob = useCallback((type: RecordType, carType: string | null) => prices[recentPriceKey(type, carType)] ?? [], [prices])
+
+  const remember = useCallback((type: RecordType, carType: string | null, price: number) => {
+    setPrices((prev) => {
+      const next = withRecentPrice(prev, recentPriceKey(type, carType), price)
+      try {
+        localStorage.setItem(PRICES_KEY, JSON.stringify(next))
+      } catch {
+        // Not kept for next time; nothing else depends on it
+      }
+      return next
+    })
+  }, [])
+
+  return { forJob, remember }
 }
 
 // ── Visits of a plate (AC-08-1) ──────────────────────────────────────────────
