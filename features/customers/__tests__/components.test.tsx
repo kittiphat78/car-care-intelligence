@@ -514,7 +514,10 @@ describe('CustomerDetailScreen', () => {
   it('says when the customer does not exist (AC-05-2)', async () => {
     await renderDetail('missing')
     expect(await screen.findByText('ไม่พบลูกค้านี้')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'กลับรายชื่อลูกค้า' })).toHaveAttribute('href', '/customers')
+    // The arrow at the top and the button in the message both go back to the list
+    const links = screen.getAllByRole('link', { name: 'กลับรายชื่อลูกค้า' })
+    expect(links).toHaveLength(2)
+    for (const link of links) expect(link).toHaveAttribute('href', '/customers')
   })
 
   it('deletes after a confirmation that says what goes and what stays (AC-07-1, AC-07-2)', async () => {

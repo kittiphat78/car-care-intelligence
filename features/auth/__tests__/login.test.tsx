@@ -46,7 +46,7 @@ const submit = async () => {
 
 describe('sign-in rules', () => {
   it('checks empty fields and the email format', () => {
-    expect(checkLogin('', '')).toEqual({ email: 'กรุณากรอกอีเมล', password: 'กรุณากรอกรหัสผ่าน' })
+    expect(checkLogin('', '')).toEqual({ email: 'ใส่อีเมล', password: 'ใส่รหัสผ่าน' })
     expect(checkLogin('owner@', 'x')).toEqual({ email: 'รูปแบบอีเมลไม่ถูกต้อง' })
     expect(checkLogin('owner@example.com', 'x')).toEqual({})
   })
@@ -64,7 +64,7 @@ describe('LoginForm', () => {
     await submit()
     expect(auth.signInWithPassword).not.toHaveBeenCalled()
     expect(screen.getByLabelText('อีเมล')).toHaveFocus()
-    expect(screen.getByText('กรุณากรอกอีเมล')).toBeInTheDocument()
+    expect(screen.getByText('ใส่อีเมล')).toBeInTheDocument()
   })
 
   it('on wrong details clears the password and puts the cursor there (UF-AUTH-01)', async () => {
@@ -138,7 +138,7 @@ describe('SessionExpiredDialog (UF-AUTH-03)', () => {
     render(<SessionExpiredDialog />)
     expect(screen.queryByRole('alertdialog')).toBeNull()
     act(() => auth.listener?.('SIGNED_OUT'))
-    expect(screen.getByRole('alertdialog', { name: 'กรุณาเข้าสู่ระบบอีกครั้ง' })).toHaveTextContent('ข้อมูลที่กรอกไว้ยังอยู่')
+    expect(screen.getByRole('alertdialog', { name: 'เข้าสู่ระบบอีกครั้ง' })).toHaveTextContent('ข้อมูลที่กรอกไว้ยังอยู่')
     expect(screen.getByRole('button', { name: 'เข้าสู่ระบบ' })).toHaveFocus()
   })
 

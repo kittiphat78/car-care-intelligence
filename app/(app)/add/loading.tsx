@@ -2,7 +2,7 @@ import { RouteLoading, SkeletonCard, SkeletonField } from '@/components/patterns
 
 export default function AddLoading() {
   return (
-    <RouteLoading title="บันทึกรายการ" label="กำลังเปิดหน้าบันทึกรายการ…">
+    <RouteLoading title="บันทึก" label="กำลังเปิดหน้าบันทึก">
       <SkeletonField />
       <SkeletonCard className="h-72" />
     </RouteLoading>

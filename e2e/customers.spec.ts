@@ -58,13 +58,8 @@ test('customer directory: add 2 numbers and 2 vehicles, find, call, edit, delete
 
   await signIn(page)
 
-  // The way in: the card on /more (phones) or the side menu (desktop), Q-1
-  if (info.project.name === 'phone') {
-    await page.goto('/more')
-    await page.getByRole('link', { name: /^ลูกค้า/ }).click()
-  } else {
-    await page.getByRole('navigation', { name: 'เมนูหลัก' }).getByRole('link', { name: 'ลูกค้า' }).click()
-  }
+  // The way in: the bottom bar (phones) or the side menu (desktop)
+  await page.getByRole('navigation', { name: 'เมนูหลัก' }).getByRole('link', { name: 'ลูกค้า' }).click()
   await expect(page).toHaveURL('/customers')
   await expect(page.getByRole('heading', { level: 1, name: 'ลูกค้า' })).toBeVisible()
   // From here on: errors of the customer pages only (not of the dashboard left behind)
@@ -111,7 +106,7 @@ test('customer directory: add 2 numbers and 2 vehicles, find, call, edit, delete
   await expectAccessible(page, info, 'customer page')
 
   // Back to the list: the search is still there (AC-02-4)
-  await page.getByRole('main').getByRole('link', { name: 'ลูกค้า', exact: true }).click()
+  await page.getByRole('main').getByRole('link', { name: 'กลับรายชื่อลูกค้า' }).click()
   await expect(page).toHaveURL(/\/customers\?q=/)
   await expect(search).toHaveValue(name)
 

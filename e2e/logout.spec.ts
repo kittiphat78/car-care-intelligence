@@ -14,7 +14,7 @@ async function device(browser: Browser, baseURL: string | undefined): Promise<Pa
 
 async function signOutHere(page: Page) {
   await page.goto('/more?logout=1')
-  await page.getByRole('alertdialog', { name: 'ออกจากระบบ?' }).getByRole('button', { name: 'ออกจากระบบ' }).click()
+  await page.getByRole('alertdialog', { name: 'ออกจากระบบใช่ไหม' }).getByRole('button', { name: 'ออกจากระบบ' }).click()
   await expect(page).toHaveURL(/\/login$/)
 }
 

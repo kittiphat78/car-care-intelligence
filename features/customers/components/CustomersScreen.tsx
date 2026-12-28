@@ -12,7 +12,7 @@ import { Card } from '@/components/ui/Card'
 import { Icon } from '@/components/ui/Icon'
 import { SkeletonGroup, SkeletonRow } from '@/components/ui/Skeleton'
 import { EmptyState, ErrorState } from '@/components/patterns/EmptyState'
-import { PageHeader } from '@/components/patterns/PageHeader'
+import { PageBody, PageHeader } from '@/components/patterns/PageHeader'
 import { SearchField } from '@/components/patterns/fields'
 import { useCustomerDirectory } from '../hooks'
 import type { ServerData } from '@/lib/data-store'
@@ -86,77 +86,76 @@ export function CustomersScreen({ userId, initial = null }: { userId: string; in
   const searching = query.trim() !== ''
 
   return (
-    <div ref={rootRef} className="grid grid-cols-1 gap-4 pb-4">
+    <div ref={rootRef}>
       <PageHeader
         title="ลูกค้า"
-        description={customers ? `ทั้งหมด ${customers.length} ราย` : undefined}
         action={
-          <Button leadingIcon="plus" onClick={() => form.open('1', { q: query })}>
+          <Button variant="cream" leadingIcon="plus" onClick={() => form.open('1', { q: query })}>
             เพิ่มลูกค้า
           </Button>
         }
       />
+      <PageBody className="grid grid-cols-1 gap-4">
+        <SearchField id="customers-search" label="ค้นหาชื่อ เบอร์ หรือทะเบียน" placeholder="ค้นชื่อ เบอร์ หรือทะเบียน" value={query} onChange={setQuery} />
 
-      <SearchField id="customers-search" label="ค้นหาชื่อ เบอร์ หรือทะเบียน" placeholder="ค้นชื่อ เบอร์ หรือทะเบียน" value={query} onChange={setQuery} />
-
-      {result === null ? (
-        <Card>
-          <SkeletonGroup label="กำลังโหลดรายชื่อลูกค้า…">
-            {Array.from({ length: 6 }, (_, i) => (
-              <SkeletonRow key={i} />
-            ))}
-          </SkeletonGroup>
-        </Card>
-      ) : !result.ok ? (
-        <Card>
-          <ErrorState title="โหลดรายชื่อลูกค้าไม่สำเร็จ" message={toUserMessage(result.error)} onRetry={() => void reload()} />
-        </Card>
-      ) : (
-        <>
-          <p aria-live="polite" className="text-caption text-text-secondary">
-            {searching ? `พบ ${results.length} ราย` : ''}
-          </p>
-          {result.data.length === 0 && !searching ? (
-            <Card>
-              <EmptyState
-                icon="users"
-                title="ยังไม่มีลูกค้า"
-                action={
-                  <Button leadingIcon="plus" onClick={() => form.open('1', { q: query })}>
-                    เพิ่มลูกค้า
-                  </Button>
-                }
-              >
-                เก็บชื่อ เบอร์โทร และทะเบียนรถ เพื่อค้นหาและโทรหาได้ทันที
-              </EmptyState>
-            </Card>
-          ) : results.length === 0 ? (
-            <Card>
-              <EmptyState
-                icon="search"
-                title={`ไม่พบ “${query.trim()}”`}
-                action={
-                  <Button variant="secondary" leadingIcon="plus" onClick={() => form.open('search', { q: query })}>
-                    {addFromSearchLabel(query)}
-                  </Button>
-                }
-              >
-                ลองพิมพ์บางส่วนของชื่อ เบอร์ หรือทะเบียน
-              </EmptyState>
-            </Card>
-          ) : wide ? (
-            <CustomerTable results={results} onOpen={openCustomer} />
-          ) : (
-            <ul className="grid grid-cols-1 gap-3" aria-label="รายชื่อลูกค้า">
-              {results.map((r) => (
-                <li key={r.customer.id}>
-                  <CustomerCard result={r} onOpen={openCustomer} />
-                </li>
+        {result === null ? (
+          <Card>
+            <SkeletonGroup label="กำลังโหลดรายชื่อลูกค้า…">
+              {Array.from({ length: 6 }, (_, i) => (
+                <SkeletonRow key={i} />
               ))}
-            </ul>
-          )}
-        </>
-      )}
+            </SkeletonGroup>
+          </Card>
+        ) : !result.ok ? (
+          <Card>
+            <ErrorState title="โหลดรายชื่อลูกค้าไม่สำเร็จ" message={toUserMessage(result.error)} onRetry={() => void reload()} />
+          </Card>
+        ) : (
+          <>
+            <div className="flex flex-wrap gap-x-3 text-caption text-text-secondary">
+              <p>ทั้งหมด {result.data.length} ราย</p>
+              <p aria-live="polite">{searching ? `พบ ${results.length} ราย` : ''}</p>
+            </div>
+            {result.data.length === 0 && !searching ? (
+              <Card>
+                <EmptyState
+                  title="ยังไม่มีลูกค้า"
+                  action={
+                    <Button leadingIcon="plus" onClick={() => form.open('1', { q: query })}>
+                      เพิ่มลูกค้า
+                    </Button>
+                  }
+                >
+                  เก็บชื่อ เบอร์โทร และทะเบียนรถ เพื่อค้นหาและโทรหาได้ทันที
+                </EmptyState>
+              </Card>
+            ) : results.length === 0 ? (
+              <Card>
+                <EmptyState
+                  title={`ไม่พบ “${query.trim()}”`}
+                  action={
+                    <Button variant="secondary" leadingIcon="plus" onClick={() => form.open('search', { q: query })}>
+                      {addFromSearchLabel(query)}
+                    </Button>
+                  }
+                >
+                  ลองพิมพ์บางส่วนของชื่อ เบอร์ หรือทะเบียน
+                </EmptyState>
+              </Card>
+            ) : wide ? (
+              <CustomerTable results={results} onOpen={openCustomer} />
+            ) : (
+              <ul className="grid grid-cols-1 gap-3" aria-label="รายชื่อลูกค้า">
+                {results.map((r) => (
+                  <li key={r.customer.id}>
+                    <CustomerCard result={r} onOpen={openCustomer} />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        )}
+      </PageBody>
 
       <CustomerFormDialog
         open={form.value !== null && customers !== null}
@@ -185,8 +184,7 @@ function CustomerCard({ result: { customer, match }, onOpen }: { result: SearchR
   const cars = vehicleSummary(customer)
   return (
     <Card className="grid grid-cols-1 gap-2 p-0!">
-      {/* A person icon in a tile, as on the home shortcuts (ADR-28); the text keeps its own column */}
-      <AppLink href={`/customers/${customer.id}`} onClick={onOpen} className="focus-ring flex items-start gap-3 rounded-lg px-4 pt-3 pb-1 hover:bg-glass">
+      <AppLink href={`/customers/${customer.id}`} onClick={onOpen} className="focus-ring flex items-start gap-3 rounded-lg px-4 pt-3 pb-1 hover:bg-surface-2">
         <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-md bg-wash-subtle text-wash">
           <Icon name="user" />
         </span>

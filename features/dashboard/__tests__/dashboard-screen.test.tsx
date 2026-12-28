@@ -44,7 +44,7 @@ async function renderScreen() {
   await act(async () => {
     render(
       <ToastProvider>
-        <DashboardScreen email="owner@example.com" />
+        <DashboardScreen />
       </ToastProvider>,
     )
   })
@@ -76,7 +76,6 @@ describe('DashboardScreen', () => {
 
   it('adds the glass home parts from the same data: status, shortcuts, periods, today’s jobs (ADR-28)', async () => {
     await renderScreen()
-    expect(within(screen.getByRole('list', { name: 'สถานะ' })).getByText('ออนไลน์')).toBeInTheDocument()
     const shortcuts = within(screen.getByRole('navigation', { name: 'ทางลัด' })).getAllByRole('link')
     expect(shortcuts.map((a) => a.getAttribute('href'))).toEqual(['/add', '/history', '/customers', '/debts'])
     const periods = screen.getByRole('region', { name: 'รายรับตามช่วงเวลา' })
@@ -89,7 +88,7 @@ describe('DashboardScreen', () => {
     await act(async () => {
       render(
         <ToastProvider>
-          <DashboardScreen email="owner@example.com" initial={{ value: { day, data: data() }, takenAt: Date.now() }} />
+          <DashboardScreen initial={{ value: { day, data: data() }, takenAt: Date.now() }} />
         </ToastProvider>,
       )
     })

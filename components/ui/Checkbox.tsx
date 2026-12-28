@@ -4,7 +4,7 @@ import { useId } from 'react'
 import { cn } from '@/lib/cn'
 import { Icon } from './Icon'
 
-// component-specifications.md §3.15 — 24px box inside a 44px tap area, real <input>
+// A 24px box inside a 48px tap area, on a real <input>
 
 export function Checkbox({
   label,
@@ -19,7 +19,7 @@ export function Checkbox({
 }) {
   const id = useId()
   return (
-    <label htmlFor={id} className={cn('flex min-h-11 cursor-pointer items-center gap-3 text-body text-text-secondary select-none', className)}>
+    <label htmlFor={id} className={cn('flex min-h-12 cursor-pointer items-center gap-3 text-body text-text-secondary select-none', className)}>
       <input id={id} type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="peer sr-only" />
       <span
         aria-hidden="true"

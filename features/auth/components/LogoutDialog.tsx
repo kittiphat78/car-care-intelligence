@@ -61,14 +61,14 @@ export function LogoutDialog({ email }: { email: string }) {
       open={open}
       onClose={close}
       variant="alert"
-      title="ออกจากระบบ?"
+      title="ออกจากระบบใช่ไหม"
       initialFocusRef={cancelRef}
       footer={
         <>
           <Button ref={cancelRef} variant="secondary" onClick={close} disabled={busy}>
             ยกเลิก
           </Button>
-          <Button variant="danger" onClick={confirm} isLoading={busy} loadingText="กำลังออก…">
+          <Button onClick={confirm} isLoading={busy} loadingText="กำลังออกจากระบบ">
             ออกจากระบบ
           </Button>
         </>

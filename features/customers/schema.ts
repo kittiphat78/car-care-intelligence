@@ -131,6 +131,6 @@ export function checkCustomer(draft: CustomerDraft, { customers = [], selfId = n
   if (errors.length) return { ok: false, errors }
   // The same rules as the database, as a last guard
   const parsed = customerPayload.safeParse({ name, note: emptyToNull(draft.note), phones, vehicles })
-  if (!parsed.success) return { ok: false, errors: [{ id: fieldId.name, label: 'ข้อมูล', message: 'ข้อมูลไม่ถูกต้อง ตรวจสอบแล้วลองใหม่' }] }
+  if (!parsed.success) return { ok: false, errors: [{ id: fieldId.name, label: 'ข้อมูล', message: 'ข้อมูลไม่ถูกต้อง ตรวจแล้วลองอีกครั้ง' }] }
   return { ok: true, data: parsed.data }
 }

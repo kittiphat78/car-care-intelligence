@@ -1,8 +1,9 @@
 import type { HTMLAttributes, ReactNode } from 'react'
 import { cn } from '@/lib/cn'
 
-// component-specifications.md §1.6. An interactive card is a real <a> or <button>
-// wrapped around <Card>, not a div with role="button".
+// White paper on the grey page from 700px; a thin line around it on phones, where the page
+// itself is white. An interactive card is a real <a> or <button> wrapped around <Card>, not a
+// div with role="button".
 
 export interface CardProps extends HTMLAttributes<HTMLDivElement> {
   children: ReactNode
@@ -16,10 +17,9 @@ export function Card({ children, tone = 'default', interactive = false, as: Tag 
   return (
     <Tag
       className={cn(
-        'rounded-lg border p-(--card-padding)',
-        // glass: translucent card with a light edge, no blur (ADR-28)
-        tone === 'warning' ? 'border-warning bg-warning-subtle' : 'glass',
-        interactive && 'transition-[border-color,box-shadow] duration-150 hover:border-border-strong hover:shadow-elevation-2',
+        'rounded-xl p-(--card-padding)',
+        tone === 'warning' ? 'bg-warning-subtle' : 'bg-surface max-md:border max-md:border-border md:shadow-elevation-1',
+        interactive && 'transition-colors duration-150 hover:bg-surface-2',
         className,
       )}
       {...rest}

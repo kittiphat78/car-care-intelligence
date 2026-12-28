@@ -251,17 +251,17 @@ describe('Banner, Badge, Skeleton', () => {
       </SkeletonGroup>,
     )
     expect(container.firstChild).toHaveAttribute('aria-busy', 'true')
-    expect(screen.getAllByText('กำลังโหลด…')).toHaveLength(1)
+    expect(screen.getAllByText('กำลังโหลด')).toHaveLength(1)
   })
 })
 
 describe('Switch', () => {
-  it('switches from its label too, and its button is a 44px target', async () => {
+  it('switches from its label too, and its button is a 48px target', async () => {
     const { Switch } = await import('@/components/ui/Switch')
     const onChange = vi.fn()
     render(<Switch label="ธีมมืด" checked={false} onChange={onChange} />)
     const button = screen.getByRole('switch', { name: 'ธีมมืด' })
-    expect(button).toHaveClass('h-11')
+    expect(button).toHaveClass('h-12')
     fireEvent.click(screen.getByText('ธีมมืด'))
     expect(onChange).toHaveBeenCalledWith(true)
   })

@@ -190,15 +190,16 @@ test('tables fit iPad Pro portrait and small laptops, and scroll with large text
   expect((await year.boundingBox())!.y).toBeGreaterThanOrEqual(m.y + m.height)
 })
 
-test('pages are accessible in the light theme too', async ({ page }, info) => {
-  await page.addInitScript(() => localStorage.setItem('car-care-theme', 'light'))
+// Light is the default, which every other check here runs in
+test('pages are accessible in the dark theme too', async ({ page }, info) => {
+  await page.addInitScript(() => localStorage.setItem('car-care-theme', 'dark'))
   await signIn(page)
   for (const path of ['/', '/add', '/debts', '/history', '/customers']) {
     await page.goto(path)
     // Wait for the page itself, not for the network to go quiet: the dashboard asks an
     // outside weather service that can be slow, which made networkidle flaky
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
-    await expectAccessible(page, info, `light ${path}`)
+    await expectAccessible(page, info, `dark ${path}`)
   }
 })
 

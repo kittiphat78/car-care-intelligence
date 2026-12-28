@@ -10,7 +10,7 @@ test('the app can still be installed: manifest and icons are served to anyone (F
   const r = await request.get('/manifest.json')
   expect(r.status()).toBe(200)
   const manifest = (await r.json()) as { name: string; start_url: string; display: string; icons: Array<{ src: string }> }
-  expect(manifest).toMatchObject({ name: 'Car Care Intelligence', start_url: '/', display: 'standalone' })
+  expect(manifest).toMatchObject({ name: 'ล้างขัด', start_url: '/', display: 'standalone' })
   expect(manifest.icons.length).toBeGreaterThan(0)
   for (const icon of manifest.icons) {
     const i = await request.get(icon.src)
@@ -22,14 +22,13 @@ test('the app can still be installed: manifest and icons are served to anyone (F
 test('the theme switch applies at once and is remembered (F-06)', async ({ page }) => {
   await signIn(page)
   await page.goto('/more')
-  // The desktop side menu has the same switch; use the one on the page
   const dark = page.getByRole('main').getByRole('switch', { name: 'ธีมมืด' })
-  await expect(dark).toHaveAttribute('aria-checked', 'true') // dark is the default
+  await expect(dark).toHaveAttribute('aria-checked', 'false') // light is the default
   await dark.click()
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
   await page.reload()
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
-  await expect(dark).toHaveAttribute('aria-checked', 'false')
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  await expect(dark).toHaveAttribute('aria-checked', 'true')
 })
 
 test('brand, customer and who saved a record come back; the customer is offered next time (F-28, F-29, F-39)', async ({ page }, info) => {

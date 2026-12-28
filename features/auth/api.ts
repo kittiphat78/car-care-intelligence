@@ -18,9 +18,9 @@ export function classifySignInError(error: unknown): SignInFailure {
 
 export const SIGN_IN_MESSAGES: Record<SignInFailure, string> = {
   invalid: 'อีเมลหรือรหัสผ่านไม่ถูกต้อง',
-  rate_limited: 'ลองหลายครั้งเกินไป กรุณารอสักครู่แล้วลองใหม่',
-  network: 'เชื่อมต่อไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่',
-  unknown: 'เข้าสู่ระบบไม่สำเร็จ กรุณาลองใหม่อีกครั้ง',
+  rate_limited: 'ลองหลายครั้งเกินไป รอสักครู่แล้วลองอีกครั้ง',
+  network: 'เชื่อมต่ออินเทอร์เน็ตไม่ได้ ตรวจสัญญาณแล้วลองอีกครั้ง',
+  unknown: 'เข้าสู่ระบบไม่สำเร็จ ลองอีกครั้ง',
 }
 
 export async function signIn(email: string, password: string): Promise<{ ok: true } | { ok: false; reason: SignInFailure }> {

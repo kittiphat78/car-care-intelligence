@@ -22,6 +22,7 @@ import { Tabs, tabId, tabPanelId } from '@/components/ui/Tabs'
 import { TextInput } from '@/components/ui/TextInput'
 import { EmptyState } from '@/components/patterns/EmptyState'
 import { FormField, describedBy } from '@/components/patterns/FormField'
+import { PageBody, PageHeader } from '@/components/patterns/PageHeader'
 import { MonthYearPicker, SearchField, thaiDate } from '@/components/patterns/fields'
 import { EditRecordDialog } from '@/features/records/components/EditRecordDialog'
 import { ExpenseRow, IncomeRow } from '@/features/records/components/RecordRow'
@@ -237,18 +238,20 @@ export function HistoryScreen({ initial = null }: { initial?: ServerData<PeriodD
   const now = bangkokParts()
   const exportDefault = { year: filters.year, month: filters.month === 0 ? (filters.year === now.year ? now.month : 12) : filters.month }
 
-  // grid-cols-1 = minmax(0, 1fr): nothing inside (e.g. an Android <select>, which is as
-  // wide as its longest option) can make the column wider than the screen
   return (
-    <div ref={rootRef} className="grid grid-cols-1 gap-4 pb-4">
-      {/* Export sits by the title (it was under the summary, pushing the list down on phones,
-          Phase A M4); on wider screens it follows the period picker */}
-      <header className="flex flex-wrap items-end gap-3 pt-6">
-        <h1 className="mr-auto text-title text-text">ประวัติ</h1>
-        <Button variant="secondary" leadingIcon="download" onClick={() => toggleExport(true)} className="sm:order-last">
-          ส่งออก Excel
-        </Button>
-        <div className="w-full sm:w-auto sm:min-w-72">
+    <div ref={rootRef} data-toasts="start">
+      <PageHeader
+        title="ประวัติ"
+        action={
+          <Button variant="wall" leadingIcon="download" onClick={() => toggleExport(true)}>
+            ส่งออก Excel
+          </Button>
+        }
+      />
+      {/* grid-cols-1 = minmax(0, 1fr): nothing inside (e.g. an Android <select>, which is as
+          wide as its longest option) can make the column wider than the screen */}
+      <PageBody className="grid grid-cols-1 gap-4">
+        <div className="sm:max-w-72">
           <MonthYearPicker
             id="history-period"
             label="ช่วงเวลา"
@@ -259,74 +262,74 @@ export function HistoryScreen({ initial = null }: { initial?: ServerData<PeriodD
             onChange={({ month, year }) => setFilters({ month, year })}
           />
         </div>
-      </header>
 
-      <Tabs
-        idBase="history"
-        label="ประเภทรายการ"
-        value={filters.tab}
-        onChange={(tab) => setFilters({ tab, job: 'all' })}
-        tabs={[
-          { value: 'income', label: 'รายรับ' },
-          { value: 'expense', label: 'รายจ่าย' },
-        ]}
-      />
+        <Tabs
+          idBase="history"
+          label="ประเภทรายการ"
+          value={filters.tab}
+          onChange={(tab) => setFilters({ tab, job: 'all' })}
+          tabs={[
+            { value: 'income', label: 'รายรับ' },
+            { value: 'expense', label: 'รายจ่าย' },
+          ]}
+        />
 
-      <section id={tabPanelId('history', filters.tab)} role="tabpanel" aria-labelledby={tabId('history', filters.tab)} className="grid grid-cols-1 gap-4">
-        <PeriodSummary filters={filters} records={current?.records} expenses={current?.expenses} />
+        <section id={tabPanelId('history', filters.tab)} role="tabpanel" aria-labelledby={tabId('history', filters.tab)} className="grid grid-cols-1 gap-4">
+          <PeriodSummary filters={filters} records={current?.records} expenses={current?.expenses} />
 
-        <FilterPanel filters={filters} query={query} onQuery={setQuery} onChange={setFilters} count={filterCount} onClear={clearFilters} />
+          <FilterPanel filters={filters} query={query} onQuery={setQuery} onChange={setFilters} count={filterCount} onClear={clearFilters} />
 
-        {failed && (
-          <Banner tone="danger" title="โหลดประวัติไม่สำเร็จ" action={<Button variant="ghost" onClick={reload}>ลองอีกครั้ง</Button>}>
-            {toUserMessage(failed.error)}
-          </Banner>
-        )}
+          {failed && (
+            <Banner tone="danger" title="โหลดประวัติไม่สำเร็จ" action={<Button variant="ghost" onClick={reload}>ลองอีกครั้ง</Button>}>
+              {toUserMessage(failed.error)}
+            </Banner>
+          )}
 
-        {/* How much the search and filters found: the summary above stays the whole period's (QA DEF-08) */}
-        {!loading && !failed && listFiltered && found.count > 0 && (
-          <p role="status" className="text-body text-text-secondary tabular-nums">
-            พบ {found.count} รายการ · รวม <span className={cn('font-bold', listFilters.tab === 'income' ? 'text-income' : 'text-expense')}>{baht(found.total)}</span>
-          </p>
-        )}
+          {/* How much the search and filters found: the summary above stays the whole period's (QA DEF-08) */}
+          {!loading && !failed && listFiltered && found.count > 0 && (
+            <p role="status" className="text-body text-text-secondary tabular-nums">
+              พบ {found.count} รายการ · รวม <span className={cn('font-bold', listFilters.tab === 'income' ? 'text-income' : 'text-expense')}>{baht(found.total)}</span>
+            </p>
+          )}
 
-        {loading || listData === null ? (
-          <Card>
-            <SkeletonGroup>
-              {Array.from({ length: 6 }, (_, i) => (
-                <SkeletonRow key={i} />
-              ))}
-            </SkeletonGroup>
-          </Card>
-        ) : failed ? null : (
-          // inert while it catches up: a tap on a row of the other tab must not open it
-          <div aria-busy={listStale || undefined} inert={listStale || undefined} className={cn('transition-opacity duration-150', listStale && 'opacity-60')}>
-            {listFilters.tab === 'income' ? (
-              <RecordList
-                key={listKey}
-                groups={incomeGroups}
-                kind="income"
-                empty={listRecords.length === 0 || incomeGroups.length === 0}
-                filtered={listFiltered}
-                filters={listFilters}
-                onClear={clearFromList}
-                onOpen={openIncome}
-              />
-            ) : (
-              <RecordList
-                key={listKey}
-                groups={expenseGroups}
-                kind="expense"
-                empty={expenseGroups.length === 0}
-                filtered={listFiltered}
-                filters={listFilters}
-                onClear={clearFromList}
-                onOpen={openExpense}
-              />
-            )}
-          </div>
-        )}
-      </section>
+          {loading || listData === null ? (
+            <Card>
+              <SkeletonGroup>
+                {Array.from({ length: 6 }, (_, i) => (
+                  <SkeletonRow key={i} />
+                ))}
+              </SkeletonGroup>
+            </Card>
+          ) : failed ? null : (
+            // inert while it catches up: a tap on a row of the other tab must not open it
+            <div aria-busy={listStale || undefined} inert={listStale || undefined} className={cn('transition-opacity duration-150', listStale && 'opacity-60')}>
+              {listFilters.tab === 'income' ? (
+                <RecordList
+                  key={listKey}
+                  groups={incomeGroups}
+                  kind="income"
+                  empty={listRecords.length === 0 || incomeGroups.length === 0}
+                  filtered={listFiltered}
+                  filters={listFilters}
+                  onClear={clearFromList}
+                  onOpen={openIncome}
+                />
+              ) : (
+                <RecordList
+                  key={listKey}
+                  groups={expenseGroups}
+                  kind="expense"
+                  empty={expenseGroups.length === 0}
+                  filtered={listFiltered}
+                  filters={listFilters}
+                  onClear={clearFromList}
+                  onOpen={openExpense}
+                />
+              )}
+            </div>
+          )}
+        </section>
+      </PageBody>
 
       <EditRecordDialog target={edit.target} onClose={edit.close} onChanged={reload} />
       <ExportDialog
@@ -383,8 +386,7 @@ function PeriodSummary({
             const s = incomeSummary(records.data, filters.month)
             return (
               <>
-                {/* The period's income as a gradient figure, like cash today on the home page (ADR-28) */}
-                <p className="w-fit text-title-lg text-gradient tabular-nums">{baht(s.total)}</p>
+                <p className="w-fit text-title-lg text-text tabular-nums">{baht(s.total)}</p>
                 <dl className={STATS}>
                   <Stat label="ล้างรถ" value={`${s.washCount} คัน`} sub={baht(s.washTotal)} tone="text-wash" />
                   <Stat label="ขัดสี" value={`${s.polishCount} คัน`} sub={baht(s.polishTotal)} tone="text-polish" />
@@ -415,7 +417,7 @@ const STATS = 'grid grid-cols-[repeat(auto-fit,minmax(min(100%,6rem),1fr))] gap-
 
 function StatSkeleton() {
   return (
-    <div className="grid rounded-md border glass px-3 py-2">
+    <div className="grid rounded-md bg-surface-2 px-3 py-2">
       <div className="text-caption">
         <Skeleton className="h-[1lh] w-10" />
       </div>
@@ -431,7 +433,7 @@ function StatSkeleton() {
 
 function Stat({ label, value, sub, tone }: { label: string; value: string; sub?: string; tone: string }) {
   return (
-    <div className="rounded-md border glass px-3 py-2">
+    <div className="rounded-md bg-surface-2 px-3 py-2">
       <dt className="text-caption text-text-secondary">{label}</dt>
       <dd className={cn('text-body font-bold tabular-nums', tone)}>{value}</dd>
       {sub && <dd className="text-caption text-text-secondary tabular-nums">{sub}</dd>}
@@ -553,7 +555,6 @@ const RecordList = memo(function RecordList({
       <Card>
         {filtered ? (
           <EmptyState
-            icon="search"
             title={filters.q ? `ไม่พบรายการที่ตรงกับ “${filters.q}”` : 'ไม่พบรายการที่ตรงกับตัวกรอง'}
             action={
               <Button variant="secondary" onClick={onClear}>
@@ -562,7 +563,7 @@ const RecordList = memo(function RecordList({
             }
           />
         ) : (
-          <EmptyState icon="history" title={`ไม่มี${kind === 'income' ? 'รายรับ' : 'รายจ่าย'}ใน${periodLabel(filters).startsWith('ปี') ? '' : 'เดือน '}${periodLabel(filters)}`} />
+          <EmptyState title={`ไม่มี${kind === 'income' ? 'รายรับ' : 'รายจ่าย'}ใน${periodLabel(filters).startsWith('ปี') ? '' : 'เดือน '}${periodLabel(filters)}`} />
         )}
       </Card>
     )
@@ -614,9 +615,7 @@ const RecordList = memo(function RecordList({
 
 function DayGroupHeader({ group, kind }: { group: DayGroup<AppRecord> | DayGroup<Expense>; kind: 'income' | 'expense' }) {
   return (
-    // The solid colour of floating glass, rounded with a light edge (ADR-28). Not blurred: a month
-    // has ~14 of these, and blurring them all added ~20 ms of blocking time to the page (G-06)
-    <h2 className="sticky top-0 z-10 -mx-2 mb-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 rounded-md border border-glass-border bg-glass-float-solid px-2 py-2">
+    <h2 className="sticky top-0 z-10 -mx-(--page-gutter) mb-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 border-b border-border bg-bg px-(--page-gutter) py-2 md:bg-page">
       <span className="text-body font-semibold text-text">{group.label}</span>
       <span className="flex items-baseline gap-2">
         {kind === 'income' && (

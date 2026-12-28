@@ -12,6 +12,7 @@ import { ChoiceGroup } from '@/components/ui/ChoiceGroup'
 import { SkeletonCard, SkeletonGroup } from '@/components/ui/Skeleton'
 import { useToast } from '@/components/ui/Toast'
 import { EmptyState, ErrorState } from '@/components/patterns/EmptyState'
+import { PageBody, PageHeader } from '@/components/patterns/PageHeader'
 import { useOnline } from '@/components/patterns/StatusBar'
 import { CustomerFormDialog } from '@/features/customers/components/CustomerFormDialog'
 import { DebtContact } from '@/features/customers/components/DebtContact'
@@ -141,80 +142,80 @@ export function DebtsScreen({ initial = null }: { initial?: ServerData<Result<Ap
   }
 
   return (
-    <div aria-busy={refreshing || refreshAfterClose || undefined} className="grid grid-cols-1 gap-4 pb-4">
-      <header className="flex flex-wrap items-end justify-between gap-3 pt-6">
-        <div className="min-w-0">
-          <h1 className="text-title text-text">ค้างชำระ</h1>
-          {unpaid?.ok && totals.total > 0 && (
-            <p className="mt-1 flex flex-wrap items-baseline gap-x-2">
+    <div aria-busy={refreshing || refreshAfterClose || undefined}>
+      <PageHeader title="ค้างชำระ" />
+      <PageBody className="grid grid-cols-1 gap-4">
+        {unpaid?.ok && totals.total > 0 && (
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <p className="flex min-w-0 flex-wrap items-baseline gap-x-2">
               <span className="text-title-lg text-unpaid tabular-nums">{baht(totals.total)}</span>
               <span className="text-body text-text-secondary">
-                {totals.customers} ราย · {totals.cars} คัน
+                {totals.customers} ราย {totals.cars} คัน
               </span>
             </p>
-          )}
-        </div>
-        {unpaid?.ok && groups.length > 1 && (
-          <ChoiceGroup
-            label="เรียงตาม"
-            value={sort}
-            onChange={(v) => v && replaceUrl(withParam('sort', v === 'amount' ? null : v))}
-            options={[
-              { value: 'amount', label: 'ยอดมากสุด' },
-              { value: 'age', label: 'ค้างนานสุด' },
-            ]}
-          />
+            {groups.length > 1 && (
+              <ChoiceGroup
+                variant="segment"
+                label="เรียงตาม"
+                value={sort}
+                onChange={(v) => v && replaceUrl(withParam('sort', v === 'amount' ? null : v))}
+                options={[
+                  { value: 'amount', label: 'ยอดมากสุด' },
+                  { value: 'age', label: 'ค้างนานสุด' },
+                ]}
+              />
+            )}
+          </div>
         )}
-      </header>
 
-      {unpaid === null ? (
-        <SkeletonGroup className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <SkeletonCard className="h-64" />
-          <SkeletonCard className="h-64" />
-          <SkeletonCard className="h-64" />
-        </SkeletonGroup>
-      ) : !unpaid.ok ? (
-        <ErrorState title="โหลดรายการค้างชำระไม่สำเร็จ" message={toUserMessage(unpaid.error)} onRetry={reload} />
-      ) : groups.length === 0 ? (
-        <EmptyState
-          icon="check-circle"
-          title="ไม่มีรายการค้างชำระ"
-          action={
-            <AppLink href="/" className={buttonClassName({ variant: 'secondary' })}>
-              กลับภาพรวม
-            </AppLink>
-          }
-        >
-          ทุกรายการได้รับชำระแล้ว
-        </EmptyState>
-      ) : (
-        <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2">
-          {groups.map((g) => (
-            <DebtCustomerCard
-              key={g.key}
-              group={g}
-              today={today}
-              online={online}
-              billing={billing === g.key}
-              onBill={(group) => void bill(group)}
-              onSettle={openSettle}
-              onOpenRow={(r) => edit.open('income', r.id)}
-              contact={
-                <DebtContact
-                  name={g.key === UNNAMED_KEY ? null : g.name}
-                  plates={g.plates}
-                  customers={directory.customers}
-                  loading={directory.result === null}
-                  onAdd={() => {
-                    setAddFor(g)
-                    addCustomer.open('new')
-                  }}
-                />
-              }
-            />
-          ))}
-        </div>
-      )}
+        {unpaid === null ? (
+          <SkeletonGroup className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <SkeletonCard className="h-64" />
+            <SkeletonCard className="h-64" />
+            <SkeletonCard className="h-64" />
+          </SkeletonGroup>
+        ) : !unpaid.ok ? (
+          <ErrorState title="โหลดรายการค้างชำระไม่สำเร็จ" message={toUserMessage(unpaid.error)} onRetry={reload} />
+        ) : groups.length === 0 ? (
+          <EmptyState
+            title="ไม่มีรายการค้างชำระ"
+            action={
+              <AppLink href="/" className={buttonClassName({ variant: 'secondary' })}>
+                กลับภาพรวม
+              </AppLink>
+            }
+          >
+            ทุกรายการได้รับชำระแล้ว
+          </EmptyState>
+        ) : (
+          <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2">
+            {groups.map((g) => (
+              <DebtCustomerCard
+                key={g.key}
+                group={g}
+                today={today}
+                online={online}
+                billing={billing === g.key}
+                onBill={(group) => void bill(group)}
+                onSettle={openSettle}
+                onOpenRow={(r) => edit.open('income', r.id)}
+                contact={
+                  <DebtContact
+                    name={g.key === UNNAMED_KEY ? null : g.name}
+                    plates={g.plates}
+                    customers={directory.customers}
+                    loading={directory.result === null}
+                    onAdd={() => {
+                      setAddFor(g)
+                      addCustomer.open('new')
+                    }}
+                  />
+                }
+              />
+            ))}
+          </div>
+        )}
+      </PageBody>
 
       <SettleDialog group={settling} onClose={closeSettle} onSettled={reload} />
       <EditRecordDialog target={edit.target} onClose={edit.close} onChanged={reload} />

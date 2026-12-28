@@ -72,7 +72,7 @@ function watchConsole(page: Page) {
 
 async function signIn(page: Page) {
   await page.goto('/login')
-  await expect(page.getByRole('status').filter({ hasText: 'ระบบทดสอบ (Preview)' })).toBeVisible()
+  await expect(page.getByRole('status').filter({ hasText: 'ระบบทดสอบ' })).toBeVisible()
   await page.getByLabel('อีเมล', { exact: true }).fill(EMAIL)
   await page.getByLabel('รหัสผ่าน', { exact: true }).fill(PASSWORD)
   await page.getByRole('button', { name: 'เข้าสู่ระบบ' }).click()
@@ -308,7 +308,7 @@ test('sign out on this device only, then protected pages ask to sign in', async 
   await unlock(other) // a second device needs the bypass cookie too
   await signIn(other)
   await page.goto('/more?logout=1')
-  await page.getByRole('alertdialog', { name: 'ออกจากระบบ?' }).getByRole('button', { name: 'ออกจากระบบ' }).click()
+  await page.getByRole('alertdialog', { name: 'ออกจากระบบใช่ไหม' }).getByRole('button', { name: 'ออกจากระบบ' }).click()
   await expect(page).toHaveURL(/\/login$/)
   await page.goto('/history')
   await expect(page).toHaveURL(/\/login\?next=%2Fhistory$/)

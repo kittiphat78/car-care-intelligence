@@ -282,7 +282,7 @@ describe('DebtsScreen', () => {
     let answer!: (value: unknown) => void
     customersApi.listCustomers.mockReturnValue(new Promise((resolve) => (answer = resolve)))
     await renderScreen()
-    const placeholder = (card: HTMLElement) => card.querySelector('.animate-shimmer')
+    const placeholder = (card: HTMLElement) => card.querySelector('[data-skeleton]')
     const named = screen.getAllByRole('article').find((a) => within(a).queryByText('เต็นท์ B'))!
     const unnamed = screen.getAllByRole('article').find((a) => within(a).queryByText(/ลูกค้าทั่วไป/))!
     expect(placeholder(named)).not.toBeNull()

@@ -5,7 +5,7 @@ import { loadPeriod } from '@/features/history/api'
 import { parseFilters } from '@/features/history/logic'
 import { HistoryScreen } from '@/features/history/components/HistoryScreen'
 
-export const metadata: Metadata = { title: 'ประวัติ · คาร์แคร์' }
+export const metadata: Metadata = { title: 'ประวัติ' }
 
 export default async function HistoryPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   // The month the page opens on comes with it (3e, ADR-31); the rest of the year, and a

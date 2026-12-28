@@ -2,7 +2,7 @@ import { RouteLoading, SkeletonField, SkeletonRowsCard } from '@/components/patt
 
 export default function CustomersLoading() {
   return (
-    <RouteLoading title="ลูกค้า" label="กำลังโหลดรายชื่อลูกค้า…">
+    <RouteLoading title="ลูกค้า" label="กำลังโหลดรายชื่อลูกค้า">
       <SkeletonField />
       <SkeletonRowsCard />
     </RouteLoading>

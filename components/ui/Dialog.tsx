@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, type ReactNode, type RefObject } from 'react'
 import { cn } from '@/lib/cn'
 import { IconButton } from './Button'
 
-// component-specifications.md §1.8 · interaction-specifications.md §3
+// interaction-specifications.md §3
 // Built on the native <dialog> (ADR-14): showModal() makes the rest of the page inert,
 // which traps focus and hides it from assistive tech without a library.
 
@@ -19,12 +19,12 @@ export interface DialogProps {
   /** Buttons pinned to the bottom of the dialog */
   footer?: ReactNode
   /**
-   * sheet: bottom sheet on phones, centred from 600px (default)
-   * modal: centred on every size
-   * alert: centred, 400px, role="alertdialog", no tap-outside close (confirmations)
+   * sheet: comes up from below on phones, a panel at the right edge from 700px (default)
+   * modal: a box in the middle on every size
+   * alert: the same box, role="alertdialog", no tap-outside close (confirmations)
    */
   variant?: DialogVariant
-  /** md = 480px, lg = 560px (edit record) */
+  /** Width of the panel at the right edge: md = 420px, lg = 480px (long forms) */
   size?: 'md' | 'lg'
   /** Element focused when the dialog opens, e.g. the safe "ยกเลิก" button */
   initialFocusRef?: RefObject<HTMLElement | null>
@@ -37,13 +37,11 @@ export interface DialogProps {
 
 // On a short screen (phone on its side, large text) a form dialog may use the full height,
 // and its header and footer are tighter: at 85% it left ~180px for the fields (Phase A H3)
+const BOX = 'top-1/2 left-1/2 max-h-[90dvh] w-[calc(100%-2.5rem)] max-w-100 -translate-x-1/2 -translate-y-1/2 rounded-lg animate-dialog-in'
 const PANEL: Record<DialogVariant, string> = {
-  sheet:
-    'inset-x-0 bottom-0 max-h-[90dvh] rounded-t-xl animate-sheet-in md:inset-x-auto md:bottom-auto md:top-1/2 md:left-1/2 md:-translate-x-1/2 md:-translate-y-1/2 md:max-h-[85dvh] md:rounded-xl md:animate-dialog-in short:max-h-dvh',
-  modal:
-    'top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 max-h-[85dvh] w-[calc(100%-2rem)] rounded-xl animate-dialog-in short:max-h-dvh',
-  alert:
-    'top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 max-h-[85dvh] w-[calc(100%-2rem)] max-w-100 rounded-xl animate-dialog-in',
+  sheet: 'inset-x-0 bottom-0 max-h-[92dvh] rounded-t-lg animate-sheet-in short:max-h-dvh md:left-auto md:top-0 md:max-h-none md:rounded-none md:animate-side-in',
+  modal: `${BOX} short:max-h-dvh`,
+  alert: BOX,
 }
 
 export function Dialog({
@@ -74,6 +72,12 @@ export function Dialog({
     if (!dialog) return
     if (open && !dialog.open) {
       returnFocusTo.current = document.activeElement as HTMLElement | null
+      // The page behind stops scrolling (globals.css) and keeps the width its scrollbar took,
+      // so nothing on it moves sideways. A second dialog on top of the first: already done
+      if (!document.querySelector('dialog[open]')) {
+        const { style, clientWidth } = document.documentElement
+        style.setProperty('--scrollbar', `${window.innerWidth - clientWidth}px`)
+      }
       dialog.showModal()
       initialFocusRef?.current?.focus({ preventScroll: true })
     } else if (!open && dialog.open) {
@@ -120,21 +124,18 @@ export function Dialog({
           />
           <div
             className={cn(
-              // The solid colour of floating glass, without the blur: the page behind is already dimmed,
-              // and blurring it as the panel slides in made opening ~30 ms slower on a slow phone (G-02)
-              'absolute flex flex-col border border-glass-border bg-glass-float-solid shadow-elevation-3',
-              variant !== 'alert' && (size === 'md' ? 'md:w-120' : 'md:w-140'),
-              variant === 'modal' && (size === 'md' ? 'max-w-120' : 'max-w-140'),
+              'absolute flex flex-col bg-surface shadow-elevation-3',
+              variant === 'sheet' && (size === 'md' ? 'md:w-105' : 'md:w-120'),
               'motion-reduce:animate-fade-in',
               PANEL[variant],
               className,
             )}
           >
             {variant === 'sheet' && (
-              <div aria-hidden="true" className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-border-strong md:hidden" />
+              <div aria-hidden="true" className="mx-auto mt-2 h-1 w-9 shrink-0 rounded-full bg-border-strong md:hidden" />
             )}
-            <header className="flex shrink-0 items-start gap-2 px-5 pt-4 pb-2 short:pt-2 short:pb-0">
-              <h2 id={titleId} className="min-w-0 flex-1 pt-2 text-heading text-text">
+            <header className={cn('flex shrink-0 items-start gap-2 px-5 pb-2 short:pt-2 short:pb-0', variant === 'sheet' ? 'pt-2 md:pt-5' : 'pt-4')}>
+              <h2 id={titleId} className="min-w-0 flex-1 pt-2.5 text-heading text-text">
                 {title}
               </h2>
               {variant !== 'alert' && <IconButton icon="x" aria-label={closeLabel} onClick={() => onCloseRef.current()} className="-mr-2" />}
@@ -148,7 +149,15 @@ export function Dialog({
               {children}
             </div>
             {footer && (
-              <footer className="flex shrink-0 gap-3 border-t border-border px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] *:flex-1 short:pt-2 short:pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+              <footer
+                className={cn(
+                  'flex shrink-0 gap-2 px-5 short:pt-2 short:pb-[max(0.5rem,env(safe-area-inset-bottom))]',
+                  // The question's two buttons belong to its text; a form's buttons stay below a line
+                  // while the fields scroll. The answer (last) is the wider one
+                  variant === 'sheet' ? 'border-t border-border pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]' : 'pt-1 pb-5',
+                  '*:grow *:basis-0 *:last:grow-[1.4]',
+                )}
+              >
                 {footer}
               </footer>
             )}
