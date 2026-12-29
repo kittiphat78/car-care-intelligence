@@ -2,21 +2,19 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
-import { CAR_BRANDS, CAR_TYPES } from '@/types'
+import { CAR_TYPES } from '@/types'
 import { bangkokToday } from '@/lib/time/bangkok'
 import { toUserMessage } from '@/lib/errors'
 import { useKeepEarlyTyping } from '@/lib/use-early-typing'
 import { reportAppError } from '@/lib/observability'
-import { cn } from '@/lib/cn'
 import { EntryLane, IdleLane } from '@/components/shop/Yard'
 import { showPlate } from '@/components/shop/plate-text'
 import { Button } from '@/components/ui/Button'
 import { ChoiceGroup } from '@/components/ui/ChoiceGroup'
-import { Combobox } from '@/components/ui/Combobox'
 import { Dialog } from '@/components/ui/Dialog'
 import { TextInput } from '@/components/ui/TextInput'
 import { useToast } from '@/components/ui/Toast'
-import { enterMovesToNextField, focusAfter } from '@/components/patterns/form-keys'
+import { enterMovesOn, focusField } from '@/components/patterns/form-keys'
 import { FormField, describedBy, labelId } from '@/components/patterns/FormField'
 import { useOnline } from '@/components/patterns/StatusBar'
 import { QUICK_PICK_COUNT, toMoney } from '@/components/patterns/fields'
@@ -32,7 +30,6 @@ import {
   EMPTY_INCOME,
   EXPENSE_FIELDS,
   EXPENSE_PRESETS,
-  HIGH_PRICE,
   INCOME_FIELDS,
   checkExpense,
   checkIncome,
@@ -52,9 +49,10 @@ import {
   type IncomeDraft,
 } from '../editor'
 import { draftKey, rememberLastSaved, useDraft, useKnownCustomerNames, usePlateVisits, useRecentCustomers, useRecentPrices, useRequestId } from '../hooks'
-import { SimilarNames } from './SimilarNames'
+import { PriceQuestion, type UnusualPrice } from './PriceQuestion'
 import { AddBody, EntryStrip, FormCard } from './add/AddFrame'
 import { AmountEntry, CarTypePicker, PlateEntry, PriceEntry } from './add/EntryFields'
+import { BrandBox, CustomerBox, NoteBox, useBrandBox } from './add/MoreFields'
 import { Key, SaveBar } from './add/SaveBar'
 
 // The two forms of /add. AddScreen draws the title bar around them and holds what both share:
@@ -173,30 +171,6 @@ function useToDashboard() {
 
 const warmDashboard = () => void loadTodayDashboard()
 
-/** The first field that cannot be saved, or the chosen part of it when it is a group */
-function focusField(id: string | undefined) {
-  const el = id && document.getElementById(id)
-  if (!el) return
-  const target = el.matches('[role="radiogroup"]') ? el.querySelector<HTMLElement>('[tabindex="0"]') : el
-  target?.focus()
-}
-
-/**
- * Enter takes the choice under the focus and goes on to the next field; it never saves.
- * Ctrl+Enter does (SaveBar).
- */
-function onFormKeyDown(e: KeyboardEvent<HTMLFormElement>) {
-  if (e.key !== 'Enter' || e.ctrlKey || e.metaKey) return
-  const el = e.target as HTMLElement
-  const group = el.closest<HTMLElement>('[role="radiogroup"]')
-  if (!group) return enterMovesToNextField(e)
-  e.preventDefault()
-  if (el.getAttribute('aria-checked') !== 'true') el.click()
-  focusAfter(e.currentTarget, group)
-}
-
-const baht = (n: number) => `฿${n.toLocaleString('en-US')}`
-
 const submitIntent = (e: FormEvent<HTMLFormElement>) =>
   ((e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null)?.value === 'continue' ? 'continue' : 'save'
 
@@ -221,9 +195,6 @@ function PlateNote({ visits, number, names, onUse }: { visits: number | null; nu
   )
 }
 
-const BRAND_NAMES = CAR_BRANDS.map((b) => b.name)
-const brandNamed = (text: string) => CAR_BRANDS.find((b) => b.name === text.trim().toUpperCase()) ?? null
-
 export function IncomeEditor({ userId, email, day, onDay, aside, cars = null, nextNumber = null }: IncomeEditorProps) {
   const toDashboard = useToDashboard()
   const toast = useToast()
@@ -240,12 +211,10 @@ export function IncomeEditor({ userId, email, day, onDay, aside, cars = null, ne
   useRestoredForm<IncomeDraft>('records', draft.restore, onDay)
   const [attempt, setAttempt] = useState(0)
   const [askName, setAskName] = useState<'save' | 'continue' | null>(null)
-  const [askPrice, setAskPrice] = useState<{ mode: 'save' | 'continue'; kind: 'zero' | 'high'; price: number } | null>(null)
+  const [askPrice, setAskPrice] = useState<(UnusualPrice & { mode: 'save' | 'continue' }) | null>(null)
   /** Names are asked for once someone goes to the name box */
   const [namesWanted, setNamesWanted] = useState(false)
-  /** What is being typed in the brand box; null: it shows the chosen brand */
-  const [brandText, setBrandText] = useState<string | null>(null)
-  const [brandBusy, setBrandBusy] = useState(false)
+  const brand = useBrandBox('income-brand', d.brand, (id) => set('brand', id))
   const plateRef = useRef<HTMLInputElement>(null)
   const priceRef = useRef<HTMLInputElement>(null)
   const customerRef = useRef<HTMLInputElement>(null)
@@ -254,7 +223,7 @@ export function IncomeEditor({ userId, email, day, onDay, aside, cars = null, ne
     'income-plate': (v) => set('plate', v),
     'income-price': (v) => set('price', toMoney(v)),
     'income-customer': (v) => set('customerName', v),
-    'income-brand': (v) => typeBrand(v),
+    'income-brand': (v) => brand.type(v),
     'income-note': (v) => set('note', v),
   })
 
@@ -264,31 +233,9 @@ export function IncomeEditor({ userId, email, day, onDay, aside, cars = null, ne
     if (free && !document.querySelector('dialog[open]') && window.matchMedia?.('(hover: hover) and (pointer: fine)').matches) plateRef.current?.focus({ preventScroll: true })
   }, [])
 
-  // ── Brand: typed in the box, but only one of the list can be saved ──
-  const brandShown = brandText ?? CAR_BRANDS.find((b) => b.id === d.brand)?.name ?? ''
-  const brandUnknown = d.brand === null && brandShown.trim() !== ''
-
-  function typeBrand(text: string) {
-    setBrandText(text)
-    set('brand', brandNamed(text)?.id ?? null)
-  }
-
-  /** Leaving the box: what can only mean one brand is that brand */
-  function leaveBrand() {
-    setBrandBusy(false)
-    if (brandUnknown) {
-      const q = brandShown.trim().toUpperCase()
-      const matching = CAR_BRANDS.filter((b) => b.name.includes(q))
-      if (matching.length !== 1) return
-      set('brand', matching[0].id)
-    }
-    setBrandText(null)
-  }
-
   // Messages appear after the first save attempt and then follow the user's fixes
   const checked = checkIncome(d)
-  const brandError: FieldError = { id: 'income-brand', label: 'ยี่ห้อ', message: 'ไม่มียี่ห้อนี้ในรายการ' }
-  const allErrors = [...(checked.ok ? [] : checked.errors), ...(brandUnknown ? [brandError] : [])]
+  const allErrors = [...(checked.ok ? [] : checked.errors), ...(brand.error ? [brand.error] : [])]
   const errors = attempt > 0 ? allErrors : []
 
   // Customer directory (US-11, US-13): loaded only once a plate is typed or a name is wanted.
@@ -313,7 +260,7 @@ export function IncomeEditor({ userId, email, day, onDay, aside, cars = null, ne
 
   function clear() {
     draft.reset()
-    setBrandText(null)
+    brand.reset()
     setAttempt(0)
   }
 
@@ -349,7 +296,7 @@ export function IncomeEditor({ userId, email, day, onDay, aside, cars = null, ne
         )
       },
     })
-    setBrandText(null)
+    brand.reset()
     if (mode === 'continue') {
       draft.reset(leaveForm(nextIncome(d)))
       setAttempt(0)
@@ -389,12 +336,11 @@ export function IncomeEditor({ userId, email, day, onDay, aside, cars = null, ne
     priceRef.current?.focus()
   }
 
-  const brandWrong = brandUnknown && !brandBusy
   const quickNames = recent.names.slice(0, QUICK_PICK_COUNT)
 
   return (
     <AddBody>
-      <form ref={formRef} method="post" noValidate onSubmit={onSubmit} onKeyDown={onFormKeyDown} className="contents">
+      <form ref={formRef} method="post" noValidate onSubmit={onSubmit} onKeyDown={enterMovesOn} className="contents">
         <EntryStrip lane={<EntryLane cars={parked} next={{ type: CAR_TYPES.find((t) => t.id === d.carType)?.name ?? null, plate: d.plate, due: d.paymentStatus === 'unpaid', number: nextNumber }} className="-mt-2 max-md:hidden" />}>
           <PlateEntry
             ref={plateRef}
@@ -454,76 +400,25 @@ export function IncomeEditor({ userId, email, day, onDay, aside, cars = null, ne
             </FormField>
 
             <div className="grid grid-cols-1 gap-3 md:col-span-full md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1.1fr)]">
-              <FormField id="income-customer" label="ลูกค้า" error={errorFor(errors, 'income-customer')} length={{ value: d.customerName.length, max: 50 }}>
-                <Combobox
-                  ref={customerRef}
-                  id="income-customer"
-                  options={nameOptions}
-                  value={d.customerName}
-                  onChange={(v) => set('customerName', v)}
-                  onFocus={() => setNamesWanted(true)}
-                  maxLength={50}
-                  placeholder="ชื่อลูกค้าหรือเต็นท์"
-                  invalid={!!errorFor(errors, 'income-customer')}
-                  aria-describedby={describedBy('income-customer', { error: errorFor(errors, 'income-customer') })}
-                />
-                {/* One tap on a phone, where opening the list brings up the keyboard */}
-                {quickNames.length > 0 && (
-                  <div role="group" aria-label="ลูกค้าล่าสุด" data-enter-skip="" className="mt-1 flex flex-wrap gap-2 md:hidden">
-                    {quickNames.map((name) => (
-                      <button
-                        key={name}
-                        type="button"
-                        aria-pressed={d.customerName === name}
-                        onClick={() => set('customerName', d.customerName === name ? '' : name)}
-                        className={cn(
-                          'press focus-ring min-h-12 max-w-full rounded-md border px-3 text-left text-body wrap-anywhere',
-                          d.customerName === name ? 'border-primary bg-primary-subtle font-semibold text-link inset-ring inset-ring-primary' : 'border-border-strong bg-surface text-text',
-                        )}
-                      >
-                        {name}
-                      </button>
-                    ))}
-                  </div>
-                )}
-                <SimilarNames value={d.customerName} known={knownNames} onPick={(name) => set('customerName', name)} className="mt-1" />
-              </FormField>
-
-              <FormField id="income-brand" label="ยี่ห้อ" error={brandWrong ? brandError.message : null}>
-                <Combobox
-                  id="income-brand"
-                  options={BRAND_NAMES}
-                  value={brandShown}
-                  onChange={typeBrand}
-                  onFocus={() => setBrandBusy(true)}
-                  onLeave={leaveBrand}
-                  listOnly
-                  emptyText={brandError.message}
-                  placeholder="ไม่ระบุก็ได้"
-                  invalid={brandWrong}
-                  aria-describedby={describedBy('income-brand', { error: brandWrong })}
-                />
-              </FormField>
-
-              <FormField id="income-note" label="หมายเหตุ" error={errorFor(errors, 'income-note')} length={{ value: d.note.length, max: 200 }}>
-                <TextInput
-                  id="income-note"
-                  value={d.note}
-                  onChange={(e) => set('note', e.target.value)}
-                  maxLength={200}
-                  placeholder="ไม่ระบุก็ได้"
-                  autoComplete="off"
-                  enterKeyHint="done"
-                  invalid={!!errorFor(errors, 'income-note')}
-                  aria-describedby={describedBy('income-note', { error: errorFor(errors, 'income-note') })}
-                />
-              </FormField>
+              <CustomerBox
+                ref={customerRef}
+                id="income-customer"
+                value={d.customerName}
+                onChange={(v) => set('customerName', v)}
+                options={nameOptions}
+                quick={quickNames}
+                known={knownNames}
+                onFocus={() => setNamesWanted(true)}
+                error={errorFor(errors, 'income-customer')}
+              />
+              <BrandBox box={brand} />
+              <NoteBox id="income-note" value={d.note} onChange={(v) => set('note', v)} error={errorFor(errors, 'income-note')} />
             </div>
           </div>
 
           <SaveBar
             online={online}
-            problems={problemLines(errors, INCOME_FIELDS, { ...d, brand: brandShown })}
+            problems={problemLines(errors, INCOME_FIELDS, { ...d, brand: brand.shown })}
             restored={draft.restored}
             onClear={clear}
             day={day}
@@ -575,43 +470,18 @@ export function IncomeEditor({ userId, email, day, onDay, aside, cars = null, ne
           {null}
         </Dialog>
 
-        <Dialog
-          open={askPrice !== null}
-          onClose={() => setAskPrice(null)}
-          variant="alert"
-          title={`ยืนยันราคา ${baht(askPrice?.price ?? 0)} ใช่ไหม`}
-          description={
-            askPrice?.kind === 'zero'
-              ? 'ราคาเป็น ฿0 ถ้าเป็นงานฟรีกดบันทึกได้เลย'
-              : `ราคานี้สูงกว่าปกติ (เกิน ${baht(HIGH_PRICE)}) ตรวจว่าไม่ได้พิมพ์เลขศูนย์เกิน`
-          }
-          footer={
-            <>
-              <Button
-                variant="secondary"
-                className="basis-auto! whitespace-nowrap"
-                onClick={() => {
-                  const mode = askPrice?.mode ?? 'save'
-                  setAskPrice(null)
-                  write(mode)
-                }}
-              >
-                บันทึก {baht(askPrice?.price ?? 0)}
-              </Button>
-              <Button
-                autoFocus
-                onClick={() => {
-                  setAskPrice(null)
-                  requestAnimationFrame(() => priceRef.current?.focus())
-                }}
-              >
-                แก้ราคา
-              </Button>
-            </>
-          }
-        >
-          {null}
-        </Dialog>
+        <PriceQuestion
+          ask={askPrice}
+          onSave={() => {
+            const mode = askPrice?.mode ?? 'save'
+            setAskPrice(null)
+            write(mode)
+          }}
+          onFix={() => {
+            setAskPrice(null)
+            requestAnimationFrame(() => priceRef.current?.focus())
+          }}
+        />
       </form>
       {aside}
 
@@ -684,7 +554,7 @@ export function ExpenseEditor({ userId, email, day, onDay, aside }: EditorProps)
 
   return (
     <AddBody>
-      <form ref={formRef} method="post" noValidate onSubmit={onSubmit} onKeyDown={onFormKeyDown} className="contents">
+      <form ref={formRef} method="post" noValidate onSubmit={onSubmit} onKeyDown={enterMovesOn} className="contents">
         <EntryStrip lane={<IdleLane className="max-md:hidden" />}>
           <AmountEntry ref={amountRef} id="expense-amount" label="จำนวนเงินที่จ่าย" value={d.amount} onChange={(v) => set('amount', v)} error={errorFor(errors, 'expense-amount')} />
         </EntryStrip>
@@ -715,19 +585,7 @@ export function ExpenseEditor({ userId, email, day, onDay, aside }: EditorProps)
                 aria-required
               />
             </FormField>
-            <FormField id="expense-note" label="หมายเหตุ" error={errorFor(errors, 'expense-note')} length={{ value: d.note.length, max: 200 }}>
-              <TextInput
-                id="expense-note"
-                value={d.note}
-                onChange={(e) => set('note', e.target.value)}
-                maxLength={200}
-                placeholder="ไม่ระบุก็ได้"
-                autoComplete="off"
-                enterKeyHint="done"
-                invalid={!!errorFor(errors, 'expense-note')}
-                aria-describedby={describedBy('expense-note', { error: errorFor(errors, 'expense-note') })}
-              />
-            </FormField>
+            <NoteBox id="expense-note" value={d.note} onChange={(v) => set('note', v)} error={errorFor(errors, 'expense-note')} />
           </div>
 
           <SaveBar

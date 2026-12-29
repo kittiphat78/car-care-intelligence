@@ -8,7 +8,7 @@ import { useToast } from '@/components/ui/Toast'
 import { ErrorState } from '@/components/patterns/EmptyState'
 import { PageBody, PageHeader } from '@/components/patterns/PageHeader'
 import { Queue } from '@/components/shop/Yard'
-import { EditRecordDialog } from '@/features/records/components/EditRecordDialog'
+import { EditRecordSheet } from '@/features/records/components/EditRecordSheet'
 import { tapIncome } from '@/features/records/components/RecordRow'
 import { useEditParam } from '@/features/records/useEditParam'
 import { takeLastSaved } from '@/features/records/hooks'
@@ -126,7 +126,7 @@ export function DashboardScreen({ initial = null }: { initial?: ServerData<Serve
   )
   const dialogs = (
     <>
-      <EditRecordDialog target={target} onClose={closeEdit} onChanged={refresh} />
+      <EditRecordSheet target={target} onClose={closeEdit} onChanged={refresh} />
       <WeatherBox {...weather} open={weatherOpen} onClose={() => setWeatherOpen(false)} />
     </>
   )

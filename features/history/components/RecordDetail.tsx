@@ -1,29 +1,25 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react'
-import { Button, IconButton } from '@/components/ui/Button'
-import { formatBaht } from '@/components/ui/CountUp'
-import { Car } from '@/components/shop/Car'
-import { Plate } from '@/components/shop/Plate'
-import { cn } from '@/lib/cn'
-import { formatBangkok, toBangkokDay } from '@/lib/time/bangkok'
-import { dayName } from '@/features/dashboard/logic'
-import { PayStatus } from '@/features/records/components/RecordRow'
-import type { EditTarget } from '@/features/records/components/EditRecordDialog'
-import { DEFAULT_CUSTOMER_NAME } from '@/types'
+import { useEffect, useId, useRef } from 'react'
+import { IconButton } from '@/components/ui/Button'
+import { EditActions, EditFields, EditQuestions, EditTitle } from '@/features/records/components/edit/EditParts'
+import { SendStatus } from '@/features/records/components/RecordRow'
+import type { EditTarget } from '@/features/records/editor'
+import type { ShownExpense, ShownRecord } from '@/features/records/outbox'
+import { useEditForm } from '@/features/records/useEditForm'
 
-// Everything about one row, in the card beside the list (from 700px). Phones open the edit
-// dialog instead, which shows the same.
-
-const when = (at: string) => `${dayName(toBangkokDay(at))} ${formatBangkok(at, { hour: '2-digit', minute: '2-digit', hour12: false })} น.`
+// One row in the card beside the list (from 700px), to look at and to change in place. Phones
+// open the same form as a sheet (EditRecordDialog).
 
 export interface RecordDetailProps {
   target: EditTarget
   /** Opened with the keyboard: the focus moves here from the row */
   focus: boolean
-  onEdit: () => void
+  /** Whether it holds changes that are not saved */
+  onDirty: (dirty: boolean) => void
   onClose: () => void
+  onChanged: () => void
 }
 
-export function RecordDetail({ target, focus, onEdit, onClose }: RecordDetailProps) {
+export function RecordDetail({ target, focus, onDirty, onClose, onChanged }: RecordDetailProps) {
   const id = useId()
   const ref = useRef<HTMLElement>(null)
   const rowId = target.row.id
@@ -31,67 +27,40 @@ export function RecordDetail({ target, focus, onEdit, onClose }: RecordDetailPro
     if (focus) ref.current?.focus()
   }, [focus, rowId])
 
-  const { row } = target
-  const audit: Array<[string, ReactNode]> = [
-    ['เพิ่มโดย', row.created_by_email || 'ไม่ทราบ'],
-    ...(row.updated_at ? ([['แก้ไขล่าสุด', <Edited key="edited" by={row.updated_by_email} at={row.updated_at} />]] as Array<[string, ReactNode]>) : []),
-  ]
-  const facts: Array<[string, ReactNode]> =
-    target.kind === 'income'
-      ? [
-          ['งาน', target.row.type === 'polish' ? 'ขัดสี' : 'ล้างรถ'],
-          ['ลูกค้า', target.row.customer_name || DEFAULT_CUSTOMER_NAME],
-          ['ยี่ห้อ', target.row.services?.[1] || 'ไม่ได้ระบุ'],
-          ['วันที่', when(row.created_at)],
-          ...(target.row.seq_number != null ? ([['คันที่', `${target.row.seq_number} ของวัน`]] as Array<[string, ReactNode]>) : []),
-          ['หมายเหตุ', target.row.services?.[2] || 'ไม่มี'],
-          ...audit,
-        ]
-      : [['วันที่', when(row.created_at)], ['หมายเหตุ', target.row.note || 'ไม่มี'], ...audit]
-
+  const { outbox, updated_at } = target.row as ShownRecord | ShownExpense
   return (
-    <section ref={ref} tabIndex={-1} aria-labelledby={id} className="outline-none">
+    <section ref={ref} tabIndex={-1} aria-labelledby={id} data-edit-card="" className="outline-none">
       <div className="flex items-start gap-3">
-        <h2 id={id} className="min-w-0 text-heading">
-          {target.kind === 'income' ? <Plate plate={target.row.plate} size="lg" /> : <span className="block py-2.5 wrap-anywhere">{target.row.title}</span>}
+        <h2 id={id} className="min-w-0 flex-1 text-heading">
+          <EditTitle target={target} />
         </h2>
-        {target.kind === 'income' && (
-          <p className="grid justify-items-center text-caption whitespace-nowrap text-text-secondary">
-            <Car type={target.row.services?.[0]} className="w-17 text-car" />
-            {target.row.services?.[0]}
-          </p>
-        )}
-        <IconButton icon="x" aria-label="ปิดรายละเอียด" onClick={onClose} className="-mr-1 ml-auto" />
+        <IconButton icon="x" aria-label="ปิดรายละเอียด" onClick={onClose} className="-mr-2" />
       </div>
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-border pb-3">
-        <p className="flex flex-wrap items-baseline gap-x-3 text-title-lg">
-          {formatBaht(target.kind === 'income' ? target.row.price : -target.row.amount)}{' '}
-          {target.kind === 'income' && (
-            <span className="text-body font-normal">
-              <PayStatus unpaid={target.row.payment_status === 'unpaid'} />
-            </span>
-          )}
-        </p>
-        <Button variant="secondary" leadingIcon="pencil" onClick={onEdit}>
-          แก้ไข
-        </Button>
-      </div>
-      <dl className="divide-y divide-border text-body">
-        {facts.map(([name, value]) => (
-          <div key={name} className="flex justify-between gap-x-4 py-2">
-            <dt className="shrink-0 text-text-secondary">{name}</dt>
-            <dd className={cn('min-w-0 text-right wrap-anywhere text-text')}>{value}</dd>
-          </div>
-        ))}
-      </dl>
+      {/* A new form for another row and for a newer copy of this one: after a save it shows what
+          was saved, and after one that failed what was there before */}
+      <CardForm key={`${rowId}:${updated_at ?? ''}:${outbox ?? ''}`} target={target} sending={outbox !== undefined} onDirty={onDirty} onSaved={() => ref.current?.focus({ preventScroll: true })} onChanged={onChanged} />
     </section>
   )
 }
 
-function Edited({ by, at }: { by?: string; at: string }) {
+function CardForm({ target, sending, onDirty, onSaved, onChanged }: { target: EditTarget; sending: boolean; onDirty: (dirty: boolean) => void; onSaved: () => void; onChanged: () => void }) {
+  // It stays open after a save, with the keyboard still in it; a deleted row takes the card along
+  const form = useEditForm(target, { onDone: onSaved, onChanged })
+  const { dirty } = form
+  useEffect(() => {
+    onDirty(dirty)
+    return () => onDirty(false)
+  }, [dirty, onDirty])
   return (
     <>
-      <span className="block">{when(at)}</span> {by && <span className="block">{by}</span>}
+      <div inert={sending} className="mt-3">
+        <EditFields form={form} note={sending && <SendStatus status="sending" />} />
+      </div>
+      {/* In reach while the fields scroll under it */}
+      <div inert={sending} className="sticky -bottom-4 z-10 -mx-3 mt-3 -mb-4 rounded-b-xl border-t border-border bg-surface px-3 py-3 2xl:-mx-5 2xl:px-5 pc-short:-bottom-3 pc-short:-mb-3 pc-short:py-2">
+        <EditActions form={form} />
+      </div>
+      <EditQuestions form={form} />
     </>
   )
 }

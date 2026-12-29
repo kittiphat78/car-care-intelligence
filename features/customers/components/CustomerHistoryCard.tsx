@@ -9,7 +9,7 @@ import type { Result } from '@/lib/result'
 import { Card } from '@/components/ui/Card'
 import { SkeletonGroup, SkeletonRow, SkeletonText } from '@/components/ui/Skeleton'
 import { ErrorState } from '@/components/patterns/EmptyState'
-import { EditRecordDialog } from '@/features/records/components/EditRecordDialog'
+import { EditRecordSheet } from '@/features/records/components/EditRecordSheet'
 import { IncomeRow } from '@/features/records/components/RecordRow'
 import { useEditParam } from '@/features/records/useEditParam'
 import { getCustomerHistory } from '../api'
@@ -96,7 +96,7 @@ export function CustomerHistoryCard({ customerId, refreshKey }: { customerId: st
           </ul>
         </>
       )}
-      <EditRecordDialog target={edit.target} onClose={edit.close} onChanged={() => void load()} />
+      <EditRecordSheet target={edit.target} onClose={edit.close} onChanged={() => void load()} />
     </Card>
   )
 }

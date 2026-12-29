@@ -47,9 +47,11 @@ test('เคลียร์ยอด, the history tabs and the edit dialog open 
       await expect(page).toHaveURL(/tab=expense/)
       await page.getByRole('tab', { name: 'รายรับ' }).click()
       await expect(page.getByRole('tab', { name: 'รายรับ' })).toHaveAttribute('aria-selected', 'true')
-      await openHistoryRow(page, /ทดสอบ/)
-      await page.goBack()
-      await expect(page.getByRole('dialog', { name: 'แก้ไขรายรับ' })).toBeHidden()
+      const edit = await openHistoryRow(page, /ทดสอบ/)
+      // A sheet over the page closes with the back button; the card beside the list with its own
+      if (page.url().includes('edit=')) await page.goBack()
+      else await edit.getByRole('button', { name: 'ปิดรายละเอียด' }).click()
+      await expect(edit).toBeHidden()
     }),
   ).toEqual([])
 })

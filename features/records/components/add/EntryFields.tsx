@@ -124,7 +124,16 @@ export const AmountEntry = forwardRef<HTMLInputElement, AmountEntryProps>(functi
 
 // ── The six car types, parked ────────────────────────────────────────────────
 
-export function CarTypePicker({ id, value, onChange, error }: { id: string; value: string | null; onChange: (value: string | null) => void; error: string | null }) {
+export interface CarTypePickerProps {
+  id: string
+  value: string | null
+  onChange: (value: string | null) => void
+  error: string | null
+  /** Two rows of three on every screen (a side panel); otherwise one row from 700px */
+  narrow?: boolean
+}
+
+export function CarTypePicker({ id, value, onChange, error, narrow = false }: CarTypePickerProps) {
   const refs = useRef<Array<HTMLButtonElement | null>>([])
   const chosen = CAR_TYPES.findIndex((t) => t.id === value)
 
@@ -146,7 +155,7 @@ export function CarTypePicker({ id, value, onChange, error }: { id: string; valu
         aria-label="ประเภทรถ"
         aria-invalid={!!error || undefined}
         aria-describedby={describedBy(id, { error })}
-        className={cn('grid grid-cols-3 rounded-md bg-floor md:grid-cols-6 md:bg-road', error && 'outline-2 outline-danger')}
+        className={cn('grid grid-cols-3 rounded-md bg-floor', !narrow && 'md:grid-cols-6 md:bg-road', error && 'outline-2 outline-danger')}
       >
         {CAR_TYPES.map((type, i) => (
           <button
@@ -162,18 +171,22 @@ export function CarTypePicker({ id, value, onChange, error }: { id: string; valu
             onClick={() => onChange(i === chosen ? null : type.id)}
             onKeyDown={(e) => onKeyDown(e, i)}
             className={cn(
-              'focus-ring relative grid min-h-19 min-w-0 content-center justify-items-center gap-1 px-0.5 py-1 text-center text-caption leading-tight transition-colors duration-150 [--focus-ring-offset:-5px] md:min-h-23',
+              'focus-ring relative grid min-h-19 min-w-0 content-center justify-items-center gap-1 px-0.5 py-1 text-center text-caption leading-tight transition-colors duration-150 [--focus-ring-offset:-5px]',
               // The lines painted between the bays
-              'border-floor-line first:rounded-tl-md last:rounded-br-md max-md:nth-3:rounded-tr-md max-md:nth-4:rounded-bl-md md:first:rounded-bl-md md:last:rounded-tr-md',
-              'max-md:not-nth-[3n+1]:border-l-2 max-md:nth-[n+4]:border-t-2 md:not-first:border-l-2',
+              'border-floor-line first:rounded-tl-md last:rounded-br-md',
+              narrow
+                ? 'nth-3:rounded-tr-md nth-4:rounded-bl-md not-nth-[3n+1]:border-l-2 nth-[n+4]:border-t-2'
+                : 'max-md:nth-3:rounded-tr-md max-md:nth-4:rounded-bl-md max-md:not-nth-[3n+1]:border-l-2 max-md:nth-[n+4]:border-t-2 md:min-h-23 md:not-first:border-l-2 md:first:rounded-bl-md md:last:rounded-tr-md',
               i === chosen
                 ? 'bg-primary font-semibold text-on-primary [--color-car-glass:var(--color-awning-dark)] [--color-car-shade:transparent] [--color-focus-ring:var(--color-on-action-primary)]'
                 : 'text-car hover:bg-pave/50',
             )}
           >
-            <kbd aria-hidden="true" className={cn('absolute top-1 left-1.5 hidden font-sans mouse:block', i !== chosen && 'text-on-floor-2')}>
-              {i + 1}
-            </kbd>
+            {!narrow && (
+              <kbd aria-hidden="true" className={cn('absolute top-1 left-1.5 hidden font-sans mouse:block', i !== chosen && 'text-on-floor-2')}>
+                {i + 1}
+              </kbd>
+            )}
             <Car type={type.name} className="h-auto w-18 max-w-full md:w-16" />
             <span className={i === chosen ? undefined : 'text-on-floor'}>{type.name}</span>
           </button>
@@ -188,6 +201,7 @@ export function CarTypePicker({ id, value, onChange, error }: { id: string; valu
 
 export interface PriceEntryProps {
   id: string
+  label?: string
   value: string
   onChange: (value: string) => void
   /** One tap instead of typing; none until the car type is known */
@@ -196,7 +210,7 @@ export interface PriceEntryProps {
   className?: string
 }
 
-export const PriceEntry = forwardRef<HTMLInputElement, PriceEntryProps>(function PriceEntry({ id, value, onChange, quick, error, className }, ref) {
+export const PriceEntry = forwardRef<HTMLInputElement, PriceEntryProps>(function PriceEntry({ id, label = 'ราคา', value, onChange, quick, error, className }, ref) {
   const money = useMoneyInput(value, onChange)
   const at = value === '' ? -1 : quick.indexOf(Number(value))
 
@@ -211,7 +225,7 @@ export const PriceEntry = forwardRef<HTMLInputElement, PriceEntryProps>(function
   return (
     <div className={cn('relative grid grid-cols-1 content-start gap-1', className)}>
       <label id={labelId(id)} htmlFor={id} className="justify-self-start text-label text-text-secondary">
-        ราคา
+        {label}
       </label>
       <div className={cn('grid gap-2', quick.length > 0 ? 'grid-cols-[1fr_1.4fr]' : 'grid-cols-1')}>
         <TextInput

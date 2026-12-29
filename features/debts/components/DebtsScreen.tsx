@@ -19,7 +19,7 @@ import { DebtContact } from '@/features/customers/components/DebtContact'
 import { useCustomerDirectory } from '@/features/customers/hooks'
 import { UNPAID_KEY, peek, seed, type ServerData } from '@/lib/data-store'
 import { pushUrl, replaceUrl, useUrlDialog } from '@/lib/url-state'
-import { EditRecordDialog } from '@/features/records/components/EditRecordDialog'
+import { EditRecordSheet } from '@/features/records/components/EditRecordSheet'
 import { useEditParam } from '@/features/records/useEditParam'
 import type { Record as AppRecord } from '@/types'
 import { loadUnpaidShared } from '../shared'
@@ -218,7 +218,7 @@ export function DebtsScreen({ initial = null }: { initial?: ServerData<Result<Ap
       </PageBody>
 
       <SettleDialog group={settling} onClose={closeSettle} onSettled={reload} />
-      <EditRecordDialog target={edit.target} onClose={edit.close} onChanged={reload} />
+      <EditRecordSheet target={edit.target} onClose={edit.close} onChanged={reload} />
       <CustomerFormDialog
         open={addCustomer.value === 'new' && directory.customers !== null}
         customer={null}

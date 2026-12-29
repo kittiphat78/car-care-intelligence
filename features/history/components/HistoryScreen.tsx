@@ -6,6 +6,7 @@ import { keptPeriod, loadHistoryPeriod, type PeriodData } from '../shared'
 import { historyKey, seed, type ServerData } from '@/lib/data-store'
 import { useOutbox, useReloadWhenSent, withOutboxExpenses, withOutboxIncome, type OutboxSnapshot } from '@/features/records/outbox'
 import { liveUrlWith, pushUrl, replaceUrl } from '@/lib/url-state'
+import { guardLeaving } from '@/lib/leave-guard'
 import { cn } from '@/lib/cn'
 import { useKeepEarlyTyping } from '@/lib/use-early-typing'
 import { useMediaQuery } from '@/lib/use-media-query'
@@ -18,7 +19,9 @@ import { SkeletonGroup, SkeletonRow } from '@/components/ui/Skeleton'
 import { Tabs, tabId, tabPanelId } from '@/components/ui/Tabs'
 import { ErrorState } from '@/components/patterns/EmptyState'
 import { dayName } from '@/features/dashboard/logic'
-import { EditRecordDialog, type EditTarget } from '@/features/records/components/EditRecordDialog'
+import { EditRecordDialog } from '@/features/records/components/EditRecordDialog'
+import { DiscardQuestion } from '@/features/records/components/edit/EditParts'
+import type { EditTarget } from '@/features/records/editor'
 import { useEditParam } from '@/features/records/useEditParam'
 import type { Expense, Record as AppRecord } from '@/types'
 import {
@@ -100,7 +103,25 @@ export function HistoryScreen({ initial = null }: { initial?: ServerData<PeriodD
     [filters, pathname],
   )
   const setView = useCallback((next: PeriodView) => replaceUrl(liveUrlWith({ view: next === 'cust' ? next : null })), [])
-  const goTo = (period: Pick<HistoryFilters, 'year' | 'month'>) => setFilters(movedTo(filters, period))
+  // A row changed in the card beside the list and not saved yet: ask before it is closed
+  const unsaved = useRef(false)
+  const [leaving, setLeaving] = useState<{ go: () => void } | null>(null)
+  const setUnsaved = useCallback((dirty: boolean) => {
+    unsaved.current = dirty
+  }, [])
+  const leave = useCallback((go: () => void) => {
+    if (unsaved.current) setLeaving({ go })
+    else go()
+  }, [])
+  useEffect(
+    () =>
+      guardLeaving((go) => {
+        if (unsaved.current) setLeaving({ go })
+        return unsaved.current
+      }),
+    [],
+  )
+  const goTo = (period: Pick<HistoryFilters, 'year' | 'month'>) => leave(() => setFilters(movedTo(filters, period)))
 
   // Search: type freely, update the URL after a short pause (UF-HIST-01)
   const [query, setQuery] = useState(filters.q)
@@ -253,7 +274,7 @@ export function HistoryScreen({ initial = null }: { initial?: ServerData<PeriodD
   }, [yearView, now.year])
 
   // ── One row ──
-  // Beside the list where there is room, in the edit dialog on phones. Kept by id: a deleted
+  // Beside the list where there is room, in the edit sheet on phones. Kept by id: a deleted
   // row, or one of another tab or month, closes by itself
   const beside = useMediaQuery(BESIDE)
   const [picked, setPicked] = useState<{ kind: EditTarget['kind']; id: string; byKey: boolean } | null>(null)
@@ -267,17 +288,24 @@ export function HistoryScreen({ initial = null }: { initial?: ServerData<PeriodD
     return row ? { kind: 'expense', row } : null
   }, [picked, filters.tab, records, expenses])
   const opener = useRef<HTMLElement | null>(null)
-  const closeRow = useCallback(() => {
-    setPicked(null)
-    if (opener.current?.isConnected) opener.current.focus({ preventScroll: true })
-    opener.current = null
-  }, [])
+  const closeRow = useCallback(
+    () =>
+      leave(() => {
+        setPicked(null)
+        if (opener.current?.isConnected) opener.current.focus({ preventScroll: true })
+        opener.current = null
+      }),
+    [leave],
+  )
   const openRow = (id: string) => {
     if (!beside) return edit.open(filters.tab, id)
-    if (pickedRow?.row.id === id) return setPicked(null)
     const from = document.activeElement
-    opener.current = from instanceof HTMLElement ? from : null
-    setPicked({ kind: filters.tab, id, byKey: !!from?.matches(':focus-visible') })
+    const byKey = !!from?.matches(':focus-visible')
+    leave(() => {
+      if (pickedRow?.row.id === id) return setPicked(null)
+      opener.current = from instanceof HTMLElement ? from : null
+      setPicked({ kind: filters.tab, id, byKey })
+    })
   }
   // A handler that keeps its identity, so the memoised list skips the urgent render
   const latestOpen = useRef(openRow)
@@ -285,12 +313,16 @@ export function HistoryScreen({ initial = null }: { initial?: ServerData<PeriodD
     latestOpen.current = openRow
   })
   const openFromList = useCallback((id: string) => latestOpen.current(id), [])
-  const rowOpen = beside && pickedRow !== null
+  // Not under the edit sheet, which opens here only for an edit that failed ("แก้อีกครั้ง") or a link
+  const rowOpen = beside && pickedRow !== null && !edit.target
   useEffect(() => {
     if (!rowOpen) return
     const onKey = (e: KeyboardEvent) => {
       // Escape in the search empties it, in a dialog it closes the dialog
-      if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('dialog[open]') || e.target instanceof HTMLInputElement) return
+      const inSearch = e.target instanceof HTMLInputElement && !e.target.closest('[data-edit-card]')
+      if (e.key !== 'Escape' || e.defaultPrevented || inSearch || document.querySelector('dialog[open]')) return
+      // Used up: or the same press would close the question it may open
+      e.preventDefault()
       closeRow()
     }
     window.addEventListener('keydown', onKey)
@@ -392,7 +424,7 @@ export function HistoryScreen({ initial = null }: { initial?: ServerData<PeriodD
               idBase="history"
               label="ประเภทรายการ"
               value={filters.tab}
-              onChange={(tab) => setFilters({ tab, job: 'all' })}
+              onChange={(tab) => leave(() => setFilters({ tab, job: 'all' }))}
               tabs={[
                 { value: 'income', label: 'รายรับ' },
                 { value: 'expense', label: 'รายจ่าย' },
@@ -414,7 +446,7 @@ export function HistoryScreen({ initial = null }: { initial?: ServerData<PeriodD
           quiet={filters.q !== '' || (ready && found.length === 0)}
           onDay={(day) => setFilters({ day })}
           onMonth={(month) => goTo({ year: filters.year, month })}
-          detail={rowOpen && <RecordDetail target={pickedRow} focus={picked?.byKey ?? false} onEdit={() => edit.open(pickedRow.kind, pickedRow.row.id)} onClose={closeRow} />}
+          detail={rowOpen && <RecordDetail target={pickedRow} focus={picked?.byKey ?? false} onDirty={setUnsaved} onClose={closeRow} onChanged={reload} />}
         />
       }
       list={
@@ -425,6 +457,16 @@ export function HistoryScreen({ initial = null }: { initial?: ServerData<PeriodD
       after={
         <>
           <EditRecordDialog target={edit.target} onClose={edit.close} onChanged={reload} />
+          <DiscardQuestion
+            open={leaving !== null}
+            onKeep={() => setLeaving(null)}
+            onDiscard={() => {
+              unsaved.current = false
+              setLeaving(null)
+              // Once the question is gone: the page behind it cannot take the focus before
+              requestAnimationFrame(() => leaving?.go())
+            }}
+          />
           <ExportDialog
             open={exportOpen}
             onClose={() => toggleExport(false)}
