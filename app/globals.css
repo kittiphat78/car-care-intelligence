@@ -25,6 +25,7 @@
   --animate-toast-in: toast-in var(--duration-base) var(--ease-standard);
   --animate-page-in: fade-in var(--duration-fast) var(--ease-standard);
   --animate-roll-up: roll-up 700ms var(--ease-standard);
+  --animate-park: park 360ms var(--ease-standard);
 
   @keyframes fade-in {
     from { opacity: 0; }
@@ -41,15 +42,26 @@
   @keyframes toast-in {
     from { opacity: 0; transform: translateY(8px); }
   }
+  /* The car being recorded backs into its bay */
+  @keyframes park {
+    from { opacity: 0.3; transform: translateX(56px); }
+  }
   /* The shop's roller doors, from closed to where ShopFront puts them */
   @keyframes roll-up {
     from { transform: none; }
   }
 }
 
-/* Toasts sit above the save bar on pages that have one */
+/* A page with a save bar (/add) has its own way out at the top left, and every line of a phone
+ * is for the form: the bottom nav steps aside there and is back on the next page (Phase A H3).
+ * BottomNav drops its inline --size-nav-bottom while it is hidden, so this value applies.
+ * Messages sit above the save bar. */
 :root:has([data-action-bar]) {
-  --toast-offset: calc(var(--size-nav-bottom) + 96px);
+  --size-nav-bottom: 0px;
+  --toast-offset: calc(6rem + env(safe-area-inset-bottom, 0px));
+}
+:root:has([data-action-bar]) [data-bottom-nav] {
+  display: none;
 }
 
 /* Short screen: a phone on its side, or large text (browser zoom shrinks the viewport;
@@ -61,19 +73,6 @@
 
 /* A computer with a mouse: controls may be 44px there. Everything a finger can touch is 48px. */
 @custom-variant mouse (@media (width >= 62.5rem) and (hover: hover) and (pointer: fine));
-
-/* On a short screen the save bar and the bottom nav took over half of it and left about
- * 130px for the form (Phase A H3). On a page with a save bar (/add) the form needs that
- * height more than the menu does, so the nav steps aside; it is back on the next page.
- * BottomNav drops its inline --size-nav-bottom while it is hidden, so this value applies. */
-@media (max-height: 31.25rem) and (width < 62.5rem) {
-  :root:has([data-action-bar]) {
-    --size-nav-bottom: 0px;
-  }
-  :root:has([data-action-bar]) [data-bottom-nav] {
-    display: none;
-  }
-}
 
 /* No page scroll behind an open dialog. The room of the scrollbar stays (Dialog measures it),
  * so the page does not shift sideways. Not scrollbar-gutter: pages that fit the window would
@@ -126,6 +125,21 @@ html:has(dialog[open]) {
   box-shadow: 0 0 0 1px var(--color-plate-edge), inset 0 0 0 2px var(--color-plate), inset 0 0 0 3px var(--color-on-plate);
 }
 
+/* The box a plate is typed in, drawn as the plate itself: on the green wall of a phone, and
+ * from 700px on the road */
+@utility plate-entry {
+  box-shadow: 0 0 0 3px var(--color-wall-deep), inset 0 0 0 3px var(--color-plate), inset 0 0 0 5px var(--color-on-plate);
+  @media (width >= 43.75rem) {
+    box-shadow: 0 0 0 1px var(--color-plate-ring), inset 0 0 0 3px var(--color-plate), inset 0 0 0 5px var(--color-on-plate);
+  }
+  &[data-state="invalid"] {
+    box-shadow: 0 0 0 3px var(--color-on-wall-danger);
+    @media (width >= 43.75rem) {
+      box-shadow: 0 0 0 3px var(--color-danger);
+    }
+  }
+}
+
 /* Pressed feedback: a tiny scale down, none with reduced motion */
 @utility press {
   transition-property: transform, background-color, border-color, color, opacity;
@@ -151,7 +165,7 @@ html:has(dialog[open]) {
     scroll-padding-bottom: calc(var(--toast-offset, var(--size-nav-bottom)) + 1rem);
   }
   @media (min-width: 62.5rem) {
-    html {
+    html:not(:has([data-action-bar])) {
       scroll-padding-bottom: 1rem;
     }
   }

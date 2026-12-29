@@ -17,10 +17,10 @@ describe('record rules (shared by add and edit)', () => {
   })
 
   it.each([
-    [{ plate: '   ' }, 'กรุณากรอกป้ายทะเบียน'],
+    [{ plate: '   ' }, 'ใส่ป้ายทะเบียน'],
     [{ plate: 'x'.repeat(21) }, 'ป้ายทะเบียนยาวเกินไป'],
-    [{ price: '' }, 'กรุณากรอกราคา'],
-    [{ price: '-5' }, 'ราคาต้องมากกว่าหรือเท่ากับ 0'],
+    [{ price: '' }, 'ใส่ราคา'],
+    [{ price: '-5' }, 'ราคาติดลบไม่ได้'],
     [{ price: '2.5' }, 'ใส่เป็นบาทเต็ม ไม่มีสตางค์'],
     [{ customerName: 'x'.repeat(51) }, 'ชื่อลูกค้ายาวเกินไป'],
     [{ note: 'x'.repeat(201) }, 'หมายเหตุยาวเกินไป'],
@@ -29,14 +29,14 @@ describe('record rules (shared by add and edit)', () => {
   })
 
   it('needs a car type only for new income (old records may have none)', () => {
-    expect(validate(newIncomeSchema, { ...income, carType: '' })).toEqual({ ok: false, message: 'กรุณาเลือกประเภทรถ' })
+    expect(validate(newIncomeSchema, { ...income, carType: '' })).toEqual({ ok: false, message: 'เลือกประเภทรถ' })
     expect(validate(newIncomeSchema, { ...income, carType: 'sedan' }).ok).toBe(true)
   })
 
   it('checks expenses', () => {
     expect(validate(expenseSchema, { title: ' ค่าน้ำ ', amount: '471', note: '' })).toEqual({ ok: true, data: { title: 'ค่าน้ำ', amount: 471, note: '' } })
     expect(validate(expenseSchema, { title: 'x', amount: '0', note: '' })).toEqual({ ok: false, message: 'จำนวนเงินต้องมากกว่า 0' })
-    expect(validate(expenseSchema, { title: '', amount: '1', note: '' })).toEqual({ ok: false, message: 'กรุณาระบุรายการจ่าย' })
+    expect(validate(expenseSchema, { title: '', amount: '1', note: '' })).toEqual({ ok: false, message: 'เลือกหรือพิมพ์รายการ' })
   })
 })
 

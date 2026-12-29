@@ -15,10 +15,10 @@ async function addIncome(
 ) {
   await page.getByLabel(/^ป้ายทะเบียน/).fill(plate)
   await page.getByRole('radio', { name: 'รถเก๋ง' }).click()
-  await page.getByLabel(/^ราคา \(บาท\)/).fill(price)
+  await page.getByLabel('ราคา', { exact: true }).fill(price)
   if (unpaidFor) {
     await page.getByRole('radio', { name: 'ค้างชำระ' }).click()
-    await page.getByLabel(/^ลูกค้า \/ เต็นท์/).fill(unpaidFor)
+    await page.getByRole('combobox', { name: 'ลูกค้า' }).fill(unpaidFor)
   }
   await page.getByRole('button', { name: keepGoing ? 'บันทึกแล้วทำต่อ' : 'บันทึก', exact: true }).click()
 }
@@ -86,7 +86,7 @@ test('CUJ-4 · record an expense with a shortcut', async ({ page }) => {
   await page.goto('/add?type=expense')
   await page.getByLabel(/^จำนวนเงินที่จ่าย/).fill('300')
   await page.getByRole('radio', { name: 'ค่าน้ำยา' }).click()
-  await page.getByRole('button', { name: 'บันทึกรายจ่าย' }).click()
+  await page.getByRole('button', { name: 'บันทึก', exact: true }).click()
   await expect(page).toHaveURL('/')
   await expect(toast(page, 'บันทึกรายจ่าย ค่าน้ำยา ฿300 แล้ว')).toBeVisible()
 })
@@ -102,8 +102,10 @@ test('CUJ-5 · record several cars in a row', async ({ page }, info) => {
   await expect(page.getByLabel(/^ป้ายทะเบียน/)).toHaveValue('')
   await expect(page.getByLabel(/^ป้ายทะเบียน/)).toBeFocused()
   await expect(page.getByRole('radio', { name: 'รถเก๋ง' })).toHaveAttribute('aria-checked', 'true')
+  // On a computer the list of the day beside the form has the car
+  if (info.project.name !== 'phone') await expect(page.getByRole('region', { name: 'รายการวันนี้' }).getByRole('button', { name: new RegExp(first) })).toBeVisible()
   await page.getByLabel(/^ป้ายทะเบียน/).fill(second)
-  await page.getByLabel(/^ราคา \(บาท\)/).fill('200')
+  await page.getByLabel('ราคา', { exact: true }).fill('200')
   await page.getByRole('button', { name: 'บันทึกแล้วทำต่อ' }).click()
   await expect(toast(page, second)).toBeVisible()
   await expect(page).toHaveURL(/\/add/)

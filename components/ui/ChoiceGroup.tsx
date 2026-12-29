@@ -61,6 +61,8 @@ export interface ChoiceGroupProps<V extends string> {
   tone?: ChoiceTone
   /** Pressing the selected option again clears it (car type, brand) */
   clearable?: boolean
+  /** Without the ✓: for chips that must not move when one is chosen (the thick edge and bold text stay) */
+  tick?: boolean
   /** Grid with N columns instead of wrapping */
   columns?: 2 | 3 | 4
   invalid?: boolean
@@ -77,6 +79,7 @@ export function ChoiceGroup<V extends string>({
   variant = 'chip',
   tone = 'primary',
   clearable = false,
+  tick = true,
   columns,
   invalid = false,
   className,
@@ -151,7 +154,7 @@ export function ChoiceGroup<V extends string>({
             )}
             <span className={cn('grid min-w-0', iconTile ? 'justify-items-start' : 'justify-items-center')}>
               <span className="inline-flex items-center gap-1.5">
-                {checked && variant !== 'segment' && <Icon name="check" size="sm" data-testid="choice-check" />}
+                {checked && tick && variant !== 'segment' && <Icon name="check" size="sm" data-testid="choice-check" />}
                 {option.icon && !iconTile && <Icon name={option.icon} size="md" />}
                 <span>{option.label}</span>
               </span>

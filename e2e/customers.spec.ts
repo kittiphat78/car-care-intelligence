@@ -212,12 +212,13 @@ test('/add names the customer of a plate; the debts card calls them (US-11, US-1
   // /add: the plate (typed another way) names the customer; nothing is filled until asked
   await page.goto('/add')
   await page.getByLabel(/^ป้ายทะเบียน/).fill(plate.replace(' ', '-'))
-  await expect(page.getByText(`ลูกค้า: ${name}`)).toBeVisible()
-  await expect(page.getByLabel(/^ลูกค้า \/ เต็นท์/)).toHaveCount(0)
-  await page.getByRole('button', { name: `ใช้ชื่อนี้ ${name}` }).click()
-  await expect(page.getByLabel(/^ลูกค้า \/ เต็นท์/)).toHaveValue(name)
+  const use = page.getByRole('button', { name: `ใช้ชื่อ ${name}` })
+  await expect(use).toBeVisible()
+  await expect(page.getByRole('combobox', { name: 'ลูกค้า' })).toHaveValue('')
+  await use.click()
+  await expect(page.getByRole('combobox', { name: 'ลูกค้า' })).toHaveValue(name)
   await page.getByRole('radio', { name: 'รถเก๋ง' }).click()
-  await page.getByLabel(/^ราคา \(บาท\)/).fill('150')
+  await page.getByLabel('ราคา', { exact: true }).fill('150')
   await page.getByRole('radio', { name: 'ค้างชำระ' }).click()
   await page.getByRole('button', { name: 'บันทึก', exact: true }).click()
   await expect(page).toHaveURL('/')
@@ -233,7 +234,7 @@ test('/add names the customer of a plate; the debts card calls them (US-11, US-1
   await removeLeftovers(prefix)
 })
 
-test('"บันทึกเป็นลูกค้า" after saving a job keeps the name and plate (US-13)', async ({ page }, info) => {
+test('"เพิ่มเป็นลูกค้าใหม่" after saving a job keeps the name and plate (US-13)', async ({ page }, info) => {
   const { prefix, name, n } = testData(info)
   const plate = `${info.project.name === 'phone' ? 'ฮญ' : 'ฮฐ'} ${n}`
   // Records keep plates without spaces (QA DEF-04)
@@ -244,12 +245,11 @@ test('"บันทึกเป็นลูกค้า" after saving a job keep
 
   await page.getByLabel(/^ป้ายทะเบียน/).fill(plate)
   await page.getByRole('radio', { name: 'รถเก๋ง' }).click()
-  await page.getByLabel(/^ราคา \(บาท\)/).fill('120')
-  await page.getByRole('button', { name: 'เพิ่มชื่อลูกค้า' }).click()
-  await page.getByLabel(/^ลูกค้า \/ เต็นท์/).fill(name)
+  await page.getByLabel('ราคา', { exact: true }).fill('120')
+  await page.getByRole('combobox', { name: 'ลูกค้า' }).fill(name)
   await page.getByRole('button', { name: 'บันทึกแล้วทำต่อ' }).click()
-  const toast = page.getByRole('status').filter({ hasText: `บันทึก ${saved} ฿120 แล้ว` })
-  await toast.getByRole('button', { name: 'บันทึกเป็นลูกค้า' }).click()
+  const toast = page.getByRole('status').filter({ hasText: `บันทึก ${plate} ฿120 แล้ว` })
+  await toast.getByRole('button', { name: 'เพิ่มเป็นลูกค้าใหม่' }).click()
 
   const form = page.getByRole('dialog', { name: 'เพิ่มลูกค้า' })
   await expect(form.getByRole('textbox', { name: /ชื่อลูกค้า/ })).toHaveValue(name)

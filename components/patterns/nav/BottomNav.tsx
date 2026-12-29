@@ -17,10 +17,10 @@ export function BottomNav({ badges = {} }: BottomNavProps) {
   const pathname = usePathname()
   const ref = useRef<HTMLElement>(null)
 
-  // The bar is as tall as its text needs (see below). The page's bottom padding, the
-  // ActionBar on /add and toasts sit above it through --size-nav-bottom (64px + safe area
-  // by default), so that value follows the bar's real height. While hidden (≥ 1000px, or a
-  // short screen on a page with a save bar, globals.css) the stylesheet value applies.
+  // The bar is as tall as its text needs (see below). The page's bottom padding and toasts
+  // sit above it through --size-nav-bottom (64px + safe area by default), so that value
+  // follows the bar's real height. While hidden (≥ 1000px, or on a page with a save bar,
+  // globals.css) the stylesheet value applies.
   useEffect(() => {
     const nav = ref.current
     if (!nav || typeof ResizeObserver === 'undefined') return
