@@ -226,6 +226,8 @@ test('/add names the customer of a plate; the debts card calls them (US-11, US-1
   // /debts: the card calls the customer's main number
   await page.goto('/debts')
   const card = page.getByRole('article', { name })
+  // On desktop the buttons stand beside the names, for the chosen customer
+  await card.getByRole('button', { name, exact: true }).click()
   await expect(card.getByRole('link', { name: `โทร 080-000-0001 ${name}` })).toHaveAttribute('href', 'tel:0800000001')
   await expectAccessible(page, info, 'debts with call buttons')
 

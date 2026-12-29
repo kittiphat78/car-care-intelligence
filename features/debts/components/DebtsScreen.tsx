@@ -9,13 +9,10 @@ import { reportAppError } from '@/lib/observability'
 import type { Result } from '@/lib/result'
 import { buttonClassName } from '@/components/ui/Button'
 import { ChoiceGroup } from '@/components/ui/ChoiceGroup'
-import { SkeletonCard, SkeletonGroup } from '@/components/ui/Skeleton'
 import { useToast } from '@/components/ui/Toast'
 import { EmptyState, ErrorState } from '@/components/patterns/EmptyState'
-import { PageBody, PageHeader } from '@/components/patterns/PageHeader'
 import { useOnline } from '@/components/patterns/StatusBar'
 import { CustomerFormDialog } from '@/features/customers/components/CustomerFormDialog'
-import { DebtContact } from '@/features/customers/components/DebtContact'
 import { useCustomerDirectory } from '@/features/customers/hooks'
 import { UNPAID_KEY, peek, seed, type ServerData } from '@/lib/data-store'
 import { pushUrl, replaceUrl, useUrlDialog } from '@/lib/url-state'
@@ -24,13 +21,14 @@ import { useEditParam } from '@/features/records/useEditParam'
 import type { Record as AppRecord } from '@/types'
 import { loadUnpaidShared } from '../shared'
 import { useOutbox, useReloadWhenSent, withOutboxIncome } from '@/features/records/outbox'
-import { UNNAMED_KEY, debtTotals, groupDebts, sortDebts, type DebtGroup, type DebtSort } from '../logic'
-import { DebtCustomerCard } from './DebtCustomerCard'
+import { debtLabel, debtTotals, groupDebts, sortDebts, type DebtGroup, type DebtSort } from '../logic'
+import { DebtList } from './DebtList'
+import { ALONE, DebtsFrame, DebtsSkeleton, SortSkeleton } from './DebtsFrame'
 import { SettleDialog } from './SettleDialog'
+import { WallTotal } from './WallTotal'
 
 // screen-specifications.md §3 — /debts?sort=amount|age&settle=<customer>
-
-const baht = (n: number) => `฿${n.toLocaleString('en-US')}`
+// The data and what the buttons do. DebtsFrame draws the page, DebtList the customers.
 
 export function DebtsScreen({ initial = null }: { initial?: ServerData<Result<AppRecord[]>> | null } = {}) {
   const router = useRouter()
@@ -88,7 +86,7 @@ export function DebtsScreen({ initial = null }: { initial?: ServerData<Result<Ap
   const records = owed ?? []
   const edit = useEditParam({ income: records, ready: unpaid !== null })
 
-  // Customer directory: a call button on each card (US-10), "เพิ่มเบอร์" when not in it yet
+  // Customer directory: a call button for each customer (US-10), "เพิ่มเบอร์" when not in it yet
   const directory = useCustomerDirectory()
   const addCustomer = useUrlDialog('customer')
   const [addFor, setAddFor] = useState<DebtGroup | null>(null)
@@ -132,90 +130,70 @@ export function DebtsScreen({ initial = null }: { initial?: ServerData<Result<Ap
     try {
       const { generateCashBill } = await import('@/lib/generateBill')
       await generateCashBill(g.items, g.name)
-      toast.success(`สร้างบิล ${g.name} แล้ว`)
+      toast.success(`สร้างบิล ${debtLabel(g)} แล้ว`)
     } catch (e) {
       console.error('[Debts] Bill error:', e)
-      toast.error('สร้างบิลไม่สำเร็จ ลองอีกครั้ง', { action: { label: 'ลองอีกครั้ง', onClick: () => void bill(g) } })
+      toast.error('สร้างบิลไม่สำเร็จ', { action: { label: 'ลองอีกครั้ง', onClick: () => void bill(g) } })
     } finally {
       setBilling(null)
     }
   }
 
   return (
-    <div aria-busy={refreshing || refreshAfterClose || undefined}>
-      <PageHeader title="ค้างชำระ" />
-      <PageBody className="grid grid-cols-1 gap-4">
-        {unpaid?.ok && totals.total > 0 && (
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <p className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-              <span className="text-title-lg text-unpaid tabular-nums">{baht(totals.total)}</span>
-              <span className="text-body text-text-secondary">
-                {totals.customers} ราย {totals.cars} คัน
-              </span>
-            </p>
-            {groups.length > 1 && (
-              <ChoiceGroup
-                variant="segment"
-                label="เรียงตาม"
-                value={sort}
-                onChange={(v) => v && replaceUrl(withParam('sort', v === 'amount' ? null : v))}
-                options={[
-                  { value: 'amount', label: 'ยอดมากสุด' },
-                  { value: 'age', label: 'ค้างนานสุด' },
-                ]}
-              />
-            )}
-          </div>
-        )}
-
+    <>
+      <DebtsFrame
+        busy={refreshing || refreshAfterClose}
+        total={<WallTotal totals={unpaid === null ? undefined : unpaid.ok ? totals : null} />}
+        sort={
+          unpaid === null ? (
+            <SortSkeleton />
+          ) : groups.length > 1 ? (
+            <ChoiceGroup
+              variant="segment"
+              label="เรียงตาม"
+              value={sort}
+              onChange={(v) => v && replaceUrl(withParam('sort', v === 'amount' ? null : v))}
+              options={[
+                { value: 'amount', label: 'ยอดมากสุด' },
+                { value: 'age', label: 'ค้างนานสุด' },
+              ]}
+            />
+          ) : null
+        }
+      >
         {unpaid === null ? (
-          <SkeletonGroup className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <SkeletonCard className="h-64" />
-            <SkeletonCard className="h-64" />
-            <SkeletonCard className="h-64" />
-          </SkeletonGroup>
+          <DebtsSkeleton />
         ) : !unpaid.ok ? (
-          <ErrorState title="โหลดรายการค้างชำระไม่สำเร็จ" message={toUserMessage(unpaid.error)} onRetry={reload} />
+          <ErrorState title="โหลดรายการค้างชำระไม่สำเร็จ" message={toUserMessage(unpaid.error)} onRetry={reload} className={ALONE} />
         ) : groups.length === 0 ? (
           <EmptyState
-            title="ไม่มีรายการค้างชำระ"
+            title="ไม่มียอดค้าง"
             action={
               <AppLink href="/" className={buttonClassName({ variant: 'secondary' })}>
                 กลับภาพรวม
               </AppLink>
             }
+            className={ALONE}
           >
-            ทุกรายการได้รับชำระแล้ว
+            ทุกรายการชำระแล้ว
           </EmptyState>
         ) : (
-          <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2">
-            {groups.map((g) => (
-              <DebtCustomerCard
-                key={g.key}
-                group={g}
-                today={today}
-                online={online}
-                billing={billing === g.key}
-                onBill={(group) => void bill(group)}
-                onSettle={openSettle}
-                onOpenRow={(r) => edit.open('income', r.id)}
-                contact={
-                  <DebtContact
-                    name={g.key === UNNAMED_KEY ? null : g.name}
-                    plates={g.plates}
-                    customers={directory.customers}
-                    loading={directory.result === null}
-                    onAdd={() => {
-                      setAddFor(g)
-                      addCustomer.open('new')
-                    }}
-                  />
-                }
-              />
-            ))}
-          </div>
+          <DebtList
+            groups={groups}
+            online={online}
+            billing={billing}
+            customers={directory.customers}
+            findingCustomers={directory.result === null}
+            onBill={(g) => void bill(g)}
+            onSettle={openSettle}
+            onOpenRow={(r) => edit.open('income', r.id)}
+            onAddCustomer={(g) => {
+              setAddFor(g)
+              addCustomer.open('new')
+            }}
+          />
         )}
-      </PageBody>
+      </DebtsFrame>
 
       <SettleDialog group={settling} onClose={closeSettle} onSettled={reload} />
       <EditRecordSheet target={edit.target} onClose={edit.close} onChanged={reload} />
@@ -232,6 +210,6 @@ export function DebtsScreen({ initial = null }: { initial?: ServerData<Result<Ap
           void directory.reload()
         }}
       />
-    </div>
+    </>
   )
 }
