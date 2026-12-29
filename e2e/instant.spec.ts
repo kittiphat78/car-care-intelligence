@@ -1,10 +1,10 @@
 import { expect, test, type Page, type Request } from '@playwright/test'
-import { openHistoryRow, signIn } from './helpers'
+import { openHistoryRow, signIn, uniquePlate } from './helpers'
 
 // Taps answer at once (perf/instant-ui): a dialog, a tab or a filter changes the URL in
-// the browser only, and a bottom-bar tab opens from what was prefetched. Each check
+// the browser only, and a page of the menu opens from what was loaded ahead. Each check
 // counts the requests that ask the server to render (React Server Components) the page
-// being opened. The menu prefetching the other tabs meanwhile is expected and left out.
+// being opened. The other pages of the menu loading ahead meanwhile are expected and left out.
 
 /** Server renders of `path` asked for while `action` runs */
 async function serverRenders(page: Page, path: string, action: () => Promise<void>): Promise<string[]> {
@@ -68,6 +68,45 @@ test('a tab opened a moment ago opens again with no server request', async ({ pa
     await serverRenders(page, '/debts', async () => {
       await menu.getByRole('link', { name: /ค้างชำระ/ }).click()
       await expect(page.getByRole('heading', { level: 1, name: 'ค้างชำระ' })).toBeVisible()
+    }),
+  ).toEqual([])
+})
+
+test('the pages of the menu are loaded ahead: they open with no server request, also after a save (ADR-29)', async ({ page }, info) => {
+  const ahead = new Set<string>()
+  page.on('requestfinished', (r) => {
+    if (new URL(r.url()).searchParams.has('_rsc')) ahead.add(new URL(r.url()).pathname)
+  })
+  page.on('requestfailed', (r) => {
+    // Next.js stops reading a page it has whole
+    if (new URL(r.url()).searchParams.has('_rsc')) ahead.add(new URL(r.url()).pathname)
+  })
+  const isAhead = (...paths: string[]) => expect.poll(() => paths.filter((path) => !ahead.has(path))).toEqual([])
+  const menu = page.getByRole('navigation', { name: 'เมนูหลัก' }).filter({ visible: true })
+  const add = page.getByRole('navigation').or(page.getByRole('complementary')).getByRole('link', { name: /^บันทึก/ }).filter({ visible: true }).first()
+
+  await signIn(page)
+  await isAhead('/debts', '/history', '/customers', '/add', '/more')
+  expect(
+    await serverRenders(page, '/debts', async () => {
+      await menu.getByRole('link', { name: /ค้างชำระ/ }).click()
+      await expect(page.getByRole('heading', { level: 1, name: 'ค้างชำระ' })).toBeVisible()
+    }),
+  ).toEqual([])
+
+  // History was loaded before this car came: it opens with the car, not with the list from then
+  const plate = uniquePlate(info, 'M')
+  await add.click()
+  await page.getByLabel(/^ป้ายทะเบียน/).fill(plate)
+  await page.getByRole('radio', { name: 'รถเก๋ง' }).click()
+  await page.getByLabel('ราคา', { exact: true }).fill('150')
+  await page.getByRole('button', { name: 'บันทึก', exact: true }).click()
+  await expect(page).toHaveURL('/')
+  await expect(page.getByRole('status').filter({ hasText: `บันทึก ${plate} ฿150 แล้ว` })).toBeVisible()
+  expect(
+    await serverRenders(page, '/history', async () => {
+      await menu.getByRole('link', { name: /ประวัติ/ }).click()
+      await expect(page.getByRole('main').getByRole('button', { name: new RegExp(plate) })).toHaveCount(1)
     }),
   ).toEqual([])
 })

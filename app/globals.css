@@ -23,12 +23,16 @@
   --animate-sheet-in: sheet-in var(--duration-slow) var(--ease-standard);
   --animate-side-in: side-in var(--duration-slow) var(--ease-standard);
   --animate-toast-in: toast-in var(--duration-base) var(--ease-standard);
-  --animate-page-in: fade-in var(--duration-fast) var(--ease-standard);
+  --animate-page-in: page-in var(--duration-fast) var(--ease-standard);
   --animate-roll-up: roll-up 700ms var(--ease-standard);
   --animate-park: park 360ms var(--ease-standard);
 
   @keyframes fade-in {
     from { opacity: 0; }
+  }
+  /* Half there from the first frame: a page opens in about 0.1 s and is read at once */
+  @keyframes page-in {
+    from { opacity: 0.5; }
   }
   @keyframes dialog-in {
     from { opacity: 0; transform: translateY(8px); }
@@ -54,10 +58,10 @@
 
 /* A page with a save bar (/add) has its own way out at the top left, and every line of a phone
  * is for the form: the bottom nav steps aside there and is back on the next page (Phase A H3).
- * BottomNav drops its inline --size-nav-bottom while it is hidden, so this value applies.
+ * BottomNav keeps its height on the root for the next page: this value wins over that one.
  * Messages sit above the save bar. */
 :root:has([data-action-bar]) {
-  --size-nav-bottom: 0px;
+  --size-nav-bottom: 0px !important;
   --toast-offset: calc(6rem + env(safe-area-inset-bottom, 0px));
 }
 :root:has([data-action-bar]) [data-bottom-nav] {
@@ -190,6 +194,14 @@ html:has(dialog[open]) {
   /* Amounts line up in every list: all digits are equally wide */
   body {
     font-variant-numeric: tabular-nums;
+  }
+  /* An amount that counts is as wide as the final one from the start, so nothing beside it
+     moves: the final one stands above it, unseen and with no height (CountUp.tsx) */
+  [data-room]::before {
+    content: attr(data-room);
+    display: block;
+    height: 0;
+    visibility: hidden;
   }
   /* An amount about to count up from 0 does not show where it will end first (count-start.ts) */
   [data-counting] [data-count]:not([data-live]) {

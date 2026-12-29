@@ -5,7 +5,7 @@ import { reportAppError } from '@/lib/observability'
 import { ok, type Result } from '@/lib/result'
 import { LOCAL_DRAFT_PREFIX } from '@/features/auth/drafts'
 import { loadDirectory } from './shared'
-import { CUSTOMERS_KEY, seed, type ServerData } from '@/lib/data-store'
+import { CUSTOMERS_KEY, seed, upToDate, type ServerData } from '@/lib/data-store'
 import { dropCustomer, keptList } from './memory'
 import { customersForTypedPlate, draftSignature, emptyVehicle, plateKey } from './logic'
 import type { Customer, CustomerDraft } from './types'
@@ -19,9 +19,10 @@ import type { Customer, CustomerDraft } from './types'
 export function useCustomerDirectory({ enabled = true, initial = null }: { enabled?: boolean; initial?: ServerData<Result<Customer[]>> | null } = {}) {
   const [result, setResult] = useState<Result<Customer[]> | null>(() => {
     // Opened from the server: its list, kept for the next visit (3e, ADR-31)
-    if (initial?.value.ok) seed(CUSTOMERS_KEY, initial.value, initial.takenAt)
+    const came = upToDate(CUSTOMERS_KEY, initial)
+    if (came?.value.ok) seed(CUSTOMERS_KEY, came.value, came.takenAt)
     const kept = keptList()
-    return kept ? ok(kept) : (initial?.value ?? null)
+    return kept ? ok(kept) : (came?.value ?? null)
   })
   // False while only the list kept from an earlier visit is shown (it may lack a customer just added)
   const [fresh, setFresh] = useState(false)

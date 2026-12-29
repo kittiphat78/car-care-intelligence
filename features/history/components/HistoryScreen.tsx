@@ -3,7 +3,7 @@
 import { useCallback, useDeferredValue, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { usePathname, useSearchParams } from 'next/navigation'
 import { keptPeriod, loadHistoryPeriod, type PeriodData } from '../shared'
-import { historyKey, seed, type ServerData } from '@/lib/data-store'
+import { historyKey, seed, upToDate, type ServerData } from '@/lib/data-store'
 import { useOutbox, useReloadWhenSent, withOutboxExpenses, withOutboxIncome, type OutboxSnapshot } from '@/features/records/outbox'
 import { liveUrlWith, pushUrl, replaceUrl } from '@/lib/url-state'
 import { guardLeaving } from '@/lib/leave-guard'
@@ -146,8 +146,10 @@ export function HistoryScreen({ initial = null }: { initial?: ServerData<PeriodD
   // after (lib/data-store.ts)
   const [shown, setShown] = useState<PeriodData | null>(() => {
     // Opened from the server: the month it loaded, kept for the next visit (3e, ADR-31)
-    const fromServer = initial && initial.value.year === filters.year && initial.value.month === filters.month ? initial.value : null
-    if (fromServer && fromServer.records.ok && fromServer.expenses.ok) seed(historyKey(fromServer.year, fromServer.month), fromServer, initial!.takenAt)
+    const key = historyKey(filters.year, filters.month)
+    const came = initial && historyKey(initial.value.year, initial.value.month) === key ? upToDate(key, initial) : null
+    const fromServer = came?.value ?? null
+    if (came && came.value.records.ok && came.value.expenses.ok) seed(key, came.value, came.takenAt)
     return keptPeriod(filters.year, filters.month) ?? keptPeriod(filters.year, 0) ?? fromServer
   })
   const [year, setYear] = useState<PeriodData | null>(() => keptPeriod(filters.year, 0) ?? null)

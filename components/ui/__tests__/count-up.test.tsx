@@ -48,6 +48,17 @@ describe('CountUp', () => {
     expect(frames).toHaveLength(0)
   })
 
+  it('keeps room for the final amount without measuring the page', () => {
+    const width = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get')
+    HTMLElement.prototype.checkVisibility = () => true
+    render(<CountUp value={-2190} />)
+    expect(amount()).toBe('฿0')
+    // Shown by the stylesheet above the digits, with no height ([data-room]::before)
+    expect(el()).toHaveAttribute('data-room', '−฿2,190')
+    expect(width).not.toHaveBeenCalled()
+    Reflect.deleteProperty(HTMLElement.prototype, 'checkVisibility')
+  })
+
   it('moves from the old amount to the new one, also into a loss', () => {
     const { rerender } = render(<CountUp value={300} />)
     tick(0)
@@ -96,7 +107,6 @@ describe('a page sent by the server', () => {
     expect(digits()).toBeGreaterThan(taken)
     tick(900)
     expect(amount()).toBe('−฿2,190')
-    expect(el().style.minWidth).toBe('')
     expect(errors).not.toHaveBeenCalled()
     container.remove()
   })

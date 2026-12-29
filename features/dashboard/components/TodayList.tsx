@@ -10,6 +10,7 @@ import { EmptyState } from '@/components/patterns/EmptyState'
 import { IncomeRow } from '@/features/records/components/RecordRow'
 import type { ShownRecord } from '@/features/records/outbox'
 import { cn } from '@/lib/cn'
+import { WIDE, useLayouts } from '@/lib/use-media-query'
 import type { Record as AppRecord } from '@/types'
 import { changeText, jobsText, type DashboardStats } from '../logic'
 import { PartError } from './PartError'
@@ -34,6 +35,7 @@ export function TodayList({ records, stats, error, onRetry, retrying, highlight,
   const id = useId()
   const listId = useId()
   const [all, setAll] = useState(false)
+  const { wide } = useLayouts(WIDE)
   const change = stats && changeText(stats)
   const loading = !records && !error
 
@@ -95,7 +97,7 @@ export function TodayList({ records, stats, error, onRetry, retrying, highlight,
       ) : (
         <>
           <ul id={listId} className="mt-2 [--row-bleed:20px] md:mt-3">
-            {records.map((r, i) => (
+            {(wide || all ? records : records.slice(0, FIRST_ROWS)).map((r, i) => (
               <li key={r.id} className={cn('border-t border-border first:border-t-0', i >= FIRST_ROWS && !all && 'max-md:hidden')}>
                 <IncomeRow record={r} highlight={!!highlight && r.client_request_id === highlight} onOpen={onOpen} />
               </li>
