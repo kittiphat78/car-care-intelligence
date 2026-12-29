@@ -38,7 +38,7 @@ test('CUJ-1 · login, then the dashboard; both pages are accessible', async ({ p
   await expect(page.getByRole('button', { name: 'เข้าสู่ระบบ' })).toBeEnabled()
   await expectAccessible(page, info, 'login')
   await signIn(page)
-  await expect(page.getByRole('heading', { level: 1, name: 'ภาพรวมวันนี้' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: /^ภาพรวม .*\d/ })).toBeVisible()
   await expect(page.getByRole('region', { name: 'เงินสดสุทธิวันนี้' })).toContainText('฿')
   await expectAccessible(page, info, 'dashboard')
 })

@@ -42,11 +42,11 @@ export function BottomNav({ badges = {} }: BottomNavProps) {
     <nav ref={ref} aria-label="เมนูหลัก" data-bottom-nav className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-bg pb-[env(safe-area-inset-bottom)] md:bg-surface lg:hidden">
       {/* min-h in rem, not a fixed 64px: with large text (system font size, zoom) the bar
           grows and keeps its labels instead of cutting them off (WCAG 1.4.4) */}
-      <ul className="mx-auto grid min-h-16 max-w-(--size-content-max) grid-cols-5 px-1">
+      <ul className="mx-auto grid min-h-16 max-w-(--size-content-max) grid-cols-[repeat(5,minmax(min-content,1fr))]">
         {NAV_ITEMS.map((item) => {
           const active = isActivePath(pathname, item.href)
           return (
-            <li key={item.href} className="min-w-0">
+            <li key={item.href}>
               <AppLink
                 href={item.href}
                 aria-current={active ? 'page' : undefined}

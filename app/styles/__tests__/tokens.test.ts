@@ -47,6 +47,10 @@ const MAIN: readonly Pair[] = [
   ['on-sign', 'sign'], ['on-sign-2', 'sign'],
   ['on-floor', 'floor'], ['on-floor-2', 'floor'], ['on-floor', 'floor-shade'],
   ['on-plate', 'plate'], ['on-cream', 'cream'],
+  // ภาพรวม from 700px: words against the sky and the houses, and the sign by the road
+  ['text', 'air'], ['text', 'far-1'], ['text', 'far-2'], ['on-post', 'post'],
+  // Income of the month on phones
+  ['text', 'month'],
 ]
 
 const OTHER: readonly Pair[] = [
@@ -55,6 +59,7 @@ const OTHER: readonly Pair[] = [
   ['on-track', 'track'],
   ['unpaid', 'page'], ['unpaid', 'surface-2'], ['danger-text', 'page'], ['danger-text', 'danger-subtle'],
   ['on-count', 'count'],
+  ['text-secondary', 'month'], ['on-month-2', 'month'],
 ]
 
 const SHAPES: readonly Pair[] = [
@@ -62,6 +67,8 @@ const SHAPES: readonly Pair[] = [
   ['border-strong', 'bg'], ['border-strong', 'page'], ['border-strong', 'surface'],
   ['wall-line', 'wall'],
   ['car', 'floor'], ['car-due', 'floor'], ['car', 'road'], ['car-due', 'road'],
+  // Today's bar and the edge of the expense bar
+  ['action-primary', 'surface'], ['action-primary', 'month'], ['text-secondary', 'month'],
 ]
 
 describe('design tokens', () => {

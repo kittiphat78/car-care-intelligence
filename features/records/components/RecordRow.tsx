@@ -1,51 +1,74 @@
 'use client'
 
+import type { ReactNode } from 'react'
 import { cn } from '@/lib/cn'
 import { formatBangkok } from '@/lib/time/bangkok'
-import { Badge } from '@/components/ui/Badge'
+import { Plate } from '@/components/shop/Plate'
 import { Icon, Spinner } from '@/components/ui/Icon'
 import type { Expense, Record as AppRecord } from '@/types'
 import { resend, type OutboxStatus, type ShownExpense, type ShownRecord } from '../outbox'
 
-// component-specifications.md §3.4 — one income or expense line. The whole row is a
-// <button> that opens the edit dialog. Its accessible name is the text on screen plus a
-// hidden hint, so voice control ("แตะ กข 1234") finds it (WCAG 2.5.3 Label in Name).
+// One line of a list: the plate, the job and whose car it is, the price and whether it is paid.
+// Everything else (car type, brand, note, time, who saved it) is one tap away in the edit
+// dialog. The whole line is a <button>. Its accessible name is the text on screen plus a hidden
+// hint, so voice control ("แตะ กข 1234") finds it (WCAG 2.5.3 Label in Name).
 
-// Amount and time sit on the right. The text keeps at least 7rem beside the icon; when the
-// amount no longer fits next to that (large text, a 280px fold) it wraps to its own line,
-// at the right: before, a ฿128,500 at 200% text left the plate 10px (Phase A H1). Plain
-// flex-wrap, not a container query: a page of history rows each being a container made
-// opening a dialog ~10ms slower (layout of every row again)
-const TEXT = 'grid min-w-[min(calc(100%-3.25rem),7rem)] flex-1 grid-cols-1 gap-0.5'
-const AMOUNT = 'ml-auto grid shrink-0 grid-cols-1 justify-items-end gap-0.5'
+// The fill of a pressed or a new line runs to the edge of its card: the list says how far that
+// is (--row-bleed). It is drawn behind the text, inside the line's own layer.
+// With large text the price no longer fits beside the name and wraps under it, at the right.
+const ROW = cn(
+  'focus-ring relative isolate flex min-h-16 w-full flex-wrap items-center gap-x-3 gap-y-1 py-2 text-left md:min-h-13 md:py-1',
+  'before:absolute before:inset-x-[calc(-1*var(--row-bleed,0px))] before:inset-y-0 before:-z-1 before:transition-colors before:duration-(--duration-slow)',
+)
+const PLAIN = 'hover:before:bg-surface-2 active:before:bg-surface-2'
+const NEW = 'before:bg-primary-subtle'
 
 const baht = (n: number) => `฿${n.toLocaleString('en-US')}`
-const timeOf = (at: string) => `${formatBangkok(at, { hour: '2-digit', minute: '2-digit', hour12: false })} น.`
 const dateOf = (at: string) => formatBangkok(at, { day: 'numeric', month: 'short', year: '2-digit' })
-
-/** "เพิ่มโดย x · แก้โดย y" under a row in history (component-specifications.md §3.4) */
-function auditLine(row: { created_by_email?: string; updated_by_email?: string; updated_at?: string }): string | null {
-  const who = (email?: string) => email?.split('@')[0]
-  const parts = [row.created_by_email && `เพิ่มโดย ${who(row.created_by_email)}`, row.updated_at && row.updated_by_email && `แก้โดย ${who(row.updated_by_email)}`]
-  return parts.filter(Boolean).join(' · ') || null
-}
 
 /** A row on its way to the database (ADR-30): "กำลังส่ง" while sending, "ยังไม่ส่ง" when the network failed */
 function SendStatus({ status }: { status?: OutboxStatus }) {
   if (status === 'sending')
     return (
-      <Badge>
+      <span className="inline-flex items-center gap-1 text-text-secondary">
         <Spinner size="xs" />
         กำลังส่ง
-      </Badge>
+      </span>
     )
   if (status === 'unsent')
     return (
-      <Badge tone="danger" icon="alert">
+      <span className="inline-flex items-center gap-1 font-semibold text-danger-text">
+        <Icon name="alert" size="sm" />
         ยังไม่ส่ง
-      </Badge>
+      </span>
     )
   return null
+}
+
+/** Under the price. A line on its way says so instead; one that failed to send also keeps "ค้างชำระ" */
+function PayStatus({ unpaid, outbox }: { unpaid: boolean; outbox?: OutboxStatus }) {
+  if (outbox === 'sending') return <SendStatus status={outbox} />
+  return (
+    <>
+      {unpaid && (
+        <span className="inline-flex items-center gap-1 font-semibold text-unpaid">
+          <Icon name="clock" size="sm" />
+          ค้างชำระ
+        </span>
+      )}{' '}
+      {outbox === 'unsent' ? <SendStatus status={outbox} /> : !unpaid && <span className="text-text-tertiary">ชำระแล้ว</span>}
+    </>
+  )
+}
+
+/** Price above, its status below, at the right edge */
+function Amount({ children, below }: { children: ReactNode; below?: ReactNode }) {
+  return (
+    <span className="ml-auto grid shrink-0 grid-cols-1 justify-items-end">
+      <span className="text-subheading text-text">{children}</span>{' '}
+      {below && <span className="grid grid-cols-1 justify-items-end text-caption">{below}</span>}
+    </span>
+  )
 }
 
 /**
@@ -58,99 +81,68 @@ function pendingTap(status: OutboxStatus | undefined, requestId: string | null |
   return { onTap: () => {}, hint: 'แก้ได้เมื่อส่งเสร็จ' }
 }
 
+/** What a tap on a car does, for its line and for its picture in the yard */
+export function tapIncome(record: ShownRecord, onOpen: (r: AppRecord) => void): void {
+  const pending = pendingTap(record.outbox, record.client_request_id)
+  if (pending) pending.onTap()
+  else onOpen(record)
+}
+
 export function IncomeRow({
   record,
   highlight = false,
-  showAudit = false,
   showDate = false,
   below,
   onOpen,
 }: {
   record: ShownRecord
+  /** Saved a moment ago */
   highlight?: boolean
-  showAudit?: boolean
-  /** The date as well as the time (rows from several days, e.g. a customer's history) */
+  /** The date instead of the customer (a customer's own history) */
   showDate?: boolean
-  /** One more line under the row, e.g. why it is in a customer's history */
+  /** One more line, e.g. why it is in a customer's history */
   below?: string
   onOpen: (r: AppRecord) => void
 }) {
-  const [, brand, note] = record.services ?? []
   const polish = record.type === 'polish'
-  const unpaid = record.payment_status === 'unpaid'
-  const pending = pendingTap(record.outbox, record.client_request_id)
-
+  const second = showDate ? dateOf(record.created_at) : record.customer_name
   return (
-    <button
-      type="button"
-      onClick={() => (pending ? pending.onTap() : onOpen(record))}
-      data-highlight={highlight || undefined}
-      className={cn(
-        'focus-ring flex w-full flex-wrap items-center gap-x-3 gap-y-1 rounded-md px-2 py-3 text-left transition-colors duration-(--duration-slow) hover:bg-surface-2',
-        highlight && 'bg-primary-subtle',
-      )}
-    >
-      <span aria-hidden="true" className={cn('grid size-10 shrink-0 place-items-center rounded-md', polish ? 'bg-polish-subtle text-polish' : 'bg-wash-subtle text-wash')}>
-        <Icon name={polish ? 'polish' : 'wash'} size="lg" />
-      </span>
-      <span className={TEXT}>
-        {/* The plate is never cut: it is how the car is told apart ("ทดสอบ 0…" could be
-            any of them). A long plate wraps; the brand moves under it and is the one cut */}
-        <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-          <span className="min-w-0 text-subheading break-words text-text">{record.plate}</span>
-          {brand && <span className="max-w-full truncate text-caption text-text-secondary">{brand}</span>}
-        </span>
-        <span className="flex flex-wrap items-center gap-1.5">
-          <Badge tone={polish ? 'polish' : 'wash'}>{polish ? 'ขัดสี' : 'ล้างรถ'}</Badge>
-          {unpaid && (
-            <Badge tone="warning" icon="clock">
-              ค้างชำระ
-            </Badge>
-          )}
-          {/* The car's number in its day (set by the database), said in words: "#2" meant nothing to a reader (QA DEF-16) */}
-          {record.seq_number != null && <span className="text-caption text-text-tertiary">คันที่ {record.seq_number}</span>}
-          <SendStatus status={record.outbox} />
-        </span>
-        {/* The customer name is never cut (it is how a job is chased); a note may take two lines */}
-        {record.customer_name && <span className="text-caption break-words text-text-tertiary">{record.customer_name}</span>}
-        {note && <span className="line-clamp-2 text-caption break-words text-text-tertiary">{note}</span>}
-        {showAudit && auditLine(record) && <span className="truncate text-caption text-text-tertiary">{auditLine(record)}</span>}
-        {below && <span className="truncate text-caption text-text-tertiary">{below}</span>}
-      </span>
-      <span className={AMOUNT}>
-        <span className={cn('text-subheading font-bold tabular-nums', unpaid ? 'text-unpaid' : 'text-text')}>{baht(record.price)}</span>
-        <span className="text-caption text-text-tertiary tabular-nums">{showDate ? `${dateOf(record.created_at)} · ${timeOf(record.created_at)}` : timeOf(record.created_at)}</span>
-      </span>
-      <span className="sr-only">{pending?.hint ?? 'แตะเพื่อแก้ไข'}</span>
+    <button type="button" onClick={() => tapIncome(record, onOpen)} data-highlight={highlight || undefined} className={cn(ROW, highlight ? NEW : PLAIN)}>
+      {/* A plate always has the same width, so the lines of a list stand under each other. It is
+          never cut: a long one takes two lines */}
+      <span className="grid w-26 shrink-0 grid-cols-1 md:w-24">
+        <Plate plate={record.plate} />
+      </span>{' '}
+      <span className="grid min-w-18 flex-1 grid-cols-1 gap-y-0.5 text-body leading-snug">
+        <span className="flex items-center gap-1.5 text-text">
+          <span aria-hidden="true" className="grid size-5.5 shrink-0 place-items-center rounded-sm bg-wash-subtle text-wash">
+            <Icon name={polish ? 'polish' : 'wash'} size="sm" />
+          </span>
+          {polish ? 'ขัดสี' : 'ล้างรถ'}
+        </span>{' '}
+        {/* The name is never cut either: it is how a job is chased */}
+        {second && (
+          <span data-who="" className="wrap-anywhere text-text-secondary">
+            {second}
+          </span>
+        )}{' '}
+        {below && <span className="text-caption text-text-tertiary">{below}</span>}
+      </span>{' '}
+      <Amount below={<PayStatus unpaid={record.payment_status === 'unpaid'} outbox={record.outbox} />}>{baht(record.price)}</Amount>{' '}
+      <span className="sr-only">{pendingTap(record.outbox, record.client_request_id)?.hint ?? 'แตะเพื่อแก้ไข'}</span>
     </button>
   )
 }
 
-export function ExpenseRow({ expense, showAudit = false, onOpen }: { expense: ShownExpense; showAudit?: boolean; onOpen: (e: Expense) => void }) {
+export function ExpenseRow({ expense, onOpen }: { expense: ShownExpense; onOpen: (e: Expense) => void }) {
   const pending = pendingTap(expense.outbox, expense.client_request_id)
   return (
-    <button
-      type="button"
-      onClick={() => (pending ? pending.onTap() : onOpen(expense))}
-      className="focus-ring flex w-full flex-wrap items-center gap-x-3 gap-y-1 rounded-md px-2 py-3 text-left hover:bg-surface-2"
-    >
-      <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-md bg-danger-subtle text-danger-text">
-        <Icon name="receipt" size="lg" />
-      </span>
-      <span className={TEXT}>
-        <span className="truncate text-subheading text-text">{expense.title}</span>
-        {expense.outbox && expense.outbox !== 'sent' && (
-          <span className="flex flex-wrap items-center gap-1.5">
-            <SendStatus status={expense.outbox} />
-          </span>
-        )}
-        {expense.note && <span className="truncate text-caption text-text-tertiary">{expense.note}</span>}
-        {showAudit && auditLine(expense) && <span className="truncate text-caption text-text-tertiary">{auditLine(expense)}</span>}
-      </span>
-      <span className={AMOUNT}>
-        <span className="text-subheading font-bold text-expense tabular-nums">−{baht(expense.amount)}</span>
-        <span className="text-caption text-text-tertiary tabular-nums">{timeOf(expense.created_at)}</span>
-      </span>
+    <button type="button" onClick={() => (pending ? pending.onTap() : onOpen(expense))} className={cn(ROW, PLAIN)}>
+      <span className="grid min-w-[min(100%,7rem)] flex-1 grid-cols-1">
+        <span className="text-body-lg wrap-anywhere text-text">{expense.title}</span>{' '}
+        {expense.note && <span className="line-clamp-2 text-body leading-snug wrap-anywhere text-text-secondary">{expense.note}</span>}
+      </span>{' '}
+      <Amount below={expense.outbox && <SendStatus status={expense.outbox} />}>−{baht(expense.amount)}</Amount>{' '}
       <span className="sr-only">{pending ? `รายจ่าย ${pending.hint}` : 'รายจ่าย แตะเพื่อแก้ไข'}</span>
     </button>
   )

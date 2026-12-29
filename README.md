@@ -23,7 +23,7 @@
 - **Next.js 16** (`16.4.3`, App Router, `proxy.ts`) · **React 19** (`19.2.4`) · **Tailwind CSS 4** (design tokens ใน `app/styles/tokens.css`) · TypeScript 5
 - **Supabase**: Postgres (RLS, constraints, triggers, RPC, migrations `M000`–`M014`) + Auth (อีเมล/รหัสผ่าน)
 - **Vercel**: hosting (functions รันที่ `sin1` สิงคโปร์ ใน `vercel.json` · `main` = production, branch อื่น = Preview ใช้ฐานข้อมูล staging)
-- `recharts` (กราฟ), `exceljs` (Excel), `jspdf` (บิล PDF), `zod` (`zod/mini` เลี่ยง `eval` เพื่อ CSP) · Open-Meteo (อากาศ ไม่ต้องใช้ key)
+- `exceljs` (Excel), `jspdf` (บิล PDF), `zod` (`zod/mini` เลี่ยง `eval` เพื่อ CSP) · Open-Meteo (อากาศ ไม่ต้องใช้ key)
 - **Test & CI**: Vitest 4 + Testing Library · Playwright + axe-core (desktop/mobile และ `test:e2e:device`) · SQL tests + rollback checks ด้วย Supabase CLI · GitHub Actions (`ci.yml` 8 jobs + `pr-title.yml`)
 
 ## โครงสร้างโค้ดหลัก (สำหรับอ่าน / รีวิวโค้ด)

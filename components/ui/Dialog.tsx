@@ -20,7 +20,7 @@ export interface DialogProps {
   footer?: ReactNode
   /**
    * sheet: comes up from below on phones, a panel at the right edge from 700px (default)
-   * modal: a box in the middle on every size
+   * modal: a box in the middle on every size, closed by a button in its footer
    * alert: the same box, role="alertdialog", no tap-outside close (confirmations)
    */
   variant?: DialogVariant
@@ -138,7 +138,7 @@ export function Dialog({
               <h2 id={titleId} className="min-w-0 flex-1 pt-2.5 text-heading text-text">
                 {title}
               </h2>
-              {variant !== 'alert' && <IconButton icon="x" aria-label={closeLabel} onClick={() => onCloseRef.current()} className="-mr-2" />}
+              {variant === 'sheet' && <IconButton icon="x" aria-label={closeLabel} onClick={() => onCloseRef.current()} className="-mr-2" />}
             </header>
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-4">
               {description && (

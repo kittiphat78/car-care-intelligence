@@ -104,10 +104,10 @@ test('the record form keeps its room on a phone on its side and with large text'
 test('plates and customer names are never cut in lists', async ({ page }) => {
   test.skip(test.info().project.name !== 'phone', 'phone layout only')
   await signIn(page)
-  // Row plates, customer names and times (RecordRow, DebtRow), debt card names and customer card names: fully shown
+  // Plates and customer names of the rows, debt card names and customer card names: fully shown
   const cut = () =>
     page.evaluate(() =>
-      [...document.querySelectorAll('main button:has(.bg-wash-subtle, .bg-polish-subtle) .text-subheading:not(.tabular-nums), main button:has(.bg-wash-subtle, .bg-polish-subtle) span.text-caption:not(.truncate), main article h2, main li button .font-semibold, main a .text-heading')]
+      [...document.querySelectorAll('main .plate-frame, main [data-who], main article h2, main li button .font-semibold, main a .text-heading')]
         .filter((el) => el.scrollWidth > el.clientWidth + 1 || getComputedStyle(el).textOverflow === 'ellipsis')
         .map((el) => el.textContent),
     )

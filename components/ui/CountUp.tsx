@@ -6,9 +6,10 @@ import { cn } from '@/lib/cn'
 // An amount that counts up when its page opens, and moves from the old amount to the new one
 // when it changes. It starts fast and slows down into place.
 //
-// The real amount is in the page from the start: the server sends it, and globals.css keeps it
-// blank for a moment so it is not seen before it counts. This runs on devices with reduced
-// motion too: digits change in place, nothing travels, and the owner asked for it everywhere.
+// The server sends the real amount, and a few lines in the <head> (count-start.ts) count it up
+// from the first frame, before this component wakes up and takes it over. This runs on devices
+// with reduced motion too: digits change in place, nothing travels, and the owner asked for it
+// everywhere.
 
 const OPENING_MS = 900
 const CHANGE_MS = 700
@@ -27,27 +28,32 @@ export function CountUp({ value, openingMs = OPENING_MS, className }: { value: n
     const el = ref.current
     if (!el) return
     const opening = shown.current === null
-    // Still blank means the page has just opened. On a phone so slow that the amount already
-    // stands there, leave it: starting again from 0 would look like a mistake.
-    const from = shown.current ?? (getComputedStyle(el).visibility === 'hidden' ? 0 : value)
+    /** When the script in the head started it; "soon" and no script at all are not a time yet */
+    const since = Number(el.dataset.live || NaN)
+    let start = opening && since >= 0 ? since : null
+    const from = shown.current ?? 0
     el.dataset.live = ''
-    shown.current = value
-    // Nothing to do, or the part is not on this screen (phone and wide layouts)
-    if (from === value || el.offsetWidth === 0) return
 
     const draw = (n: number) => {
       shown.current = n
       el.textContent = formatBaht(n)
     }
+    // Nothing to do, or the part is not on this screen (phone and wide layouts)
+    if (from === value || el.offsetWidth === 0) {
+      draw(value)
+      return
+    }
+    const at = (now: number) => {
+      const p = start === null ? 0 : Math.min(1, Math.max(0, (now - start) / (opening ? openingMs : CHANGE_MS)))
+      draw(Math.round(from + (value - from) * easeOut(p)))
+      return p
+    }
     // Room for the final amount, so nothing beside it moves
-    el.style.minWidth = `${el.offsetWidth}px`
-    draw(from)
-    let start: number | null = null
+    if (start === null) el.style.minWidth = `${el.offsetWidth}px`
+    at(performance.now())
     const step = (now: number) => {
       start ??= now
-      const p = Math.min(1, (now - start) / (opening ? openingMs : CHANGE_MS))
-      draw(Math.round(from + (value - from) * easeOut(p)))
-      if (p < 1) frame = requestAnimationFrame(step)
+      if (at(now) < 1) frame = requestAnimationFrame(step)
       else el.style.minWidth = ''
     }
     let frame = requestAnimationFrame(step)
@@ -55,7 +61,8 @@ export function CountUp({ value, openingMs = OPENING_MS, className }: { value: n
   }, [value, openingMs])
 
   return (
-    <span ref={ref} data-count="" className={cn('inline-block whitespace-nowrap tabular-nums', className)}>
+    // The digits on screen may be ahead of the ones the server sent: that is the count, not an error
+    <span ref={ref} data-count={value} data-ms={openingMs} suppressHydrationWarning className={cn('inline-block whitespace-nowrap tabular-nums', className)}>
       {formatBaht(value)}
     </span>
   )

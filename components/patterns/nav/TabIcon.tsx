@@ -26,7 +26,7 @@ export function TabContent({ icon, label, active, primary = false, count }: { ic
   const lit = active || pending
   return (
     <>
-      <span className={cn('relative grid h-8 place-items-center', primary && 'w-14 max-w-full rounded-md bg-primary text-on-primary')}>
+      <span className={cn('relative grid h-8 place-items-center', primary && 'w-[min(3.5rem,100%)] rounded-md bg-primary text-on-primary')}>
         <Icon name={icon} size="lg" strokeWidth={lit && !primary ? 2.2 : undefined} />
         <CountBadge count={count} className="absolute -top-1 left-[calc(50%+6px)]" />
       </span>

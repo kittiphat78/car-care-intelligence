@@ -1,5 +1,5 @@
 import { cn } from '@/lib/cn'
-import { showPlate } from './plate'
+import { showPlate } from './plate-text'
 
 // The mark of this app: a registration number always looks like the plate on the car. White
 // with a thin dark frame inside the edge; on the dark theme the plate is dark and the frame
@@ -8,7 +8,7 @@ import { showPlate } from './plate'
 
 const SIZES = {
   sm: 'min-h-7.5 px-2 text-body',
-  md: 'min-h-9 px-2 text-body-lg md:min-h-8 md:text-body',
+  md: 'min-h-9 px-1.5 text-body-lg md:min-h-8 md:px-2 md:text-body',
   lg: 'min-h-13 min-w-39 px-3 text-title-lg',
 } as const
 

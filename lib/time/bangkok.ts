@@ -107,6 +107,16 @@ export function bangkokYearRange(year: number): { start: Date; end: Date } {
   }
 }
 
+const WEEKDAYS = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.']
+
+/**
+ * "พฤ." of a day. Written out here: with `weekday: 'short'` the server says "พฤ." and a
+ * newer browser "พฤหัส", which is longer and made React throw the server's page away.
+ */
+export function shortWeekday(day: string): string {
+  return WEEKDAYS[bangkokParts(startOfBangkokDay(day)).weekday]
+}
+
 /** Split an instant into Bangkok `{ date: 'YYYY-MM-DD', time: 'HH:mm' }` for form fields. */
 export function splitBangkok(at: Instant): { date: string; time: string } {
   const p = bangkokParts(at)
