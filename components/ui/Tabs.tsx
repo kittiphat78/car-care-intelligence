@@ -2,8 +2,9 @@
 
 import { useRef, type KeyboardEvent } from 'react'
 import { cn } from '@/lib/cn'
+import { SEGMENT_TRACK, segmentOption } from './segment'
 
-// component-specifications.md §1.5 — switches between panels of content (tablist).
+// Switches between panels of content (tablist). Looks like the segmented ChoiceGroup.
 // The consumer renders the panel with id={tabPanelId(idBase, value)} and
 // aria-labelledby={tabId(idBase, value)}.
 
@@ -35,7 +36,7 @@ export function Tabs<V extends string>({ idBase, label, tabs, value, onChange, c
   }
 
   return (
-    <div role="tablist" aria-label={label} className={cn('grid auto-cols-fr grid-flow-col gap-1 rounded-md border glass p-1', className)}>
+    <div role="tablist" aria-label={label} className={cn(SEGMENT_TRACK, className)}>
       {tabs.map((tab, index) => {
         const selected = tab.value === value
         return (
@@ -52,10 +53,7 @@ export function Tabs<V extends string>({ idBase, label, tabs, value, onChange, c
             tabIndex={selected ? 0 : -1}
             onClick={() => onChange(tab.value)}
             onKeyDown={(e) => onKeyDown(e, index)}
-            className={cn(
-              'focus-ring min-h-11 rounded-[9px] px-3.5 text-body font-semibold transition-colors duration-150',
-              selected ? 'bg-primary text-on-primary shadow-[0_6px_16px_-10px_var(--color-action-primary)]' : 'text-text-secondary hover:text-text',
-            )}
+            className={segmentOption(selected)}
           >
             {tab.label}
           </button>

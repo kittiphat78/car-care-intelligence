@@ -5,7 +5,7 @@ import { fromServer } from '@/lib/server-data'
 import { listCustomers } from '@/features/customers/api'
 import { CustomersScreen } from '@/features/customers/components/CustomersScreen'
 
-export const metadata: Metadata = { title: 'ลูกค้า · คาร์แคร์' }
+export const metadata: Metadata = { title: 'ลูกค้า' }
 
 export default async function CustomersPage() {
   // The (app) layout already redirected signed-out visitors; cache() shares its lookup.

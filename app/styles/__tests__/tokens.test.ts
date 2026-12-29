@@ -3,7 +3,9 @@ import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { contrastRatio } from '@/lib/color-contrast'
 
-// Re-checks design-tokens.md §3.3 against the real tokens.css (S04-03).
+// Every pair of colours used on screen, checked against the real tokens.css. The app is read
+// in a yard, in the sun: main text and figures keep 7:1, all other text 4.5:1, and shapes that
+// carry meaning (field edges, focus rings, cars) 3:1. In both themes.
 
 const css = readFileSync(path.resolve(__dirname, '../tokens.css'), 'utf8')
 
@@ -16,132 +18,93 @@ function block(selector: string): Record<string, string> {
   return vars
 }
 
-const dark = block('@theme static')
-const light = block('[data-theme="light"]')
+const light = block('@theme static')
+const dark = block('[data-theme="dark"]')
 
-function resolve(theme: Record<string, string>, name: string): string {
-  const value = theme[name] ?? dark[name]
-  if (value === undefined) throw new Error(`token not defined: ${name}`)
+function colour(theme: Record<string, string>, name: string): string {
+  const value = theme[`--color-${name}`]
+  if (value === undefined) throw new Error(`token not defined: --color-${name}`)
   return value
 }
 
-// Names in the §3.3 table are semantic tokens without `--color-`; a few are short forms
-const ALIAS: Record<string, string> = {
-  'on-primary': 'on-action-primary',
-  'on-success': 'on-action-primary',
-  'on-danger': 'on-action-primary',
-  'on-warning': 'on-action-primary',
-  primary: 'action-primary',
-  'primary-hover': 'action-primary-hover',
-  'primary-subtle': 'action-primary-subtle',
-  'primary-text': 'text-link',
-  focus: 'focus-ring',
-  wash: 'job-wash',
-  'wash-subtle': 'job-wash-subtle',
-  polish: 'job-polish',
-  'polish-subtle': 'job-polish-subtle',
-}
-const token = (short: string) => `--color-${ALIAS[short] ?? short}`
+type Pair = readonly [foreground: string, background: string]
 
-// [foreground, background, minimum ratio] — design-tokens.md §3.3, all 38 rows
-const PAIRS: Array<[string, string, number]> = [
-  ['text', 'bg', 4.5], ['text', 'surface', 4.5], ['text', 'surface-2', 4.5],
-  ['text-secondary', 'surface', 4.5], ['text-secondary', 'bg', 4.5],
-  ['text-tertiary', 'surface', 4.5], ['text-tertiary', 'bg', 4.5], ['text-tertiary', 'surface-2', 4.5],
-  ['text-inverse', 'surface-inverse', 4.5],
-  ['on-primary', 'primary', 4.5], ['on-primary', 'primary-hover', 4.5],
-  ['primary-text', 'surface', 4.5], ['primary-text', 'bg', 4.5], ['primary-text', 'primary-subtle', 4.5],
-  ['focus', 'surface', 3], ['focus', 'bg', 3],
-  ['border-strong', 'surface', 3], ['border-strong', 'bg', 3],
-  ['on-success', 'success', 4.5], ['success-text', 'success-subtle', 4.5], ['success-text', 'surface', 4.5],
-  ['on-danger', 'danger', 4.5], ['danger-text', 'danger-subtle', 4.5], ['danger-text', 'surface', 4.5],
-  ['on-warning', 'warning', 4.5], ['warning-text', 'warning-subtle', 4.5], ['warning-text', 'surface', 4.5],
-  ['info-text', 'info-subtle', 4.5],
-  ['wash', 'surface', 4.5], ['wash', 'wash-subtle', 4.5],
-  ['polish', 'surface', 4.5], ['polish', 'polish-subtle', 4.5],
-  ['income', 'surface', 4.5], ['expense', 'surface', 4.5], ['unpaid', 'surface', 4.5],
-  ['income', 'bg', 4.5], ['expense', 'bg', 4.5], ['unpaid', 'bg', 4.5],
+const MAIN: readonly Pair[] = [
+  ['text', 'bg'], ['text', 'page'], ['text', 'surface'], ['text', 'surface-2'], ['text', 'track'], ['text', 'side'],
+  ['text', 'danger-subtle'], ['text', 'warning-subtle'],
+  ['text-inverse', 'surface-inverse'], ['on-thumb', 'thumb'],
+  ['income', 'surface'], ['expense', 'surface'], ['unpaid', 'surface'], ['unpaid', 'bg'],
+  ['on-action-primary', 'action-primary'], ['on-action-primary', 'action-primary-hover'],
+  ['on-action-primary', 'success'], ['on-action-primary', 'danger'],
+  ['text-link', 'bg'], ['text-link', 'page'], ['text-link', 'surface'], ['text-link', 'side'], ['text-link', 'action-primary-subtle'],
+  ['danger-text', 'bg'], ['danger-text', 'surface'],
+  ['warning-text', 'warning-subtle'], ['success-text', 'success-subtle'], ['info-text', 'info-subtle'],
+  ['job-wash', 'job-wash-subtle'], ['job-polish', 'job-polish-subtle'], ['job-wash', 'surface'], ['job-polish', 'surface'],
+  ['on-notice', 'notice'], ['on-env-banner', 'env-banner'],
+  // The shop
+  ['on-wall', 'wall'], ['on-wall', 'wall-deep'], ['on-wall-2', 'wall'], ['on-wall-2', 'wall-deep'],
+  ['on-wall', 'shop-roof'], ['on-wall', 'shop-field'], ['on-wall-2', 'shop-field'],
+  ['on-sign', 'sign'], ['on-sign-2', 'sign'],
+  ['on-floor', 'floor'], ['on-floor-2', 'floor'], ['on-floor', 'floor-shade'],
+  ['on-plate', 'plate'], ['on-cream', 'cream'],
+]
+
+const OTHER: readonly Pair[] = [
+  ['text-secondary', 'bg'], ['text-secondary', 'page'], ['text-secondary', 'surface'], ['text-secondary', 'surface-2'], ['text-secondary', 'side'], ['text-secondary', 'danger-subtle'],
+  ['text-tertiary', 'bg'], ['text-tertiary', 'page'], ['text-tertiary', 'surface'], ['text-tertiary', 'surface-2'],
+  ['on-track', 'track'],
+  ['unpaid', 'page'], ['unpaid', 'surface-2'], ['danger-text', 'page'], ['danger-text', 'danger-subtle'],
+  ['on-count', 'count'],
+]
+
+const SHAPES: readonly Pair[] = [
+  ['focus-ring', 'bg'], ['focus-ring', 'page'], ['focus-ring', 'surface'], ['focus-ring', 'side'], ['focus-ring', 'floor'], ['focus-ring', 'sign'],
+  ['border-strong', 'bg'], ['border-strong', 'page'], ['border-strong', 'surface'],
+  ['wall-line', 'wall'],
+  ['car', 'floor'], ['car-due', 'floor'], ['car', 'road'], ['car-due', 'road'],
 ]
 
 describe('design tokens', () => {
-  it('lists all 38 pairs from design-tokens.md §3.3', () => {
-    expect(PAIRS).toHaveLength(38)
-  })
-
   it('writes every colour as its final value, never through another variable', () => {
-    // A var() chain resolves to nothing if any link is missing (the bug fixed in C3-fix)
-    for (const theme of [dark, light]) {
+    // A var() chain resolves to nothing if any link is missing
+    for (const theme of [light, dark]) {
       for (const [name, value] of Object.entries(theme)) {
         if (name.startsWith('--color-')) expect(value, name).not.toContain('var(')
       }
     }
   })
 
-  it('defines every semantic colour in both themes', () => {
-    const darkColours = Object.keys(dark).filter((k) => k.startsWith('--color-'))
-    const lightColours = Object.keys(light).filter((k) => k.startsWith('--color-'))
-    expect(darkColours.length).toBeGreaterThanOrEqual(36)
-    expect(lightColours.sort()).toEqual(darkColours.sort())
+  // text-<name> means the colour as soon as one has that name: the size is lost, and the letters
+  // take the colour of the plate they are typed on
+  it('gives no text size the name of a colour', () => {
+    const sizes = Object.keys(light).filter((k) => /^--text-[a-z-]+$/.test(k) && !k.includes('--', 2)).map((k) => k.slice('--text-'.length))
+    expect(sizes.length).toBeGreaterThanOrEqual(12)
+    expect(sizes.filter((name) => light[`--color-${name}`] !== undefined)).toEqual([])
   })
 
-  for (const [themeName, theme] of [['dark', dark], ['light', light]] as const) {
-    it.each(PAIRS)(`${themeName}: %s on %s meets %s:1`, (fg, bg, min) => {
-      const ratio = contrastRatio(resolve(theme, token(fg)), resolve(theme, token(bg)))
-      expect(ratio).toBeGreaterThanOrEqual(min)
-    })
-  }
-
-  it('matches the ratios published in design-tokens.md (spot check)', () => {
-    const round = (n: number) => Math.round(n * 100) / 100
-    expect(round(contrastRatio(resolve(dark, token('text')), resolve(dark, token('bg'))))).toBe(17.43)
-    expect(round(contrastRatio(resolve(light, token('unpaid')), resolve(light, token('bg'))))).toBe(6.01)
-    expect(round(contrastRatio(resolve(dark, token('border-strong')), resolve(dark, token('surface'))))).toBe(4.46)
+  it('defines every colour in both themes', () => {
+    const names = (theme: Record<string, string>) => Object.keys(theme).filter((k) => k.startsWith('--color-')).sort()
+    expect(names(light).length).toBeGreaterThanOrEqual(80)
+    expect(names(dark)).toEqual(names(light))
   })
-})
 
-// ── Glass (ADR-28) ──
-// The glass colours are translucent, so text is checked against what the eye sees: the page
-// at the strongest point of each glow, a glass card laid over it, and a floating bar over it
-// (the worst case of each; the blur only softens what is behind and is left out).
-function parseRgba(value: string): [[number, number, number], number] {
-  const m = /^rgb\((\d+) (\d+) (\d+) \/ ([\d.]+)\)$/.exec(value.trim())
-  if (!m) throw new Error(`not an rgb(r g b / a) colour: ${value}`)
-  return [[Number(m[1]), Number(m[2]), Number(m[3])], Number(m[4])]
-}
-function over(under: string, overlay: string): string {
-  const [rgb, alpha] = parseRgba(overlay)
-  const base = [1, 3, 5].map((i) => parseInt(under.slice(i, i + 2), 16))
-  return '#' + base.map((u, i) => Math.round(u * (1 - alpha) + rgb[i] * alpha).toString(16).padStart(2, '0')).join('')
-}
-
-describe('glass tokens', () => {
-  const ON_PAGE = ['text', 'text-secondary', 'text-tertiary', 'primary-text', 'income', 'expense', 'unpaid', 'wash', 'polish', 'success-text', 'danger-text', 'warning-text', 'info-text']
-
-  for (const [themeName, theme] of [['dark', dark], ['light', light]] as const) {
-    const bg = resolve(theme, '--color-bg')
-    const page = [bg, over(bg, resolve(theme, '--color-glow-a')), over(bg, resolve(theme, '--color-glow-b'))]
-    const card = page.map((p) => over(p, resolve(theme, '--color-glass')))
-    const bar = page.map((p) => over(p, resolve(theme, '--color-glass-float')))
-
-    it.each(ON_PAGE)(`${themeName}: %s stays 4.5:1 on the glow, on glass cards and on floating bars`, (fg) => {
-      for (const surface of [...page, ...card, ...bar]) {
-        expect(contrastRatio(resolve(theme, token(fg)), surface), `${fg} on ${surface}`).toBeGreaterThanOrEqual(4.5)
-      }
-    })
-
-    it(`${themeName}: gradient text stays 4.5:1 on the glow and on glass cards`, () => {
-      for (const end of ['--color-gradient-from', '--color-gradient-to']) {
-        for (const surface of [...page, ...card]) expect(contrastRatio(resolve(theme, end), surface), end).toBeGreaterThanOrEqual(4.5)
-      }
-    })
-
-    it(`${themeName}: the primary button edge shows on a glass card (3:1)`, () => {
-      for (const surface of card) expect(contrastRatio(resolve(theme, '--color-action-primary-edge'), surface)).toBeGreaterThanOrEqual(3)
-    })
-
-    // Dialogs always use it, and so do floating bars without blur
-    it.each(ON_PAGE)(`${themeName}: %s stays 4.5:1 on the solid floating colour (dialogs)`, (fg) => {
-      expect(contrastRatio(resolve(theme, token(fg)), resolve(theme, '--color-glass-float-solid'))).toBeGreaterThanOrEqual(4.5)
-    })
+  for (const [themeName, theme] of [['light', light], ['dark', dark]] as const) {
+    for (const [what, pairs, min] of [['main text and figures', MAIN, 7], ['other text', OTHER, 4.5], ['shapes', SHAPES, 3]] as const) {
+      it.each(pairs)(`${themeName}, ${what}: %s on %s meets ${min}:1`, (fg, bg) => {
+        expect(contrastRatio(colour(theme, fg), colour(theme, bg))).toBeGreaterThanOrEqual(min)
+      })
+    }
   }
+
+  // The owner's rule: no violet, blue or navy anywhere, in any part of the app
+  it('has no violet, blue or navy', () => {
+    for (const theme of [light, dark]) {
+      for (const [name, value] of Object.entries(theme)) {
+        const hex = name.startsWith('--color-') && /^#([0-9A-F]{6})$/i.exec(value)
+        if (!hex) continue
+        const [r, g, b] = [0, 2, 4].map((i) => parseInt(hex[1].slice(i, i + 2), 16))
+        expect(b - Math.max(r, g), `${name} ${value}`).toBeLessThanOrEqual(8)
+      }
+    }
+  })
 })

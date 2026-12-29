@@ -61,7 +61,7 @@ describe('LogoutDialog', () => {
 
   it('asks first, with the account and the safe choice focused', () => {
     renderDialog()
-    expect(screen.getByRole('alertdialog', { name: 'ออกจากระบบ?' })).toHaveTextContent('บัญชี owner@example.com')
+    expect(screen.getByRole('alertdialog', { name: 'ออกจากระบบใช่ไหม' })).toHaveTextContent('บัญชี owner@example.com')
     expect(screen.getByRole('alertdialog')).toHaveTextContent('ออกเฉพาะเครื่องนี้')
     expect(screen.getByRole('button', { name: 'ยกเลิก' })).toHaveFocus()
   })

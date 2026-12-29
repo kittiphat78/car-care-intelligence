@@ -3,7 +3,7 @@ import { Suspense } from 'react'
 import { getSessionUser } from '@/lib/auth/session'
 import { MoreScreen } from '@/features/auth/components/MoreScreen'
 
-export const metadata: Metadata = { title: 'เพิ่มเติม · คาร์แคร์' }
+export const metadata: Metadata = { title: 'เพิ่มเติม' }
 
 export default async function MorePage() {
   // Same request as the (app) layout, so cache() makes this free

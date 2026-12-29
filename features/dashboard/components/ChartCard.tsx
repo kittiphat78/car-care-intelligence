@@ -35,7 +35,7 @@ function ChartUnavailable() {
 // component-specifications.md §2.11 — lines plus a sentence and a table, so the numbers
 // never depend on reading colours. Colours come from the tokens of the current theme.
 
-const TOKENS = ['--color-income', '--color-expense', '--color-border', '--color-text-tertiary', '--color-surface', '--color-text', '--color-gradient-from', '--color-gradient-to'] as const
+const TOKENS = ['--color-income', '--color-expense', '--color-border', '--color-text-tertiary', '--color-surface', '--color-text', '--color-action-primary'] as const
 
 function useTokenColours(theme: string) {
   const [colours, setColours] = useState<Record<string, string>>({})
@@ -97,7 +97,7 @@ export function ChartCard({ series, today, error, onRetry }: { series: DayTotal[
           {/* Line style, not only colour, tells the two apart */}
           <p aria-hidden="true" className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-caption text-text-secondary">
             <span className="flex items-center gap-1.5">
-              <span className="w-5 border-t-3 border-gradient-from" />
+              <span className="w-5 border-t-3 border-primary" />
               รายรับ
             </span>
             <span className="flex items-center gap-1.5">

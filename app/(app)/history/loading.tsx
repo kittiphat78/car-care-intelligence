@@ -2,7 +2,7 @@ import { RouteLoading, SkeletonCard, SkeletonField, SkeletonRowsCard } from '@/c
 
 export default function HistoryLoading() {
   return (
-    <RouteLoading title="ประวัติ" label="กำลังโหลดประวัติ…">
+    <RouteLoading title="ประวัติ" label="กำลังโหลดประวัติ">
       <SkeletonField />
       <SkeletonCard className="h-28" />
       <SkeletonRowsCard />

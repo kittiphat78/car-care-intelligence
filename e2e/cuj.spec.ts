@@ -150,7 +150,7 @@ test('CUJ-8 · sign out, with a confirmation; /more is accessible', async ({ pag
   await page.goto('/more')
   await expectAccessible(page, info, 'more')
   await page.getByRole('main').getByRole('link', { name: 'ออกจากระบบ' }).click()
-  const dialog = page.getByRole('alertdialog', { name: 'ออกจากระบบ?' })
+  const dialog = page.getByRole('alertdialog', { name: 'ออกจากระบบใช่ไหม' })
   await expect(dialog.getByRole('button', { name: 'ยกเลิก' })).toBeFocused()
   await dialog.getByRole('button', { name: 'ออกจากระบบ' }).click()
   await expect(page).toHaveURL(/\/login$/)

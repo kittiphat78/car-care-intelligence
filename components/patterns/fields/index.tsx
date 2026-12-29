@@ -52,7 +52,7 @@ export const PlateField = forwardRef<HTMLInputElement, PlateFieldProps>(function
         spellCheck={false}
         enterKeyHint="next"
         size="lg"
-        inputClassName="text-center text-plate"
+        inputClassName="text-center text-plate-input"
       />
       {below}
     </FormField>

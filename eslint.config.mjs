@@ -11,7 +11,7 @@ const COLOR_UTIL = "bg|text|border|ring|outline|fill|stroke|from|via|to|shadow|d
 
 // Each pattern is checked against string literals and template text (class names)
 const CLASS_RULES = [
-  [String.raw`(^|\s|:)text-xs\b|text-\[(1[0-3]|[0-9])px\]|text-\[0?\.[0-7]\d*rem\]`, "ตัวอักษรต้องไม่เล็กกว่า 14px (text-caption) — design-tokens.md §4"],
+  [String.raw`(^|\s|:)text-xs\b|text-\[(1[0-3]|[0-9])px\]|text-\[0?\.[0-7]\d*rem\]`, "ตัวอักษรต้องไม่เล็กกว่า 13px ใช้ text-caption (app/styles/tokens.css)"],
   [String.raw`(^|\s|:)(${COLOR_UTIL})-\[(#|rgb|hsl|oklch|var\()`, "ใช้ utility จาก semantic token (เช่น bg-surface, text-link) แทน hex / rgb / var() — design-to-code-map.md §1"],
   [String.raw`(^|\s|:)(${COLOR_UTIL})-(${PALETTE})(-\d+)?(\/\d+)?(\s|$)`, "ห้ามใช้สีของ Tailwind ตรง ๆ ใช้ semantic token (design-tokens.md §3)"],
   [String.raw`(^|\s|:)(uppercase|tracking-(wide|wider|widest))\b`, "ห้าม uppercase และ letter-spacing กว้างกับภาษาไทย — design-tokens.md §4"],

@@ -31,8 +31,7 @@ export function Switch({ label, checked, onChange, description, disabled, classN
           </p>
         )}
       </div>
-      {/* The button is 44px tall (touch target, responsive-guidelines.md §4); the track
-          inside stays 32px */}
+      {/* The button is 48px tall for a finger; the track inside stays 32px */}
       <button
         id={buttonId}
         type="button"
@@ -42,19 +41,19 @@ export function Switch({ label, checked, onChange, description, disabled, classN
         aria-describedby={description ? descriptionId : undefined}
         disabled={disabled}
         onClick={() => onChange(!checked)}
-        className="focus-ring group inline-flex h-11 w-13 shrink-0 items-center rounded-full disabled:cursor-not-allowed disabled:opacity-50"
+        className="focus-ring group inline-flex h-12 w-13 shrink-0 items-center rounded-full disabled:cursor-not-allowed disabled:opacity-50"
       >
         <span
           aria-hidden="true"
           className={cn(
             'relative inline-flex h-8 w-13 items-center rounded-full border-2 transition-colors duration-150',
-            checked ? 'border-primary bg-primary' : 'border-border-strong bg-surface-2',
+            checked ? 'border-primary bg-primary' : 'border-border-strong bg-track',
           )}
         >
           <span
             className={cn(
-              'inline-block size-6 rounded-full bg-surface shadow-elevation-2 transition-transform duration-150',
-              checked ? 'translate-x-5.5' : 'translate-x-0.5',
+              'inline-block size-6 rounded-full transition-transform duration-150',
+              checked ? 'translate-x-5.5 bg-on-primary' : 'translate-x-0.5 bg-border-strong',
             )}
           />
         </span>

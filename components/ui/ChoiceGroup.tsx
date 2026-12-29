@@ -3,9 +3,12 @@
 import { useRef, type KeyboardEvent, type ReactNode } from 'react'
 import { cn } from '@/lib/cn'
 import { Icon, type IconName } from './Icon'
+import { SEGMENT_TRACK, segmentOption } from './segment'
 
-// component-specifications.md §1.4 — one radiogroup for job type, car type, brand,
-// payment status, expense shortcuts and filters (replaces 5 hand-made versions, TD-08).
+// One radiogroup for every "pick one of these" (replaces 5 hand-made versions, TD-08):
+// segment: two or three short options on one track (period, job, payment)
+// chip: buttons that wrap onto more lines (expense shortcuts, filters)
+// tile: larger buttons in a grid
 
 export type ChoiceTone = 'primary' | 'wash' | 'polish' | 'success' | 'warning' | 'danger'
 
@@ -20,7 +23,7 @@ export interface ChoiceOption<V extends string> {
   tone?: ChoiceTone
 }
 
-// Selected = subtle background + 2px border in the tone colour + ✓ (never colour alone)
+// Selected = light green, a 2px edge and a ✓ (never colour alone)
 const SELECTED: Record<ChoiceTone, string> = {
   primary: 'aria-checked:bg-primary-subtle aria-checked:border-primary aria-checked:text-link',
   wash: 'aria-checked:bg-wash-subtle aria-checked:border-wash aria-checked:text-wash',
@@ -30,8 +33,7 @@ const SELECTED: Record<ChoiceTone, string> = {
   danger: 'aria-checked:bg-danger-subtle aria-checked:border-danger aria-checked:text-danger-text',
 }
 
-// Tile with an icon: the icon sits in a rounded square of the tone (ADR-28), left of the text,
-// so the tile is no taller than before
+// Tile with an icon: the icon sits in a small square left of the text
 const ICON_TILE: Record<ChoiceTone, string> = {
   primary: 'bg-primary-subtle text-link',
   wash: 'bg-wash-subtle text-wash',
@@ -55,7 +57,7 @@ export interface ChoiceGroupProps<V extends string> {
   options: ReadonlyArray<ChoiceOption<V>>
   value: V | null
   onChange: (value: V | null) => void
-  variant?: 'chip' | 'tile'
+  variant?: 'chip' | 'tile' | 'segment'
   tone?: ChoiceTone
   /** Pressing the selected option again clears it (car type, brand) */
   clearable?: boolean
@@ -106,7 +108,7 @@ export function ChoiceGroup<V extends string>({
       aria-labelledby={labelledBy}
       aria-describedby={describedBy}
       aria-invalid={invalid || undefined}
-      className={cn(columns ? GRID_COLUMNS[columns] : 'flex flex-wrap', 'gap-2', className)}
+      className={cn(variant === 'segment' ? SEGMENT_TRACK : cn(columns ? GRID_COLUMNS[columns] : 'flex flex-wrap', 'gap-2'), className)}
     >
       {options.map((option, index) => {
         const checked = option.value === value
@@ -125,18 +127,22 @@ export function ChoiceGroup<V extends string>({
             data-state={checked ? 'selected' : undefined}
             onClick={() => onChange(checked && clearable ? null : option.value)}
             onKeyDown={(e) => onKeyDown(e, index)}
-            className={cn(
-              'press focus-ring inline-flex items-center justify-center rounded-md border bg-surface text-text',
-              'hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50',
-              'aria-checked:border-2 aria-checked:font-semibold',
-              invalid && !value ? 'border-2 border-danger-text' : 'border-border-strong',
-              variant === 'chip'
-                ? 'min-h-11 gap-1.5 px-3.5 text-body font-medium'
-                : iconTile
-                  ? 'min-h-18 justify-start gap-2.5 p-2 px-3 text-left text-body font-medium'
-                  : 'min-h-18 flex-col gap-0.5 p-2 text-body font-medium',
-              SELECTED[option.tone ?? tone],
-            )}
+            className={
+              variant === 'segment'
+                ? segmentOption(checked)
+                : cn(
+                    'press focus-ring inline-flex items-center justify-center rounded-md border bg-surface text-text',
+                    'hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50',
+                    'aria-checked:border-2 aria-checked:font-semibold',
+                    invalid && !value ? 'border-2 border-danger-text' : 'border-border-strong',
+                    variant === 'chip'
+                      ? 'min-h-12 gap-1.5 px-3.5 text-body mouse:min-h-11'
+                      : iconTile
+                        ? 'min-h-18 justify-start gap-2.5 p-2 px-3 text-left text-body'
+                        : 'min-h-18 flex-col gap-0.5 p-2 text-body',
+                    SELECTED[option.tone ?? tone],
+                  )
+            }
           >
             {iconTile && (
               <span aria-hidden="true" className={cn('grid size-10 shrink-0 place-items-center rounded-md', ICON_TILE[option.tone ?? tone])}>
@@ -145,12 +151,12 @@ export function ChoiceGroup<V extends string>({
             )}
             <span className={cn('grid min-w-0', iconTile ? 'justify-items-start' : 'justify-items-center')}>
               <span className="inline-flex items-center gap-1.5">
-                {checked && <Icon name="check" size="sm" data-testid="choice-check" />}
+                {checked && variant !== 'segment' && <Icon name="check" size="sm" data-testid="choice-check" />}
                 {option.icon && !iconTile && <Icon name={option.icon} size="md" />}
                 <span>{option.label}</span>
               </span>
               {variant === 'tile' && option.description && (
-                <span className="text-caption font-normal text-text-tertiary">{option.description}</span>
+                <span className={cn('text-caption font-normal', !checked && 'text-text-tertiary')}>{option.description}</span>
               )}
             </span>
           </button>

@@ -95,8 +95,7 @@ export function MoneyHero({ stats, error, onRetry }: { stats: DashboardStats | n
           </SkeletonGroup>
         ) : (
           <>
-            {/* Gradient figure (ADR-28); a loss stays plainly red with its minus sign */}
-            <p className={cn('w-fit text-display tabular-nums lg:text-display-lg', negative ? 'text-expense' : 'text-gradient')}>
+            <p className="w-fit text-display text-text tabular-nums lg:text-display-lg">
               {negative && <span className="sr-only">ติดลบ </span>}
               {negative ? '−' : ''}
               {baht(stats.netProfit)}

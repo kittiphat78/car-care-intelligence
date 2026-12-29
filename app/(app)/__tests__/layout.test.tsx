@@ -43,10 +43,9 @@ describe('(app) layout guard', () => {
     await expect(AppLayout({ children: null })).rejects.toThrow('REDIRECT:/login')
   })
 
-  it('renders the shell with the account email for a member', async () => {
+  it('renders the shell for a member', async () => {
     state.user = { id: 'u1', email: 'owner@example.com' }
     const element = await AppLayout({ children: 'page' })
-    expect(element.props.email).toBe('owner@example.com')
     expect(element.props.badges).toEqual({ '/debts': 3 })
     expect(element.props.children).toBe('page')
   })

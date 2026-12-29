@@ -1,9 +1,11 @@
-// Primitives (components/ui): no domain knowledge, no Supabase (folder-structure.md §2)
+// Primitives (components/ui): no domain knowledge, no Supabase
 export { Badge, type BadgeTone } from './Badge'
 export { Banner, type BannerTone } from './Banner'
 export { Button, IconButton, buttonClassName, type ButtonVariant, type ButtonSize } from './Button'
 export { Card } from './Card'
+export { Checkbox } from './Checkbox'
 export { ChoiceGroup, type ChoiceOption, type ChoiceTone } from './ChoiceGroup'
+export { CountUp, formatBaht } from './CountUp'
 export { Dialog, type DialogVariant } from './Dialog'
 export { Icon, Spinner, ICON_NAMES, type IconName } from './Icon'
 export { Switch } from './Switch'

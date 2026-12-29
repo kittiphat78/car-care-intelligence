@@ -1,15 +1,15 @@
 import type { ReactNode } from 'react'
 import { cn } from '@/lib/cn'
 
-// component-specifications.md §1.11 — placeholder the same size as the real content.
-// The shimmer stops with reduced motion. Wrap a group in <SkeletonGroup> so screen
-// readers hear "กำลังโหลด…" once instead of a list of empty boxes.
+// A plain block the same size as the real content, so nothing moves when it arrives. It does
+// not blink. Its colour follows what it lies on (--sk: page, wall, sign). Wrap a group in
+// <SkeletonGroup> so screen readers hear "กำลังโหลด" once instead of a list of empty boxes.
 
 export function Skeleton({ className }: { className?: string }) {
-  return <div aria-hidden="true" className={cn('rounded-sm bg-surface-2 animate-shimmer motion-reduce:animate-none', className)} />
+  return <div aria-hidden="true" data-skeleton="" className={cn('rounded-sm bg-(--sk)', className)} />
 }
 
-export function SkeletonGroup({ children, label = 'กำลังโหลด…', className }: { children: ReactNode; label?: string; className?: string }) {
+export function SkeletonGroup({ children, label = 'กำลังโหลด', className }: { children: ReactNode; label?: string; className?: string }) {
   return (
     <div aria-busy="true" className={className}>
       <span className="sr-only">{label}</span>
@@ -63,5 +63,5 @@ export function SkeletonRow({ className }: { className?: string }) {
 
 /** A card of the given height */
 export function SkeletonCard({ className }: { className?: string }) {
-  return <Skeleton className={cn('h-32 w-full rounded-lg', className)} />
+  return <Skeleton className={cn('h-32 w-full rounded-xl', className)} />
 }

@@ -6,12 +6,10 @@ import { Card } from '@/components/ui/Card'
 import { Icon, type IconName } from '@/components/ui/Icon'
 import { Skeleton, SkeletonGroup } from '@/components/ui/Skeleton'
 import { cn } from '@/lib/cn'
-import { OnlineLabel, STATUS_PILL } from '@/components/patterns/StatusBar'
 import { todayShares, type CustomerTimePeriod, type DashboardStats, type DebtSummary } from '../logic'
 import { baht } from './cards'
 
-// Glass home (ADR-28, docs/design-system/car-care-glass/APP.md §9). Every figure comes from
-// data the dashboard already loads; nothing here asks the server for more.
+// Every figure comes from data the dashboard already loads; nothing here asks the server for more.
 // Values: null while loading (a placeholder of the same size) · undefined when that part
 // failed to load (shown as "—"; the card it comes from shows the error and the retry).
 
@@ -30,20 +28,17 @@ function Tile({ tone, icon, className }: { tone: keyof typeof TILES; icon: IconN
   )
 }
 
-// ── Status pills: connection, customers this month, customers who owe ──────────
+// ── Customers this month, customers who owe ────────────────────────────────────
 
 export function StatusPills({ customersMonth, debt }: { customersMonth: number | null | undefined; debt: DebtSummary | null | undefined }) {
   return (
     <ul aria-label="สถานะ" className="flex flex-wrap gap-2">
-      <li className={STATUS_PILL}>
-        <OnlineLabel />
-      </li>
-      {/* The other two hold their place while loading, so the row never changes height */}
-      <li className={STATUS_PILL}>
+      {/* Both hold their place while loading, so the row never changes height */}
+      <li className="inline-flex min-h-8 items-center gap-2 text-body text-text-secondary">
         <Icon name="users" size="sm" className="text-link" />
         {customersMonth === null ? <Skeleton className="h-4 w-28" /> : `ลูกค้าเดือนนี้ ${customersMonth ?? '—'} ราย`}
       </li>
-      <li className={STATUS_PILL}>
+      <li className="inline-flex min-h-8 items-center gap-2 text-body text-text-secondary">
         <Icon name="clock" size="sm" className="text-warning-text" />
         {debt === null ? <Skeleton className="h-4 w-24" /> : `ค้างชำระ ${debt?.customers ?? '—'} ราย`}
       </li>
@@ -107,7 +102,7 @@ export function PeriodCards({ today, week, month }: { today: Period | null | und
       <ul className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,6.5rem),1fr))] gap-2 md:gap-3">
         {items.map((it) => (
           // All three alike (owner, 2026-11-15): none of the periods matters more than the others
-          <li key={it.key} className="grid min-w-0 grid-cols-1 content-start gap-1 rounded-lg border glass p-3 md:p-3.5 lg:p-5">
+          <li key={it.key} className="grid min-w-0 grid-cols-1 content-start gap-1 rounded-lg border border-border bg-surface p-3 md:p-3.5 lg:p-5">
             {/* From md up every heading keeps two lines (the week's second line says since when),
                 so the three amounts line up. A subgrid did the same but cost ~+10% TBT on home (G-08). */}
             <span className="grid grid-cols-1 content-start text-caption md:min-h-[2lh]">
@@ -202,7 +197,7 @@ export function TodaySplit({ stats }: { stats: DashboardStats | null }) {
               </span>
             </p>
             <div aria-hidden="true" className="h-2.5 overflow-hidden rounded-full bg-surface-2">
-              <div className="h-full rounded-full bg-linear-90 from-gradient-from to-gradient-to" style={{ width: `${shares.paidPct}%` }} />
+              <div className="h-full rounded-full bg-primary" style={{ width: `${shares.paidPct}%` }} />
             </div>
             <p className="mt-1 flex flex-wrap justify-between gap-x-3 text-caption text-text-secondary">
               <span>ค้างชำระวันนี้</span>

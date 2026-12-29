@@ -1,32 +1,14 @@
-# PWA Icons
+# ไอคอนแอป ล้างขัด
 
-วาง PNG icons ขนาดต่อไปนี้ในโฟลเดอร์นี้:
+รูปเดียวกันทุกไฟล์: กันสาดลายทางเหนือรถเก๋ง บนพื้นเขียวเข้มของร้าน
 
-| ไฟล์ | ขนาด | ใช้สำหรับ |
+| ไฟล์ | ขนาด | ใช้ที่ไหน |
 |---|---|---|
-| `icon-192x192.png` | 192×192 px | Android Home Screen, PWA manifest |
-| `icon-512x512.png` | 512×512 px | Android Splash Screen, PWA manifest |
-| `apple-touch-icon.png` | 180×180 px | iOS Home Screen (Add to Home Screen) |
+| `icon.svg` | ย่อขยายได้ | แท็บเบราว์เซอร์ |
+| `icon-192.png`, `icon-512.png` | 192, 512 px | แท็บเบราว์เซอร์, manifest (`purpose: any`), ปุ่มลัดตอนกดไอคอนค้าง |
+| `manifest-icon-192.maskable.png`, `manifest-icon-512.maskable.png` | 192, 512 px | หน้าจอหลัก Android ที่ตัดไอคอนเป็นวงกลมหรือมุมมน (`purpose: maskable`) รูปอยู่ในพื้นที่ 80% ตรงกลาง |
+| `apple-icon-180.png` | 180 px | หน้าจอหลัก iPhone (ไม่ต้องมีมุมมน iOS ตัดให้เอง) |
+| `../../app/favicon.ico` | 16, 32, 48 px | เบราว์เซอร์รุ่นเก่า |
 
-## วิธีสร้างจาก icon.svg
-
-ใช้ [Squoosh](https://squoosh.app) หรือ [PWA Asset Generator](https://github.com/elegantapp/pwa-asset-generator):
-
-```bash
-# ติดตั้ง pwa-asset-generator
-npx pwa-asset-generator icon.svg ./ --background "#0A0A0F" --padding "10%"
-```
-
-หรือใช้ sharp ใน Node.js:
-
-```bash
-npx sharp-cli --input icon.svg --output icon-192x192.png --width 192 --height 192
-npx sharp-cli --input icon.svg --output icon-512x512.png --width 512 --height 512
-npx sharp-cli --input icon.svg --output apple-touch-icon.png --width 180 --height 180
-```
-
-## หมายเหตุ
-
-- ใช้ไฟล์ `icon.svg` เป็น source of truth
-- Manifest ถูกตั้งค่า `purpose: "any maskable"` รองรับ Android adaptive icons
-- `apple-touch-icon.png` ต้องไม่มี rounded corners เพราะ iOS จะ clip ให้อัตโนมัติ
+แก้รูปที่ `scripts/make-icons.mjs` แล้วรัน `node scripts/make-icons.mjs` จะได้ไฟล์ใหม่ครบทุกขนาด
+อย่าแก้ไฟล์ PNG ทีละไฟล์ รูปในแอป (เมนูข้างและหน้าเข้าสู่ระบบ) อยู่ที่ `components/shop/AppMark.tsx`

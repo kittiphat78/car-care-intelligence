@@ -4,7 +4,7 @@ import { useRef, type ReactNode } from 'react'
 import { Button, type ButtonVariant } from '@/components/ui/Button'
 import { Dialog } from '@/components/ui/Dialog'
 
-// component-specifications.md §2.7 — alert dialog: question, what it affects, and two
+// Alert dialog: question, what it affects, and two
 // buttons. The safe choice is focused first (interaction-specifications.md §3.2).
 
 export interface ConfirmDialogProps {

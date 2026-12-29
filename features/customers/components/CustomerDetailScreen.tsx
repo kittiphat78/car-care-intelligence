@@ -10,10 +10,11 @@ import { Badge } from '@/components/ui/Badge'
 import { Button, buttonClassName } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { Icon } from '@/components/ui/Icon'
-import { SkeletonCard, SkeletonGroup, SkeletonText } from '@/components/ui/Skeleton'
+import { SkeletonCard, SkeletonGroup } from '@/components/ui/Skeleton'
 import { useToast } from '@/components/ui/Toast'
 import { ConfirmDialog } from '@/components/patterns/ConfirmDialog'
 import { EmptyState, ErrorState } from '@/components/patterns/EmptyState'
+import { PageBody, PageHeader } from '@/components/patterns/PageHeader'
 import { useOnline } from '@/components/patterns/StatusBar'
 import { deleteCustomer } from '../api'
 import { useCustomerDirectory } from '../hooks'
@@ -36,7 +37,7 @@ export function CustomerDetailScreen({ id }: { id: string }) {
   const { result, customers, fresh, reload } = useCustomerDirectory()
   const edit = useUrlDialog('edit')
   const [focusField, setFocusField] = useState<string | null>(null)
-  // Read once: whether "‹ ลูกค้า" can simply go back to the list with its search
+  // Read once: whether the back arrow can simply go back to the list with its search
   const [fromList] = useState(wasOpenedFromList)
   useEffect(() => () => setOpenedFromList(false), [])
 
@@ -56,10 +57,10 @@ export function CustomerDetailScreen({ id }: { id: string }) {
         e.preventDefault()
         router.back()
       }}
-      className="focus-ring inline-flex min-h-11 items-center gap-1 justify-self-start rounded-md pr-2 text-body font-medium text-link"
+      aria-label="กลับรายชื่อลูกค้า"
+      className="press focus-ring grid size-12 place-items-center rounded-md text-on-wall hover:bg-wall-deep"
     >
-      <Icon name="chevron-left" />
-      ลูกค้า
+      <Icon name="chevron-left" size="lg" />
     </AppLink>
   )
 
@@ -67,7 +68,6 @@ export function CustomerDetailScreen({ id }: { id: string }) {
   if (result === null || (!customer && !fresh)) {
     body = (
       <SkeletonGroup label="กำลังโหลดข้อมูลลูกค้า…" className="grid grid-cols-1 gap-4">
-        <SkeletonText className="h-8 w-56" />
         <SkeletonCard className="h-40" />
         <SkeletonCard className="h-32" />
       </SkeletonGroup>
@@ -82,7 +82,6 @@ export function CustomerDetailScreen({ id }: { id: string }) {
     body = (
       <Card>
         <EmptyState
-          icon="users"
           title="ไม่พบลูกค้านี้"
           action={
             <AppLink href="/customers" className={buttonClassName({ variant: 'secondary' })}>
@@ -113,9 +112,9 @@ export function CustomerDetailScreen({ id }: { id: string }) {
   }
 
   return (
-    <div className="grid grid-cols-1 gap-4 pt-4 pb-4">
-      {backLink}
-      {body}
+    <>
+      <PageHeader title={customer?.name ?? 'ลูกค้า'} back={backLink} />
+      <PageBody className="grid grid-cols-1 gap-4">{body}</PageBody>
       <CustomerFormDialog
         open={edit.value === editKey && !!customer}
         customer={customer}
@@ -129,7 +128,7 @@ export function CustomerDetailScreen({ id }: { id: string }) {
           void reload()
         }}
       />
-    </div>
+    </>
   )
 }
 
@@ -173,8 +172,6 @@ function CustomerDetails({
 
   return (
     <>
-      <h1 className="text-title break-words text-text">{customer.name}</h1>
-
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
         {/* Contact and cars on the left, history on the right (wide screens) */}
         <div className="grid grid-cols-1 gap-4">

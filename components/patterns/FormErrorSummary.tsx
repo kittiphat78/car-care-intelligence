@@ -3,7 +3,7 @@
 import { useEffect, useRef } from 'react'
 import { Icon } from '@/components/ui/Icon'
 
-// component-specifications.md §2.2 — top of the form after a failed save: how many fields
+// Top of the form after a failed save: how many fields
 // need fixing, each a link to its field. Takes focus when it appears so screen readers
 // read it and keyboard users start from it.
 
@@ -30,7 +30,7 @@ export function FormErrorSummary({ errors, attempt }: FormErrorSummaryProps) {
       ref={ref}
       tabIndex={-1}
       role="alert"
-      className="focus-ring rounded-md border border-danger bg-danger-subtle px-4 py-3 text-danger-text"
+      className="focus-ring rounded-md border border-danger bg-danger-subtle p-3 text-danger-text"
     >
       <p className="flex items-center gap-2 text-body font-semibold">
         <Icon name="alert" />
