@@ -6,7 +6,7 @@ import { useToast } from '@/components/ui/Toast'
 import type { Expense, Record as AppRecord } from '@/types'
 import { pushUrl, replaceUrl } from '@/lib/url-state'
 import { getEntry } from './api'
-import type { EditTarget } from './components/EditRecordDialog'
+import type { EditTarget } from './editor'
 
 // The edit dialog lives in the URL (?edit=income:<id> / ?edit=expense:<id>), so the
 // back button closes it and a link can open it (design-to-code-map.md §4). Used by

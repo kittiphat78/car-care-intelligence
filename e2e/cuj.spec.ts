@@ -121,7 +121,7 @@ test('CUJ-6 · find a record in history, change its price, then delete it', asyn
   await page.goto(`/history?q=${encodeURIComponent(plate)}`)
   await expectAccessible(page, info, 'history')
   const edit = await openHistoryRow(page, new RegExp(plate))
-  await edit.getByLabel(/^ราคา \(บาท\)/).fill('250')
+  await edit.getByLabel('ราคา', { exact: true }).fill('250')
   await edit.getByRole('button', { name: 'บันทึกการแก้ไข' }).click()
   await expect(toast(page, 'บันทึกการแก้ไขแล้ว')).toBeVisible()
   // One button on phones, a row of the table on desktop

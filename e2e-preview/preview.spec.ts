@@ -124,7 +124,7 @@ test('CUJ: record, see, edit and delete income; record and delete an expense', a
   await expect(toast(page, `บันทึก ${plate} ฿111 แล้ว`)).toBeVisible()
   await page.goto(`/history?q=${encodeURIComponent(plate)}`)
   const edit = await openHistoryRow(page, new RegExp(plate))
-  await edit.getByLabel(/^ราคา \(บาท\)/).fill('222')
+  await edit.getByLabel('ราคา', { exact: true }).fill('222')
   await edit.getByRole('button', { name: 'บันทึกการแก้ไข' }).click()
   await expect(toast(page, 'บันทึกการแก้ไขแล้ว')).toBeVisible()
   const changed = { name: new RegExp(`${plate}.*฿222`) }
@@ -331,8 +331,7 @@ test('clean up test data left by earlier runs', async ({ page }, info) => {
       const index = names.findIndex((n) => mine.test(n))
       if (index < 0) break
       await rows.nth(index).click()
-      await page.getByRole('main').getByRole('button', { name: 'แก้ไข', exact: true }).click()
-      await page.locator('dialog[open]').getByRole('button', { name: 'ลบ', exact: true }).click()
+      await page.getByRole('region', { name: /^แก้ไขราย/ }).getByRole('button', { name: 'ลบ', exact: true }).click()
       await page.getByRole('button', { name: 'ลบรายการ' }).click()
       await expect(page.getByRole('status').filter({ hasText: /^ลบ / })).toBeVisible()
       info.annotations.push({ type: 'removed', description: `${tab}: ${names[index]}` })

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { localSupabase } from './global-setup'
-import { animationsDone, expectAccessible, openHistoryRow, signIn, uniquePlate } from './helpers'
+import { animationsDone, expectAccessible, openHistoryRow, openOtherFields, signIn, uniquePlate } from './helpers'
 
 // Step 08 · Responsive layout, accessibility in both themes, keyboard-only use.
 
@@ -218,8 +218,12 @@ test('the edit and export dialogs are accessible', async ({ page }, info) => {
   await expectAccessible(page, info, 'export dialog')
   // A seed record ("ทดสอบ …"): tests running alongside never delete those
   await page.goto(`/history?m=0&q=${encodeURIComponent('ทดสอบ')}`)
-  await openHistoryRow(page, /ทดสอบ/)
-  await expectAccessible(page, info, 'edit dialog')
+  const edit = await openHistoryRow(page, /ทดสอบ/)
+  await expectAccessible(page, info, 'edit a record')
+  await openOtherFields(edit)
+  await expectAccessible(page, info, 'edit a record, every field')
+  await edit.getByRole('button', { name: 'ลบ', exact: true }).click()
+  await expectAccessible(page, info, 'before a delete')
 })
 
 test('a car can be recorded with the keyboard only (AC-34-2)', async ({ page }, info) => {

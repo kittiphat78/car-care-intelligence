@@ -244,6 +244,9 @@ export function isExpenseDirty(d: ExpenseDraft): boolean {
 
 // ── Edit mode (screen-specifications.md §8) ──────────────────────────────────
 
+/** A saved row, opened to look at or to change */
+export type EditTarget = { kind: 'income'; row: AppRecord } | { kind: 'expense'; row: Expense }
+
 const typeIdOf = (name: string | undefined) => CAR_TYPES.find((t) => t.name === name)?.id ?? null
 const brandIdOf = (name: string | undefined) => CAR_BRANDS.find((b) => b.name === name)?.id ?? null
 

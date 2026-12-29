@@ -153,9 +153,10 @@ export function Dialog({
                 className={cn(
                   'flex shrink-0 gap-2 px-5 short:pt-2 short:pb-[max(0.5rem,env(safe-area-inset-bottom))]',
                   // The question's two buttons belong to its text; a form's buttons stay below a line
-                  // while the fields scroll. The answer (last) is the wider one
-                  variant === 'sheet' ? 'border-t border-border pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]' : 'pt-1 pb-5',
-                  '*:grow *:basis-0 *:last:grow-[1.4]',
+                  // while the fields scroll. The answer (last) is the wider one. Two answers too long
+                  // for one line stand under each other
+                  variant === 'sheet' ? 'border-t border-border pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] *:basis-0' : 'flex-wrap pt-1 pb-5 *:basis-auto',
+                  '*:grow *:last:grow-[1.4]',
                 )}
               >
                 {footer}

@@ -4,6 +4,7 @@ import { forwardRef, type ComponentProps, type FocusEvent, type PointerEvent, ty
 // eslint-disable-next-line no-restricted-imports -- the one place next/link is wrapped
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+import { asksBeforeLeaving } from '@/lib/leave-guard'
 import { warmPageData } from '@/lib/prefetch-data'
 
 // A link to a page of the app. Unlike next/link it does not prefetch when it comes into
@@ -14,10 +15,11 @@ import { warmPageData } from '@/lib/prefetch-data'
 // click. Pages visited in the last 5 minutes open from the browser's copy anyway
 // (staleTimes in next.config.ts). The page's data starts loading at the same moment
 // (lib/prefetch-data.ts, speed work 3c), so it is ready or on its way when the page opens.
+// A page with something unsaved asks first (lib/leave-guard.ts).
 
 type Props = Omit<ComponentProps<typeof Link>, 'prefetch'>
 
-export const AppLink = forwardRef<HTMLAnchorElement, Props>(function AppLink({ href, onPointerEnter, onPointerDown, onTouchStart, onFocus, ...rest }, ref) {
+export const AppLink = forwardRef<HTMLAnchorElement, Props>(function AppLink({ href, onPointerEnter, onPointerDown, onTouchStart, onFocus, onNavigate, ...rest }, ref) {
   const router = useRouter()
   const warm = () => {
     if (typeof href !== 'string') return
@@ -45,6 +47,10 @@ export const AppLink = forwardRef<HTMLAnchorElement, Props>(function AppLink({ h
       onFocus={(e: FocusEvent<HTMLAnchorElement>) => {
         warm()
         onFocus?.(e)
+      }}
+      onNavigate={(e) => {
+        if (typeof href === 'string' && asksBeforeLeaving(() => router.push(href))) e.preventDefault()
+        onNavigate?.(e)
       }}
       {...rest}
     />

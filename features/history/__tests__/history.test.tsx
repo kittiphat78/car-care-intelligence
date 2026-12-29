@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { appError } from '@/lib/errors'
 import { ToastProvider } from '@/components/ui/Toast'
@@ -17,6 +17,9 @@ vi.mock('@/lib/observability', () => ({ reportAppError: vi.fn() }))
 const xlsx = vi.hoisted(() => ({ exportToExcel: vi.fn() }))
 vi.mock('@/lib/export', () => xlsx)
 
+import { updateEntry } from '@/features/records/api'
+import { clearOutbox } from '@/features/records/outbox'
+import { asksBeforeLeaving } from '@/lib/leave-guard'
 import { HistoryScreen } from '../components/HistoryScreen'
 import {
   activeFilterCount,
@@ -209,6 +212,7 @@ async function renderScreen() {
 }
 
 beforeEach(() => {
+  clearOutbox()
   vi.useFakeTimers({ toFake: ['Date'], now: NOW })
   window.history.replaceState(null, '', '/history')
   nav.push.mockReset()
@@ -288,7 +292,7 @@ describe('HistoryScreen', () => {
     }
   })
 
-  it('opens a row beside the list where there is room, and only แก้ไข opens the dialog', async () => {
+  it('opens a row beside the list where there is room, ready to change', async () => {
     const restore = screenOf(80)
     const pushState = vi.spyOn(window.history, 'pushState')
     try {
@@ -296,16 +300,15 @@ describe('HistoryScreen', () => {
       const row = screen.getByRole('button', { name: /กข 2/ })
       fireEvent.click(row)
       expect(row).toHaveAttribute('aria-pressed', 'true')
-      const detail = screen.getByRole('region', { name: 'กข 2' })
-      expect(detail).toHaveTextContent('฿100')
-      expect(detail).toHaveTextContent('ค้างชำระ')
+      const detail = screen.getByRole('region', { name: /^แก้ไขรายรับ กข 2/ })
+      expect(within(detail).getByLabelText('ราคา')).toHaveValue('100')
+      expect(within(detail).getByRole('radio', { name: 'ค้างชำระ' })).toHaveAttribute('aria-checked', 'true')
       expect(detail).toHaveTextContent('พ. 14 ต.ค. 10:00 น.')
+      // No dialog, so nothing for the back button to close
       expect(pushState).not.toHaveBeenCalled()
-      fireEvent.click(within(detail).getByRole('button', { name: 'แก้ไข' }))
-      expect(pushState).toHaveBeenCalledWith(null, '', '/history?edit=income%3A2')
       // Escape, the cross or the same row again: the calendar is back
       fireEvent.keyDown(window, { key: 'Escape' })
-      expect(screen.queryByRole('region', { name: 'กข 2' })).toBeNull()
+      expect(screen.queryByRole('region', { name: /กข 2/ })).toBeNull()
       expect(screen.getByRole('group', { name: 'ปฏิทินรายวัน' })).toBeInTheDocument()
     } finally {
       restore()
@@ -313,7 +316,67 @@ describe('HistoryScreen', () => {
     }
   })
 
-  it('opens the edit dialog at once on a phone', async () => {
+  it('saves in the card beside the list, which then shows what was saved', async () => {
+    const restore = screenOf(80)
+    let answer!: (value: unknown) => void
+    vi.mocked(updateEntry).mockReset().mockReturnValue(new Promise((resolve) => (answer = resolve)) as never)
+    try {
+      await renderScreen()
+      fireEvent.click(screen.getByRole('button', { name: /กข 2/ }))
+      fireEvent.change(screen.getByLabelText('ราคา'), { target: { value: '340' } })
+      fireEvent.click(screen.getByRole('button', { name: 'บันทึกการแก้ไข' }))
+      expect(updateEntry).toHaveBeenCalledWith('records', '2', { price: 340 }, null)
+      const detail = screen.getByRole('region', { name: /^แก้ไขรายรับ กข 2/ })
+      expect(within(detail).getByText('กำลังส่ง')).toBeInTheDocument()
+      expect(within(detail).getByLabelText('ราคา')).toHaveValue('340')
+      expect(within(detail).getByRole('button', { name: 'บันทึกการแก้ไข' })).toBeDisabled()
+      expect(screen.getByRole('row', { name: /กข 2/ })).toHaveTextContent('฿340')
+      // The database says no: what was there before is back, in the row and in the card
+      await act(async () => answer({ ok: false, error: appError('SERVER') }))
+      expect(within(detail).getByLabelText('ราคา')).toHaveValue('100')
+      expect(screen.getByRole('row', { name: /กข 2/ })).toHaveTextContent('฿100')
+    } finally {
+      restore()
+    }
+  })
+
+  it('asks before a change that is not saved is lost: another row, another tab, a link', async () => {
+    const restore = screenOf(80)
+    const discard = () => screen.getByRole('alertdialog', { name: 'ยกเลิกการแก้ไขใช่ไหม' })
+    const type = (value: string) => fireEvent.change(screen.getByLabelText('ราคา'), { target: { value } })
+    try {
+      await renderScreen()
+      fireEvent.click(screen.getByRole('button', { name: /กข 2/ }))
+      type('250')
+      fireEvent.click(screen.getByRole('button', { name: /กข 1/ }))
+      fireEvent.click(within(discard()).getByRole('button', { name: 'กลับไปแก้ไข' }))
+      expect(screen.getByRole('region', { name: /กข 2/ })).toBeInTheDocument()
+      expect(screen.getByLabelText('ราคา')).toHaveValue('250')
+      fireEvent.click(screen.getByRole('tab', { name: 'รายจ่าย' }))
+      expect(screen.getByRole('tab', { name: 'รายรับ' })).toHaveAttribute('aria-selected', 'true')
+      fireEvent.click(within(discard()).getByRole('button', { name: 'กลับไปแก้ไข' }))
+      // Escape in a box of the card asks too
+      // (used up, or a browser closes the question with the same press)
+      expect(fireEvent.keyDown(screen.getByLabelText('ราคา'), { key: 'Escape' })).toBe(false)
+      fireEvent.click(within(discard()).getByRole('button', { name: 'กลับไปแก้ไข' }))
+      const go = vi.fn()
+      act(() => expect(asksBeforeLeaving(go)).toBe(true))
+      expect(go).not.toHaveBeenCalled()
+      fireEvent.click(within(discard()).getByRole('button', { name: 'ยกเลิกการแก้ไข' }))
+      await waitFor(() => expect(go).toHaveBeenCalled())
+      // Put back as it was: nothing to ask about
+      type('300')
+      type('100')
+      fireEvent.click(screen.getByRole('button', { name: /กข 1/ }))
+      expect(screen.queryByRole('alertdialog')).toBeNull()
+      expect(screen.getByRole('region', { name: /กข 1/ })).toBeInTheDocument()
+      expect(asksBeforeLeaving(go)).toBe(false)
+    } finally {
+      restore()
+    }
+  })
+
+  it('opens the edit sheet at once on a phone', async () => {
     const pushState = vi.spyOn(window.history, 'pushState')
     await renderScreen()
     fireEvent.click(screen.getByRole('button', { name: /กข 2.*แตะเพื่อแก้ไข/ }))

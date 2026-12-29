@@ -18,21 +18,21 @@ export function uniquePlate(info: TestInfo, tag: string): string {
 }
 
 /**
- * Open a row of /history for editing: on phones the row opens the dialog, on wider screens its
- * details stand beside the list with "แก้ไข" in them.
+ * Open a row of /history for editing: on phones the row opens a sheet, on wider screens the
+ * same form stands in the card beside the list.
  */
 export async function openHistoryRow(page: Page, name: RegExp): Promise<Locator> {
-  const dialog = page.getByRole('dialog', { name: /^แก้ไขราย/ })
-  const edit = page.getByRole('main').getByRole('button', { name: 'แก้ไข', exact: true })
+  const edit = page.getByRole('dialog', { name: /^แก้ไขราย/ }).or(page.getByRole('region', { name: /^แก้ไขราย/ }))
   const row = page.getByRole('main').getByRole('button', { name }).first()
   await expect(row).toBeVisible()
   // Pressing the row that is open already would close it
   if ((await row.getAttribute('aria-pressed')) !== 'true') await row.click()
-  await expect(dialog.or(edit).first()).toBeVisible()
-  if (!(await dialog.isVisible())) await edit.click()
-  await expect(dialog).toBeVisible()
-  return dialog
+  await expect(edit).toBeVisible()
+  return edit
 }
+
+/** The fields under "แก้ไขข้อมูลอื่น" of an open row */
+export const openOtherFields = (edit: Locator) => edit.getByRole('button', { name: 'แก้ไขข้อมูลอื่น' }).click()
 
 /**
  * Wait until entrance animations (a dialog sliding in) have finished: measured halfway,

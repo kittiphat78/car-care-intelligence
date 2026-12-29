@@ -136,7 +136,14 @@ function DataTable({ kind, groups, chosen, onOpen }: Omit<RecordListProps, 'grou
 /** The whole row can be pressed; for the keyboard and screen readers its button is the plate, or the name of what was paid */
 function PressRow({ chosen, onPress, children }: { chosen: boolean; onPress: () => void; children: ReactNode }) {
   return (
-    <tr onClick={onPress} className={cn('cursor-pointer', chosen ? '[--cell:var(--color-action-primary-subtle)]' : '[--cell:transparent] hover:[--cell:var(--color-surface-2)]')}>
+    <tr
+      onClick={onPress}
+      className={cn(
+        'cursor-pointer',
+        // The quiet grey of "ชำระแล้ว" is too quiet on the green of the dark theme
+        chosen ? '[--cell:var(--color-action-primary-subtle)] [--color-text-tertiary:var(--color-text-secondary)]' : '[--cell:transparent] hover:[--cell:var(--color-surface-2)]',
+      )}
+    >
       {children}
     </tr>
   )

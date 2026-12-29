@@ -13,6 +13,8 @@ export interface ConfirmDialogProps {
   children?: ReactNode
   confirmLabel: string
   confirmVariant?: ButtonVariant
+  /** The answer cannot be given now (no connection) */
+  confirmDisabled?: boolean
   cancelLabel?: string
   /** Which button gets focus when the dialog opens */
   focus?: 'cancel' | 'confirm'
@@ -29,6 +31,7 @@ export function ConfirmDialog({
   children,
   confirmLabel,
   confirmVariant = 'primary',
+  confirmDisabled,
   cancelLabel = 'ยกเลิก',
   focus = 'cancel',
   isLoading,
@@ -50,7 +53,7 @@ export function ConfirmDialog({
           <Button ref={cancelRef} variant="secondary" onClick={onCancel} disabled={isLoading}>
             {cancelLabel}
           </Button>
-          <Button ref={confirmRef} variant={confirmVariant} onClick={onConfirm} isLoading={isLoading} loadingText={loadingText}>
+          <Button ref={confirmRef} variant={confirmVariant} onClick={onConfirm} disabled={confirmDisabled} isLoading={isLoading} loadingText={loadingText}>
             {confirmLabel}
           </Button>
         </>

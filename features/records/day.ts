@@ -6,6 +6,7 @@ import { toUserMessage } from '@/lib/errors'
 import { reportAppError } from '@/lib/observability'
 import { ok, type Result } from '@/lib/result'
 import { addDays, startOfBangkokDay, toBangkokDay } from '@/lib/time/bangkok'
+import { whenIdle } from '@/lib/when-idle'
 import { newestFirst } from '@/features/dashboard/logic'
 import { keptPeriod } from '@/features/history/shared'
 import type { Expense, Record as AppRecord } from '@/types'
@@ -61,16 +62,6 @@ function keptDay(day: string): DayRows | null {
   if (!month?.records.ok || !month.expenses.ok) return null
   const ofDay = (row: { created_at: string }) => toBangkokDay(row.created_at) === day
   return { day, records: ok(month.records.data.filter(ofDay)), expenses: ok(month.expenses.data.filter(ofDay)) }
-}
-
-/** Once the page is ready and the device has nothing better to do */
-function whenIdle(run: () => void): () => void {
-  if (typeof window.requestIdleCallback === 'function') {
-    const id = window.requestIdleCallback(run, { timeout: 1500 })
-    return () => window.cancelIdleCallback(id)
-  }
-  const id = setTimeout(run, 200)
-  return () => clearTimeout(id)
 }
 
 /** `withExpenses`: the list is on screen. Phones show no list, only the number of the next car. */

@@ -298,7 +298,7 @@ test('the customer page sums up the jobs of their cars; a job opens for editing 
   await expectAccessible(page, info, 'customer page with history')
 
   await history.getByRole('button', { name: new RegExp(`^${n}`) }).click()
-  const edit = page.getByRole('dialog', { name: 'แก้ไขรายรับ' })
+  const edit = page.getByRole('dialog', { name: /^แก้ไขรายรับ/ })
   await expect(edit).toBeVisible()
   await edit.getByRole('button', { name: 'ปิด' }).click()
   await expect(edit).toHaveCount(0)
