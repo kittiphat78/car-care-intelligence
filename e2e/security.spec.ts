@@ -279,7 +279,7 @@ test.describe('sign-in rules in the app', () => {
     await expect(page.getByRole('link', { name: /ค้างชำระ.*฿/ })).toHaveCount(0)
     await expect(page.getByText('ไม่มียอดค้าง').filter({ visible: true })).toBeVisible()
     await page.goto('/debts')
-    await expect(page.getByText('ไม่มีรายการค้างชำระ')).toBeVisible()
+    await expect(page.getByText('ไม่มียอดค้าง')).toBeVisible()
     await page.goto('/history?m=0')
     // The card of the customers, out of sight here, says it as well
     await expect(page.getByText(/ไม่มีรายรับใน/).filter({ visible: true })).toBeVisible()

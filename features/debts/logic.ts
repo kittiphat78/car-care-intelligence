@@ -12,7 +12,7 @@ export const UNNAMED_KEY = '-'
 export interface DebtGroup {
   /** Stable id for the URL: the trimmed name, or UNNAMED_KEY */
   key: string
-  /** Name shown on screen and on the bill */
+  /** Name on the bill; on screen see debtLabel */
   name: string
   /** Oldest first */
   items: AppRecord[]
@@ -25,6 +25,9 @@ export interface DebtGroup {
 }
 
 export type DebtSort = 'amount' | 'age'
+
+/** The customer on screen. The bill keeps `name`: "ลูกค้าทั่วไป (ไม่ระบุชื่อ)" for cars without one */
+export const debtLabel = (g: Pick<DebtGroup, 'key' | 'name'>): string => (g.key === UNNAMED_KEY ? 'ไม่ได้ใส่ชื่อ' : g.name)
 
 export function daysOwed(createdAt: string, today: string = bangkokToday()): number {
   return Math.max(0, daysBetween(toBangkokDay(createdAt), today))

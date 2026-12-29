@@ -64,6 +64,9 @@ test('CUJ-3 · unpaid job for a lot → debts → bill → settle', async ({ pag
   await page.goto('/debts')
   const card = page.getByRole('article', { name: customer })
   await expect(card).toContainText('฿700')
+  // The name opens the cars: under it on phones, with the buttons beside the names on desktop
+  await card.getByRole('button', { name: customer, exact: true }).click()
+  await expect(card.getByRole('button', { name: /ล้างรถ.*฿700/ })).toBeVisible()
   await expectAccessible(page, info, 'debts')
 
   const download = page.waitForEvent('download')
@@ -74,9 +77,9 @@ test('CUJ-3 · unpaid job for a lot → debts → bill → settle', async ({ pag
   await billToast.getByRole('button', { name: 'ปิดการแจ้งเตือน' }).click()
 
   await card.getByRole('button', { name: `เคลียร์ยอด ${customer}` }).click()
-  const dialog = page.getByRole('alertdialog', { name: `เคลียร์ยอด ${customer}?` })
+  const dialog = page.getByRole('alertdialog', { name: `เคลียร์ยอด ${customer}` })
   await expect(dialog).toContainText('1 คัน')
-  await dialog.getByRole('button', { name: 'เคลียร์ยอด', exact: true }).click()
+  await dialog.getByRole('button', { name: 'ยืนยันรับเงินแล้ว' }).click()
   await expect(toast(page, `เคลียร์ยอด ${customer} ฿700 แล้ว`)).toBeVisible()
   await expect(page.getByRole('article', { name: customer })).toHaveCount(0)
 })

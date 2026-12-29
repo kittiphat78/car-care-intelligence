@@ -15,9 +15,12 @@ vi.mock('../api', () => api)
 vi.mock('@/features/records/api', () => ({ getEntry: vi.fn(), updateEntry: vi.fn(), deleteEntry: vi.fn(), countVisitsByPlate: vi.fn(), listCustomerNames: vi.fn().mockResolvedValue({ ok: true, data: [] }) }))
 const customersApi = vi.hoisted(() => ({ listCustomers: vi.fn(), saveCustomer: vi.fn(), deleteCustomer: vi.fn(), getCustomer: vi.fn() }))
 vi.mock('@/features/customers/api', () => customersApi)
+const bills = vi.hoisted(() => ({ generateCashBill: vi.fn() }))
+vi.mock('@/lib/generateBill', () => bills)
 vi.mock('@/lib/observability', () => ({ reportAppError: vi.fn() }))
 
 import { DebtsScreen } from '../components/DebtsScreen'
+import { DebtCars } from '../components/DebtCars'
 import { DebtCustomerCard } from '../components/DebtCustomerCard'
 import { groupDebts, platePreview, settleOutcome, sortDebts, debtTotals, URGENT_DAYS, UNNAMED_KEY } from '../logic'
 import { forgetCustomers } from '@/features/customers/memory'
@@ -108,7 +111,7 @@ describe('DebtCustomerCard', () => {
     const name = 'เต็นท์รถมือสองศรีสะเกษพาณิชย์ยานยนต์ สาขาพหลโยธิน'
     const [group] = groupDebts([{ ...rec('9', TODAY, 500, name), plate: 'ขกษ 9999 กรุงเทพฯ' }], TODAY)
     const noop = () => {}
-    render(<DebtCustomerCard group={group} today={TODAY} online billing={false} onBill={noop} onSettle={noop} onOpenRow={noop} />)
+    render(<DebtCustomerCard group={group} open shown={false} beside={false} online billing={false} customers={null} onPick={noop} onStep={noop} onBill={noop} onSettle={noop} onOpenRow={noop} onAddCustomer={noop} />)
     expect(screen.getByText('ค้างวันนี้')).toBeInTheDocument()
     expect(screen.queryByText(/0 วัน/)).toBeNull()
     expect(screen.getByRole('heading', { name })).not.toHaveClass('truncate')
@@ -149,8 +152,8 @@ describe('DebtsScreen', () => {
     await renderScreen()
     expect(screen.getByRole('heading', { level: 1, name: 'ค้างชำระ' })).toBeInTheDocument()
     const cards = screen.getAllByRole('article')
-    expect(cards.map((c) => within(c).getByRole('heading').textContent)).toEqual(['เต็นท์ B', 'เต็นท์ A', 'ลูกค้าทั่วไป (ไม่ระบุชื่อ)'])
-    expect(within(cards[1]).getByText(/เร่งด่วน · ค้างนานสุด/)).toBeInTheDocument()
+    expect(cards.map((c) => within(c).getByRole('heading').textContent)).toEqual(['เต็นท์ B', 'เต็นท์ A', 'ไม่ได้ใส่ชื่อ'])
+    expect(within(cards[1]).getByText(/^ค้าง \d+ วัน$/)).toHaveClass('text-unpaid')
   })
 
   it('opens the settle dialog through the URL, with no server request', async () => {
@@ -166,12 +169,12 @@ describe('DebtsScreen', () => {
     nav.search = 'settle=เต็นท์ A'
     api.settleRecords.mockResolvedValue({ ok: true, data: { updatedCount: 2, total: 1300 } })
     await renderScreen()
-    const dialog = screen.getByRole('alertdialog', { name: 'เคลียร์ยอด เต็นท์ A?' })
+    const dialog = screen.getByRole('alertdialog', { name: 'เคลียร์ยอด เต็นท์ A' })
     expect(dialog).toHaveTextContent('2 คัน')
     expect(dialog).toHaveTextContent('฿1,300')
     expect(within(dialog).getByRole('button', { name: 'ยกเลิก' })).toHaveFocus()
     await act(async () => {
-      fireEvent.click(within(dialog).getByRole('button', { name: 'เคลียร์ยอด' }))
+      fireEvent.click(within(dialog).getByRole('button', { name: 'ยืนยันรับเงินแล้ว' }))
     })
     expect(api.settleRecords).toHaveBeenCalledWith(['2', '1'])
     expect(screen.getByRole('status')).toHaveTextContent('เคลียร์ยอด เต็นท์ A ฿1,300 แล้ว')
@@ -183,7 +186,7 @@ describe('DebtsScreen', () => {
     const replaceState = vi.spyOn(window.history, 'replaceState')
     await renderScreen()
     await act(async () => {
-      fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'เคลียร์ยอด' }))
+      fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'ยืนยันรับเงินแล้ว' }))
     })
     // Closing: the URL still has ?settle= — a refresh now would be for that old URL
     expect(replaceState).toHaveBeenCalledWith(null, '', '/debts')
@@ -204,9 +207,9 @@ describe('DebtsScreen', () => {
     api.settleRecords.mockResolvedValue({ ok: true, data: { updatedCount: 1, total: 1000 } })
     await renderScreen()
     await act(async () => {
-      fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'เคลียร์ยอด' }))
+      fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'ยืนยันรับเงินแล้ว' }))
     })
-    expect(screen.getByRole('status')).toHaveTextContent('เคลียร์ยอดได้ 1 จาก 2 รายการ')
+    expect(screen.getByRole('status')).toHaveTextContent('เคลียร์ได้ 1 จาก 2 คัน รวม ฿1,000')
   })
 
   it('takes the card away at once and brings it back when settling fails (ADR-30)', async () => {
@@ -215,7 +218,7 @@ describe('DebtsScreen', () => {
     api.settleRecords.mockReturnValue(new Promise((resolve) => (answer = resolve)))
     await renderScreen()
     await act(async () => {
-      fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'เคลียร์ยอด' }))
+      fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'ยืนยันรับเงินแล้ว' }))
     })
     // Gone before the database answered
     expect(screen.queryByRole('heading', { name: 'เต็นท์ A' })).toBeNull()
@@ -247,7 +250,7 @@ describe('DebtsScreen', () => {
     expect(within(a).getByRole('link', { name: 'โทร 080-000-0001 เต็นท์ A' })).toHaveAttribute('href', 'tel:0800000001')
     // The unnamed group, by the plate of its job; says who is called
     expect(within(unnamed).getByRole('link', { name: 'โทร 080-000-0004 ทดสอบ คุณดี' })).toBeInTheDocument()
-    expect(within(unnamed).getByText(/ในสมุดลูกค้า:/)).toHaveTextContent('ทดสอบ คุณดี')
+    expect(within(unnamed).getByText(/ในสมุดลูกค้าชื่อ/)).toHaveTextContent('ทดสอบ คุณดี')
     // Not in the directory: add the number from the card (AC-10-3)
     const pushState = vi.spyOn(window.history, 'pushState')
     fireEvent.click(within(b).getByRole('button', { name: 'เพิ่มเบอร์ เต็นท์ B' }))
@@ -272,7 +275,7 @@ describe('DebtsScreen', () => {
     })
     await renderScreen()
     const a = screen.getAllByRole('article')[1]
-    fireEvent.click(within(a).getByRole('button', { name: 'โทร… (2 ราย) เต็นท์ A' }))
+    fireEvent.click(within(a).getByRole('button', { name: 'โทร (2 ราย) เต็นท์ A' }))
     const picker = screen.getByRole('dialog', { name: 'โทรหา เต็นท์ A' })
     expect(within(picker).getByRole('link', { name: 'โทร 080-000-0005 ทดสอบ คนที่ 1' })).toBeInTheDocument()
     expect(within(picker).getByText('ยังไม่มีเบอร์')).toBeInTheDocument()
@@ -283,8 +286,8 @@ describe('DebtsScreen', () => {
     customersApi.listCustomers.mockReturnValue(new Promise((resolve) => (answer = resolve)))
     await renderScreen()
     const placeholder = (card: HTMLElement) => card.querySelector('[data-skeleton]')
-    const named = screen.getAllByRole('article').find((a) => within(a).queryByText('เต็นท์ B'))!
-    const unnamed = screen.getAllByRole('article').find((a) => within(a).queryByText(/ลูกค้าทั่วไป/))!
+    const named = screen.getAllByRole('article').find((a) => within(a).queryByRole('heading', { name: 'เต็นท์ B' }))!
+    const unnamed = screen.getAllByRole('article').find((a) => within(a).queryByRole('heading', { name: 'ไม่ได้ใส่ชื่อ' }))!
     expect(placeholder(named)).not.toBeNull()
     // The unnamed card may get no button at all: it keeps no place
     expect(placeholder(unnamed)).toBeNull()
@@ -307,9 +310,78 @@ describe('DebtsScreen', () => {
     expect(screen.queryByText('฿0')).toBeNull()
   })
 
+  it('unfolds the cars of one customer at a time under the name (phones)', async () => {
+    await renderScreen()
+    const [b, a] = ['เต็นท์ B', 'เต็นท์ A'].map((name) => screen.getByRole('button', { name }))
+    expect(a).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(a)
+    expect(a).toHaveAttribute('aria-expanded', 'true')
+    const cars = document.getElementById(a.getAttribute('aria-controls')!)!
+    // Oldest first
+    expect(within(cars).getAllByRole('button').map((r) => /กข \d/.exec(r.textContent!)![0])).toEqual(['กข 2', 'กข 1'])
+    fireEvent.click(b)
+    expect(a).toHaveAttribute('aria-expanded', 'false')
+    expect(b).toHaveAttribute('aria-expanded', 'true')
+    fireEvent.click(b)
+    expect(b).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('has one customer beside the names on wide screens; the arrow keys go through them', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('62.5rem'), addEventListener: () => {}, removeEventListener: () => {} }))
+    await renderScreen()
+    const [b, a, unnamed] = ['เต็นท์ B', 'เต็นท์ A', 'ไม่ได้ใส่ชื่อ'].map((name) => screen.getByRole('button', { name }))
+    const open = () => [b, a, unnamed].map((n) => n.getAttribute('aria-expanded'))
+    expect(open()).toEqual(['true', 'false', 'false'])
+    b.focus()
+    fireEvent.keyDown(b, { key: 'ArrowUp' })
+    expect(b).toHaveFocus()
+    fireEvent.keyDown(b, { key: 'ArrowDown' })
+    expect(a).toHaveFocus()
+    expect(open()).toEqual(['false', 'true', 'false'])
+    // A second click does not leave the place empty
+    fireEvent.click(a)
+    expect(open()).toEqual(['false', 'true', 'false'])
+    // The bill comes before the cars, also for the keyboard
+    const card = screen.getByRole('article', { name: 'เต็นท์ A' })
+    const bill = within(card).getByRole('button', { name: 'สร้างบิล เต็นท์ A' })
+    expect(bill.compareDocumentPosition(within(card).getByRole('button', { name: /กข 2/ })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    vi.unstubAllGlobals()
+  })
+
+  it('keeps the old wording on the bill of cars without a name', async () => {
+    bills.generateCashBill.mockResolvedValue(undefined)
+    await renderScreen()
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'สร้างบิล ไม่ได้ใส่ชื่อ' }))
+    })
+    expect(bills.generateCashBill).toHaveBeenCalledWith([unpaid[3]], 'ลูกค้าทั่วไป (ไม่ระบุชื่อ)')
+    expect(screen.getByRole('status')).toHaveTextContent('สร้างบิล ไม่ได้ใส่ชื่อ แล้ว')
+  })
+
+  it('says why the settle button is off without a connection', async () => {
+    const online = vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false)
+    await renderScreen()
+    const settle = screen.getByRole('button', { name: 'เคลียร์ยอด เต็นท์ A' })
+    expect(settle).toBeDisabled()
+    expect(settle).toHaveAccessibleDescription('เคลียร์ยอดต้องเชื่อมต่ออินเทอร์เน็ต')
+    online.mockRestore()
+  })
+
+  it('shows a car still on its way as such; it cannot be opened yet', () => {
+    const [group] = groupDebts([rec('5', TODAY, 200, 'เต็นท์ C'), { ...rec('6', TODAY, 300, 'เต็นท์ C'), outbox: 'sending' } as AppRecord], TODAY)
+    const open = vi.fn()
+    render(<DebtCars id="cars" cars={group.items} onOpen={open} />)
+    const [sent, sending] = screen.getAllByRole('button')
+    expect(sending).toHaveTextContent('กำลังส่ง')
+    fireEvent.click(sending)
+    expect(open).not.toHaveBeenCalled()
+    fireEvent.click(sent)
+    expect(open).toHaveBeenCalledOnce()
+  })
+
   it('celebrates an empty list', async () => {
     api.listUnpaid.mockResolvedValue({ ok: true, data: [] })
     await renderScreen()
-    expect(screen.getByText('ไม่มีรายการค้างชำระ')).toBeInTheDocument()
+    expect(screen.getByText('ไม่มียอดค้าง')).toBeInTheDocument()
   })
 })
