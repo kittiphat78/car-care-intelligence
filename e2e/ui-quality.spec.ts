@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { localSupabase } from './global-setup'
-import { expectAccessible, signIn, uniquePlate } from './helpers'
+import { animationsDone, expectAccessible, openHistoryRow, signIn, uniquePlate } from './helpers'
 
 // Step 08 · Responsive layout, accessibility in both themes, keyboard-only use.
 
@@ -129,24 +129,29 @@ test('tables fit iPad Pro portrait and small laptops, and scroll with large text
   await signIn(page)
   // Seed records ("ทดสอบ …") over the whole year, so the list is never empty
   const history = `/history?m=0&q=${encodeURIComponent('ทดสอบ')}`
-  const edits = page.locator('main table').getByRole('button', { name: /^แก้ไข / })
+  const rows = page.locator('main table').getByRole('button', { name: /ดูรายละเอียด/ })
   const sideways = () => page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
 
-  // iPad Pro portrait: the side nav leaves 720 px, too little for the table, so the list
-  await page.setViewportSize({ width: 1024, height: 1366 })
+  // Tablet held upright: lines, with their details beside them
+  await page.setViewportSize({ width: 800, height: 1180 })
   await page.goto(history)
-  await expect(page.getByRole('button', { name: /แตะเพื่อแก้ไข/ }).first()).toBeVisible()
+  await expect(page.getByRole('button', { name: /แตะเพื่อดูรายละเอียด/ }).first()).toBeVisible()
   await expect(page.locator('main table')).toHaveCount(0)
-  expect(await sideways(), 'no sideways scroll at 1024').toBeLessThanOrEqual(0)
+  expect(await sideways(), 'no sideways scroll at 800').toBeLessThanOrEqual(0)
 
-  // From 1280 the table, with every edit button inside its card
-  await page.setViewportSize({ width: 1280, height: 800 })
-  await expect(edits.first()).toBeVisible()
-  const outside = await page.evaluate(() => {
-    const card = document.querySelector('main table')!.parentElement!.getBoundingClientRect()
-    return [...document.querySelectorAll('main table button')].filter((b) => b.getBoundingClientRect().right > card.right + 1).length
-  })
-  expect(outside, 'edit buttons outside the table card at 1280').toBe(0)
+  // From 1000 a table, all of it inside its card beside the calendar: the page itself is as
+  // tall as the window
+  for (const [width, height] of [[1024, 1366], [1180, 800], [1280, 800]]) {
+    await page.setViewportSize({ width, height })
+    await expect(rows.first()).toBeVisible()
+    const cut = await page.evaluate(() => {
+      const card = document.querySelector('main table')!.parentElement!
+      return { sideways: card.scrollWidth - card.clientWidth, down: document.documentElement.scrollHeight - innerHeight }
+    })
+    expect(cut.sideways, `the table fits its card at ${width}`).toBeLessThanOrEqual(0)
+    expect(cut.down, `the page fits the window at ${width}`).toBeLessThanOrEqual(0)
+    expect(await sideways(), `no sideways scroll at ${width}`).toBeLessThanOrEqual(0)
+  }
 
   // Text 200%: the table scrolls sideways inside its card (it was cut off), the page does not
   await page.evaluate(() => (document.documentElement.style.fontSize = '200%'))
@@ -182,9 +187,11 @@ test('tables fit iPad Pro portrait and small laptops, and scroll with large text
 
   // The month and year pickers share a line, and with large text take one each (not cut short)
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.goto('/history')
-  const month = page.getByLabel('ช่วงเวลา: เดือน')
-  const year = page.getByLabel('ช่วงเวลา: ปี')
+  await page.goto('/history?export=1')
+  const month = page.getByLabel('ตั้งแต่: เดือน')
+  const year = page.getByLabel('ตั้งแต่: ปี')
+  await expect(year).toBeVisible()
+  await animationsDone(page) // the dialog slides in
   expect((await year.boundingBox())!.y).toBe((await month.boundingBox())!.y)
   await page.evaluate(() => (document.documentElement.style.fontSize = '200%'))
   const m = (await month.boundingBox())!
@@ -211,8 +218,7 @@ test('the edit and export dialogs are accessible', async ({ page }, info) => {
   await expectAccessible(page, info, 'export dialog')
   // A seed record ("ทดสอบ …"): tests running alongside never delete those
   await page.goto(`/history?m=0&q=${encodeURIComponent('ทดสอบ')}`)
-  await page.getByRole('button', { name: /แตะเพื่อแก้ไข|^แก้ไข / }).first().click()
-  await expect(page.getByRole('dialog', { name: /แก้ไขราย/ })).toBeVisible()
+  await openHistoryRow(page, /ทดสอบ/)
   await expectAccessible(page, info, 'edit dialog')
 })
 

@@ -73,6 +73,7 @@
   --color-on-wall-2: #CFE0D5;
   --color-wall-line: #8FB3A0;
   --color-on-wall-danger: #FFB3A8;      /* what is wrong with the field above, on the wall */
+  --color-on-wall-due: #FFC08A;         /* what is still owed, on the wall */
   --color-awning-light: #FFFAF0;
   --color-awning-dark: #2F7A58;
   --color-eave: #DCD7C9;
@@ -140,6 +141,10 @@
   --color-month-track: #C9DCCF;
   --color-month-bar: #6F9F87;
   --color-bar: #B5CCBD;                 /* every bar but the chosen one */
+  /* ── Days of the calendar in ประวัติ: the more came in, the greener ── */
+  --color-heat-1: #EEF4EF;
+  --color-heat-2: #D3E4D8;
+  --color-heat-3: #B2CFBD;
 
   /* ── Placeholder blocks on coloured parts of ภาพรวม ── */
   --color-sk-sign: #E7DDC6;
@@ -148,7 +153,7 @@
   --color-sk-air: #C3D3C4;
 
   /* ── Type — rem so the phone's text size works; letter-spacing 0 for Thai ──
-   * 13 labels · 15 text · 17 main text and fields · 20 headings and amounts · 28 / 44 / 56 figures */
+   * 13 labels · 15 text · 17 main text and fields · 20 headings and amounts · 28 / 36 / 44 / 56 figures */
   --font-sans: var(--font-plex-thai), "IBM Plex Sans Thai Looped", "Noto Sans Thai Looped", system-ui, sans-serif;
   --text-display: 2.75rem;
   --text-display--line-height: 3.25rem;
@@ -158,6 +163,10 @@
   --text-display-lg--line-height: 4rem;
   --text-display-lg--letter-spacing: 0;
   --text-display-lg--font-weight: 600;
+  --text-total: 2.25rem;                /* the sum at the top of a white card */
+  --text-total--line-height: 2.75rem;
+  --text-total--letter-spacing: 0;
+  --text-total--font-weight: 600;
   --text-title-lg: 1.75rem;
   --text-title-lg--line-height: 2.25rem;
   --text-title-lg--letter-spacing: 0;
@@ -325,6 +334,7 @@
   --color-on-wall-2: #CFE0D5;
   --color-wall-line: #8FB3A0;
   --color-on-wall-danger: #FFB3A8;
+  --color-on-wall-due: #FFC08A;
   --color-awning-light: #D9D4C6;
   --color-awning-dark: #2F7A58;
   --color-eave: #2A2824;
@@ -388,6 +398,9 @@
   --color-month-track: #10211A;
   --color-month-bar: #6B9A82;
   --color-bar: #4C6B5A;
+  --color-heat-1: #1C2A22;
+  --color-heat-2: #24402F;
+  --color-heat-3: #2F5A43;
 
   --color-sk-sign: #2A2824;
   --color-sk-owe: #4A3323;

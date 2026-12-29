@@ -51,6 +51,8 @@ const MAIN: readonly Pair[] = [
   ['text', 'air'], ['text', 'far-1'], ['text', 'far-2'], ['on-post', 'post'],
   // Income of the month on phones
   ['text', 'month'],
+  // ประวัติ: a day of the calendar, the row whose details stand beside the table, what is owed on the wall
+  ['text', 'heat-1'], ['text', 'heat-2'], ['text', 'heat-3'], ['text', 'action-primary-subtle'], ['on-wall-due', 'wall'],
 ]
 
 const OTHER: readonly Pair[] = [
@@ -64,6 +66,8 @@ const OTHER: readonly Pair[] = [
   ['on-wall-danger', 'wall'], ['on-wall-danger', 'wall-deep'], ['on-floor-2', 'road'], ['danger-text', 'road'],
   // The example in an empty plate
   ['text-tertiary', 'plate'],
+  // The amount of a day in the calendar, and the quiet words of a chosen row
+  ['text-secondary', 'heat-1'], ['text-secondary', 'heat-2'], ['text-secondary', 'action-primary-subtle'], ['unpaid', 'action-primary-subtle'],
 ]
 
 const SHAPES: readonly Pair[] = [

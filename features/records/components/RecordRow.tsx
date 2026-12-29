@@ -15,6 +15,7 @@ import { resend, type OutboxStatus, type ShownExpense, type ShownRecord } from '
 
 // The fill of a pressed or a new line runs to the edge of its card: the list says how far that
 // is (--row-bleed). It is drawn behind the text, inside the line's own layer.
+// Where the details open beside the list, `chosen` says which line they belong to.
 // With large text the price no longer fits beside the name and wraps under it, at the right.
 const ROW = cn(
   'focus-ring relative isolate flex min-h-16 w-full flex-wrap items-center gap-x-3 gap-y-1 py-2 text-left md:min-h-13 md:py-1',
@@ -27,7 +28,7 @@ const baht = (n: number) => `฿${n.toLocaleString('en-US')}`
 const dateOf = (at: string) => formatBangkok(at, { day: 'numeric', month: 'short', year: '2-digit' })
 
 /** A row on its way to the database (ADR-30): "กำลังส่ง" while sending, "ยังไม่ส่ง" when the network failed */
-function SendStatus({ status }: { status?: OutboxStatus }) {
+export function SendStatus({ status }: { status?: OutboxStatus }) {
   if (status === 'sending')
     return (
       <span className="inline-flex items-center gap-1 text-text-secondary">
@@ -46,7 +47,7 @@ function SendStatus({ status }: { status?: OutboxStatus }) {
 }
 
 /** Under the price. A line on its way says so instead; one that failed to send also keeps "ค้างชำระ" */
-function PayStatus({ unpaid, outbox }: { unpaid: boolean; outbox?: OutboxStatus }) {
+export function PayStatus({ unpaid, outbox }: { unpaid: boolean; outbox?: OutboxStatus }) {
   if (outbox === 'sending') return <SendStatus status={outbox} />
   return (
     <>
@@ -58,6 +59,19 @@ function PayStatus({ unpaid, outbox }: { unpaid: boolean; outbox?: OutboxStatus 
       )}{' '}
       {outbox === 'unsent' ? <SendStatus status={outbox} /> : !unpaid && <span className="text-text-tertiary">ชำระแล้ว</span>}
     </>
+  )
+}
+
+/** Washing or polishing: told apart by icon and word, never by colour */
+export function JobMark({ type }: { type: AppRecord['type'] }) {
+  const polish = type === 'polish'
+  return (
+    <span className="flex items-center gap-1.5 text-text">
+      <span aria-hidden="true" className="grid size-5.5 shrink-0 place-items-center rounded-sm bg-wash-subtle text-wash">
+        <Icon name={polish ? 'polish' : 'wash'} size="sm" />
+      </span>
+      {polish ? 'ขัดสี' : 'ล้างรถ'}
+    </span>
   )
 }
 
@@ -75,7 +89,7 @@ function Amount({ children, below }: { children: ReactNode; below?: ReactNode })
  * A row not in the database yet cannot be edited: a tap on one that failed sends it again,
  * otherwise nothing (the label says it is on its way). The hidden hint says which.
  */
-function pendingTap(status: OutboxStatus | undefined, requestId: string | null | undefined): { onTap: () => void; hint: string } | null {
+export function pendingTap(status: OutboxStatus | undefined, requestId: string | null | undefined): { onTap: () => void; hint: string } | null {
   if (!status) return null
   if (status === 'unsent') return { onTap: () => resend(requestId ?? undefined), hint: 'แตะเพื่อส่งอีกครั้ง' }
   return { onTap: () => {}, hint: 'แก้ได้เมื่อส่งเสร็จ' }
@@ -88,11 +102,21 @@ export function tapIncome(record: ShownRecord, onOpen: (r: AppRecord) => void): 
   else onOpen(record)
 }
 
+export function tapExpense(expense: ShownExpense, onOpen: (e: Expense) => void): void {
+  const pending = pendingTap(expense.outbox, expense.client_request_id)
+  if (pending) pending.onTap()
+  else onOpen(expense)
+}
+
+/** The hidden end of a line's name: what a tap does. `chosen` is given where details open beside the list */
+const tapHint = (chosen: boolean | undefined) => (chosen === undefined ? 'แตะเพื่อแก้ไข' : 'แตะเพื่อดูรายละเอียด')
+
 export function IncomeRow({
   record,
   highlight = false,
   showDate = false,
   below,
+  chosen,
   onOpen,
 }: {
   record: ShownRecord
@@ -102,24 +126,19 @@ export function IncomeRow({
   showDate?: boolean
   /** One more line, e.g. why it is in a customer's history */
   below?: string
+  chosen?: boolean
   onOpen: (r: AppRecord) => void
 }) {
-  const polish = record.type === 'polish'
   const second = showDate ? dateOf(record.created_at) : record.customer_name
   return (
-    <button type="button" onClick={() => tapIncome(record, onOpen)} data-highlight={highlight || undefined} className={cn(ROW, highlight ? NEW : PLAIN)}>
+    <button type="button" onClick={() => tapIncome(record, onOpen)} aria-pressed={chosen} data-highlight={highlight || undefined} className={cn(ROW, highlight || chosen ? NEW : PLAIN)}>
       {/* A plate always has the same width, so the lines of a list stand under each other. It is
           never cut: a long one takes two lines */}
       <span className="grid w-26 shrink-0 grid-cols-1 md:w-24">
         <Plate plate={record.plate} />
       </span>{' '}
       <span className="grid min-w-18 flex-1 grid-cols-1 gap-y-0.5 text-body leading-snug">
-        <span className="flex items-center gap-1.5 text-text">
-          <span aria-hidden="true" className="grid size-5.5 shrink-0 place-items-center rounded-sm bg-wash-subtle text-wash">
-            <Icon name={polish ? 'polish' : 'wash'} size="sm" />
-          </span>
-          {polish ? 'ขัดสี' : 'ล้างรถ'}
-        </span>{' '}
+        <JobMark type={record.type} />{' '}
         {/* The name is never cut either: it is how a job is chased */}
         {second && (
           <span data-who="" className="wrap-anywhere text-text-secondary">
@@ -129,21 +148,20 @@ export function IncomeRow({
         {below && <span className="text-caption text-text-tertiary">{below}</span>}
       </span>{' '}
       <Amount below={<PayStatus unpaid={record.payment_status === 'unpaid'} outbox={record.outbox} />}>{baht(record.price)}</Amount>{' '}
-      <span className="sr-only">{pendingTap(record.outbox, record.client_request_id)?.hint ?? 'แตะเพื่อแก้ไข'}</span>
+      <span className="sr-only">{pendingTap(record.outbox, record.client_request_id)?.hint ?? tapHint(chosen)}</span>
     </button>
   )
 }
 
-export function ExpenseRow({ expense, onOpen }: { expense: ShownExpense; onOpen: (e: Expense) => void }) {
-  const pending = pendingTap(expense.outbox, expense.client_request_id)
+export function ExpenseRow({ expense, chosen, onOpen }: { expense: ShownExpense; chosen?: boolean; onOpen: (e: Expense) => void }) {
   return (
-    <button type="button" onClick={() => (pending ? pending.onTap() : onOpen(expense))} className={cn(ROW, PLAIN)}>
+    <button type="button" onClick={() => tapExpense(expense, onOpen)} aria-pressed={chosen} className={cn(ROW, chosen ? NEW : PLAIN)}>
       <span className="grid min-w-[min(100%,7rem)] flex-1 grid-cols-1">
         <span className="text-body-lg wrap-anywhere text-text">{expense.title}</span>{' '}
         {expense.note && <span className="line-clamp-2 text-body leading-snug wrap-anywhere text-text-secondary">{expense.note}</span>}
       </span>{' '}
       <Amount below={expense.outbox && <SendStatus status={expense.outbox} />}>−{baht(expense.amount)}</Amount>{' '}
-      <span className="sr-only">{pending ? `รายจ่าย ${pending.hint}` : 'รายจ่าย แตะเพื่อแก้ไข'}</span>
+      <span className="sr-only">รายจ่าย {pendingTap(expense.outbox, expense.client_request_id)?.hint ?? tapHint(chosen)}</span>
     </button>
   )
 }

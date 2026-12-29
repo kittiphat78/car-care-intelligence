@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { E2E_EMAIL, E2E_PASSWORD, OUTSIDER_EMAIL, OUTSIDER_PASSWORD, localSupabase } from './global-setup'
-import { signIn } from './helpers'
+import { openHistoryRow, signIn } from './helpers'
 
 // Step 08 · Authentication, authorization and RLS through the real APIs (PostgREST and
 // Supabase Auth), not only through the UI: what an attacker with the public key, or a
@@ -193,8 +193,7 @@ test('nothing in the app is blocked by the content security policy (D-05)', asyn
   await expect(page.getByRole('alert').first()).toBeVisible()
   all.push(...(await violations()))
   await page.goto(`/history?m=0&q=${encodeURIComponent('ทดสอบ')}`)
-  await page.getByRole('button', { name: /แตะเพื่อแก้ไข|^แก้ไข / }).first().click()
-  await expect(page.getByRole('dialog', { name: /แก้ไขราย/ })).toBeVisible()
+  await openHistoryRow(page, /ทดสอบ/)
   all.push(...(await violations()))
   await page.goto('/history?export=1')
   const excel = page.waitForEvent('download')
@@ -282,7 +281,8 @@ test.describe('sign-in rules in the app', () => {
     await page.goto('/debts')
     await expect(page.getByText('ไม่มีรายการค้างชำระ')).toBeVisible()
     await page.goto('/history?m=0')
-    await expect(page.getByText(/ไม่มีรายรับใน/)).toBeVisible()
+    // The card of the customers, out of sight here, says it as well
+    await expect(page.getByText(/ไม่มีรายรับใน/).filter({ visible: true })).toBeVisible()
     await page.goto('/customers')
     await expect(page.getByText('ยังไม่มีลูกค้า')).toBeVisible()
   })

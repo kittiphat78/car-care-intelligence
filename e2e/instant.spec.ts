@@ -1,5 +1,5 @@
 import { expect, test, type Page, type Request } from '@playwright/test'
-import { signIn } from './helpers'
+import { openHistoryRow, signIn } from './helpers'
 
 // Taps answer at once (perf/instant-ui): a dialog, a tab or a filter changes the URL in
 // the browser only, and a bottom-bar tab opens from what was prefetched. Each check
@@ -38,7 +38,7 @@ test('เคลียร์ยอด, the history tabs and the edit dialog open 
 
   // The whole year: the seed data may not reach the current month
   await page.goto('/history?m=0')
-  // A job of the seed data (plates "ทดสอบ …"); a card on phones, a table row on desktop
+  // A job of the seed data (plates "ทดสอบ …"); a line on phones, a table row on desktop
   const row = page.getByRole('main').getByRole('button', { name: /ทดสอบ/ }).first()
   await expect(row).toBeVisible()
   expect(
@@ -47,8 +47,7 @@ test('เคลียร์ยอด, the history tabs and the edit dialog open 
       await expect(page).toHaveURL(/tab=expense/)
       await page.getByRole('tab', { name: 'รายรับ' }).click()
       await expect(page.getByRole('tab', { name: 'รายรับ' })).toHaveAttribute('aria-selected', 'true')
-      await row.click()
-      await expect(page.getByRole('dialog', { name: 'แก้ไขรายรับ' })).toBeVisible()
+      await openHistoryRow(page, /ทดสอบ/)
       await page.goBack()
       await expect(page.getByRole('dialog', { name: 'แก้ไขรายรับ' })).toBeHidden()
     }),

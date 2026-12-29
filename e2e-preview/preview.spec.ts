@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page, type TestInfo } from '@playwright/test'
+import { openHistoryRow } from '../e2e/helpers'
 import { version } from '../package.json'
 
 // Release-candidate checks on a Vercel Preview + staging (see playwright.config.ts).
@@ -122,13 +123,13 @@ test('CUJ: record, see, edit and delete income; record and delete an expense', a
   await dashboardShown(page)
   await expect(toast(page, `บันทึก ${plate} ฿111 แล้ว`)).toBeVisible()
   await page.goto(`/history?q=${encodeURIComponent(plate)}`)
-  await page.getByRole('button', { name: new RegExp(plate) }).click()
-  const edit = page.getByRole('dialog', { name: 'แก้ไขรายรับ' })
+  const edit = await openHistoryRow(page, new RegExp(plate))
   await edit.getByLabel(/^ราคา \(บาท\)/).fill('222')
   await edit.getByRole('button', { name: 'บันทึกการแก้ไข' }).click()
   await expect(toast(page, 'บันทึกการแก้ไขแล้ว')).toBeVisible()
-  await page.getByRole('button', { name: new RegExp(`${plate}.*฿222`) }).click()
-  await page.getByRole('dialog', { name: 'แก้ไขรายรับ' }).getByRole('button', { name: 'ลบ', exact: true }).click()
+  const changed = { name: new RegExp(`${plate}.*฿222`) }
+  await expect(page.getByRole('button', changed).or(page.getByRole('row', changed))).toBeVisible()
+  await (await openHistoryRow(page, new RegExp(plate))).getByRole('button', { name: 'ลบ', exact: true }).click()
   await page.getByRole('button', { name: 'ลบรายการ' }).click()
   await expect(toast(page, `ลบ ${plate} ฿222 แล้ว`)).toBeVisible()
   // The dialog removes ?edit= from the address; let that finish before leaving the page
@@ -142,10 +143,9 @@ test('CUJ: record, see, edit and delete income; record and delete an expense', a
   await dashboardShown(page)
   await expect(toast(page, `บันทึกรายจ่าย ${title} ฿33 แล้ว`)).toBeVisible()
   await page.goto(`/history?tab=expense&q=${encodeURIComponent(plate)}`)
-  await page.getByRole('button', { name: new RegExp(plate) }).click()
-  await page.getByRole('dialog', { name: 'แก้ไขรายจ่าย' }).getByRole('button', { name: 'ลบ', exact: true }).click()
+  await (await openHistoryRow(page, new RegExp(plate))).getByRole('button', { name: 'ลบ', exact: true }).click()
   await page.getByRole('button', { name: 'ลบรายการ' }).click()
-  await expect(page.getByText(`ไม่พบรายการที่ตรงกับ “${plate}”`)).toBeVisible()
+  await expect(page.getByRole('main').getByText(/^ไม่พบในปี/)).toBeVisible()
   db()
   expect(problems, 'console errors').toEqual([])
 })
@@ -179,10 +179,9 @@ test('CUJ: unpaid job → debts → bill PDF → settle', async ({ page }, info)
   await expect(page).not.toHaveURL(/settle=/)
   // Clean up: delete the settled record
   await page.goto(`/history?q=${encodeURIComponent(plate)}`)
-  await page.getByRole('button', { name: new RegExp(plate) }).click()
-  await page.getByRole('dialog', { name: 'แก้ไขรายรับ' }).getByRole('button', { name: 'ลบ', exact: true }).click()
+  await (await openHistoryRow(page, new RegExp(plate))).getByRole('button', { name: 'ลบ', exact: true }).click()
   await page.getByRole('button', { name: 'ลบรายการ' }).click()
-  await expect(page.getByText(`ไม่พบรายการที่ตรงกับ “${plate}”`)).toBeVisible()
+  await expect(page.getByRole('main').getByText(/^ไม่พบในปี/)).toBeVisible()
   db()
 })
 
@@ -246,10 +245,9 @@ test('CUJ: customer directory: add, find, call, edit; plate hint on /add; call f
   await expect(history).toContainText('1 ครั้ง')
   await expect(history).toContainText('฿1 (1 รายการ)')
   await page.goto(`/history?q=${encodeURIComponent(id)}`)
-  await page.getByRole('button', { name: new RegExp(id) }).click()
-  await page.getByRole('dialog', { name: 'แก้ไขรายรับ' }).getByRole('button', { name: 'ลบ', exact: true }).click()
+  await (await openHistoryRow(page, new RegExp(id))).getByRole('button', { name: 'ลบ', exact: true }).click()
   await page.getByRole('button', { name: 'ลบรายการ' }).click()
-  await expect(page.getByText(`ไม่พบรายการที่ตรงกับ “${id}”`)).toBeVisible()
+  await expect(page.getByRole('main').getByText(/^ไม่พบในปี/)).toBeVisible()
   await page.goto('/customers')
   await page.getByRole('searchbox').fill(name)
   await row.getByRole('link', { name: new RegExp(`^${name}`) }).click()
@@ -327,11 +325,13 @@ test('clean up test data left by earlier runs', async ({ page }, info) => {
     for (let i = 0; i < 20; i++) {
       await page.goto(`/history?m=0&tab=${tab}&q=${encodeURIComponent(q)}`)
       await page.waitForFunction(() => !document.querySelector('[aria-busy="true"]'), null, { timeout: 30000 })
-      const rows = page.getByRole('button', { name: /แก้ไข/ })
-      const names = await rows.evaluateAll((els) => els.map((el) => (el.getAttribute('aria-label') ?? '').replace(/^แก้ไข /, '').replace(/ ฿.*$/, '')))
+      // The button of a table row is the plate, or the name of what was paid
+      const rows = page.locator('main table').getByRole('button', { name: /ดูรายละเอียด/ })
+      const names = await rows.evaluateAll((els) => els.map((el) => (el.firstElementChild?.textContent ?? '').trim()))
       const index = names.findIndex((n) => mine.test(n))
       if (index < 0) break
       await rows.nth(index).click()
+      await page.getByRole('main').getByRole('button', { name: 'แก้ไข', exact: true }).click()
       await page.locator('dialog[open]').getByRole('button', { name: 'ลบ', exact: true }).click()
       await page.getByRole('button', { name: 'ลบรายการ' }).click()
       await expect(page.getByRole('status').filter({ hasText: /^ลบ / })).toBeVisible()

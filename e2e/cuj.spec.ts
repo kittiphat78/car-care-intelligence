@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { LOGOUT_EMAIL, LOGOUT_PASSWORD } from './global-setup'
-import { expectAccessible, signIn, uniquePlate } from './helpers'
+import { expectAccessible, openHistoryRow, signIn, uniquePlate } from './helpers'
 
 // Critical user journeys (feature-inventory.md §7), each on a phone and a desktop.
 // Every test makes its own data (unique plates and customer names) on the local
@@ -120,18 +120,18 @@ test('CUJ-6 · find a record in history, change its price, then delete it', asyn
 
   await page.goto(`/history?q=${encodeURIComponent(plate)}`)
   await expectAccessible(page, info, 'history')
-  await page.getByRole('button', { name: new RegExp(plate) }).click()
-  const edit = page.getByRole('dialog', { name: 'แก้ไขรายรับ' })
+  const edit = await openHistoryRow(page, new RegExp(plate))
   await edit.getByLabel(/^ราคา \(บาท\)/).fill('250')
   await edit.getByRole('button', { name: 'บันทึกการแก้ไข' }).click()
   await expect(toast(page, 'บันทึกการแก้ไขแล้ว')).toBeVisible()
-  await expect(page.getByRole('button', { name: new RegExp(`${plate}.*฿250`) })).toBeVisible()
+  // One button on phones, a row of the table on desktop
+  const changed = { name: new RegExp(`${plate}.*฿250`) }
+  await expect(page.getByRole('button', changed).or(page.getByRole('row', changed))).toBeVisible()
 
-  await page.getByRole('button', { name: new RegExp(plate) }).click()
-  await page.getByRole('dialog', { name: 'แก้ไขรายรับ' }).getByRole('button', { name: 'ลบ', exact: true }).click()
+  await (await openHistoryRow(page, new RegExp(plate))).getByRole('button', { name: 'ลบ', exact: true }).click()
   await page.getByRole('button', { name: 'ลบรายการ' }).click()
   await expect(toast(page, `ลบ ${plate} ฿250 แล้ว`)).toBeVisible()
-  await expect(page.getByText(`ไม่พบรายการที่ตรงกับ “${plate}”`)).toBeVisible()
+  await expect(page.getByRole('main').getByText(/^ไม่พบในปี/)).toBeVisible()
 })
 
 test('CUJ-7 · export the month to Excel', async ({ page }) => {

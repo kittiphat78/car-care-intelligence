@@ -1,5 +1,6 @@
-import type { Expense, Record as AppRecord } from '@/types'
-import { addDays, bangkokParts, formatBangkok, startOfBangkokDay, toBangkokDay } from '@/lib/time/bangkok'
+import { DEFAULT_CUSTOMER_NAME, type Expense, type Record as AppRecord } from '@/types'
+import { addDays, bangkokParts, daysBetween, startOfBangkokDay, startOfWeek, toBangkokDay } from '@/lib/time/bangkok'
+import { dayName, topCustomers, type CustomerShare, type CustomerTimePeriod } from '@/features/dashboard/logic'
 
 // Pure rules of /history (screen-specifications.md §5, user-flows UF-HIST-01, UF-EXP-01)
 
@@ -8,7 +9,7 @@ export type JobFilter = 'all' | 'wash' | 'polish'
 
 export const MONTHS_TH = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'] as const
 
-/** Filters as kept in the URL: ?y ?m (0 = whole year) ?tab ?q ?from ?to ?job */
+/** Filters as kept in the URL: ?y ?m (0 = whole year) ?tab ?q ?from ?to ?job ?day */
 export interface HistoryFilters {
   year: number
   month: number
@@ -17,7 +18,12 @@ export interface HistoryFilters {
   from: string
   to: string
   job: JobFilter
+  /** One day of the month shown, chosen in the calendar; '' for all of them */
+  day: string
 }
+
+/** Beside (or above) the list: the calendar of the month, or whose cars its income came from. ?view=cust */
+export type PeriodView = 'cal' | 'cust'
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/
 
@@ -29,7 +35,7 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/
  */
 export function filterParams(params: Pick<URLSearchParams, 'get'>): string {
   const kept = new URLSearchParams()
-  for (const key of ['y', 'm', 'tab', 'q', 'from', 'to', 'job']) {
+  for (const key of ['y', 'm', 'tab', 'q', 'from', 'to', 'job', 'day']) {
     const value = params.get(key)
     if (value !== null) kept.set(key, value)
   }
@@ -41,15 +47,34 @@ export function parseFilters(params: URLSearchParams, now: Date = new Date()): H
   const year = Number(params.get('y'))
   const month = params.has('m') ? Number(params.get('m')) : today.month
   const job = params.get('job')
-  return {
+  const period = {
     year: Number.isInteger(year) && year >= 2000 && year <= today.year ? year : today.year,
     month: Number.isInteger(month) && month >= 0 && month <= 12 ? month : today.month,
+  }
+  const day = params.get('day') ?? ''
+  return {
+    ...period,
     tab: params.get('tab') === 'expense' ? 'expense' : 'income',
     q: params.get('q') ?? '',
     from: DAY.test(params.get('from') ?? '') ? params.get('from')! : '',
     to: DAY.test(params.get('to') ?? '') ? params.get('to')! : '',
     job: job === 'wash' || job === 'polish' ? job : 'all',
+    day: DAY.test(day) && period.month !== 0 && inside(day, period) ? day : '',
   }
+}
+
+const inside = (day: string, period: Pick<HistoryFilters, 'year' | 'month'>): boolean => {
+  const { first, last } = periodDays(period)
+  return day >= first && day <= last
+}
+
+/**
+ * Another month (or a whole year) with the same search and job. Dates outside it are dropped:
+ * they would hide every row of the new period.
+ */
+export function movedTo(f: HistoryFilters, period: Pick<HistoryFilters, 'year' | 'month'>): HistoryFilters {
+  const keep = (day: string) => (day && inside(day, period) ? day : '')
+  return { ...f, ...period, from: keep(f.from), to: keep(f.to), day: '' }
 }
 
 /** URL query for filters; defaults are left out so links stay short */
@@ -63,18 +88,43 @@ export function filtersQuery(f: HistoryFilters, now: Date = new Date()): string 
   if (f.from) params.set('from', f.from)
   if (f.to) params.set('to', f.to)
   if (f.tab === 'income' && f.job !== 'all') params.set('job', f.job)
+  if (f.day) params.set('day', f.day)
   return params.toString()
 }
 
-/** Number of filters narrowing the list beyond the month (for "ตัวกรอง (2)") */
+/** Number of filters narrowing the list beyond the month */
 export function activeFilterCount(f: HistoryFilters): number {
   return [f.q, f.from, f.to, f.tab === 'income' && f.job !== 'all'].filter(Boolean).length
+}
+
+/** The ones behind the ตัวกรอง button, for "ตัวกรอง (2)": the search stands beside it */
+export const panelFilterCount = (f: HistoryFilters): number => activeFilterCount({ ...f, q: '' })
+
+/**
+ * The months to choose from, newest first, year by year. Months to come are left out, unless
+ * something is already dated in them or one is being looked at.
+ */
+export function periodChoices(
+  now: { year: number; month: number },
+  earliestYear: number,
+  chosen: Pick<HistoryFilters, 'year' | 'month'>,
+  latestDated = 0,
+): Array<{ year: number; months: number[] }> {
+  const last = Math.max(now.month, latestDated, chosen.year === now.year ? chosen.month : 0)
+  return Array.from({ length: now.year - Math.min(earliestYear, chosen.year) + 1 }, (_, i) => {
+    const year = now.year - i
+    return { year, months: Array.from({ length: i === 0 ? last : 12 }, (_, m) => (i === 0 ? last : 12) - m) }
+  })
 }
 
 export const periodLabel = (f: Pick<HistoryFilters, 'year' | 'month'>) =>
   f.month === 0 ? `ปี ${f.year + 543}` : `${MONTHS_TH[f.month - 1]} ${f.year + 543}`
 
+/** The period inside a sentence: "เดือนธันวาคม 2569", "ปี 2569" */
+export const inPeriod = (f: Pick<HistoryFilters, 'year' | 'month'>) => (f.month === 0 ? '' : 'เดือน') + periodLabel(f)
+
 type Row = AppRecord | Expense
+const amountOf = (r: Row) => ('price' in r ? r.price : r.amount)
 
 function inMonth<T extends Row>(rows: readonly T[], month: number): T[] {
   return month === 0 ? [...rows] : rows.filter((r) => bangkokParts(r.created_at).month === month)
@@ -144,7 +194,7 @@ export function expenseSummary(expenses: readonly Expense[], month: number): { t
 
 export interface DayGroup<T> {
   day: string
-  /** "14 ต.ค. 2569 · อังคาร" */
+  /** "พ. 14 ต.ค." */
   label: string
   items: T[]
   total: number
@@ -159,17 +209,66 @@ export function groupByDay<T extends Row>(rows: readonly T[]): DayGroup<T>[] {
     const day = toBangkokDay(r.created_at)
     byDay.set(day, [...(byDay.get(day) ?? []), r])
   }
-  return [...byDay.entries()].map(([day, items]) => {
-    const start = startOfBangkokDay(day)
-    return {
-      day,
-      label: `${formatBangkok(start, { day: 'numeric', month: 'short', year: 'numeric' })} · ${formatBangkok(start, { weekday: 'long' })}`,
-      items,
-      total: items.reduce((s, r) => s + ('price' in r ? r.price : r.amount), 0),
-      washCount: items.filter((r) => 'type' in r && r.type === 'wash').length,
-      polishCount: items.filter((r) => 'type' in r && r.type === 'polish').length,
+  return [...byDay.entries()].map(([day, items]) => ({
+    day,
+    label: dayName(day),
+    items,
+    total: items.reduce((s, r) => s + amountOf(r), 0),
+    washCount: items.filter((r) => 'type' in r && r.type === 'wash').length,
+    polishCount: items.filter((r) => 'type' in r && r.type === 'polish').length,
+  }))
+}
+
+/** "ล้าง 6 ขัด 2"; a job nobody did is left out */
+export const jobsOf = (g: Pick<DayGroup<unknown>, 'washCount' | 'polishCount'>) =>
+  [g.washCount > 0 && `ล้าง ${g.washCount}`, g.polishCount > 0 && `ขัด ${g.polishCount}`].filter(Boolean).join(' ')
+
+// ── The period at a glance: a calendar of its days, its months, its customers ──
+
+/** Amount per month of the year, January first */
+export function amountsByMonth(days: ReadonlyArray<Pick<DayGroup<unknown>, 'day' | 'total'>>): number[] {
+  const months = Array<number>(12).fill(0)
+  for (const g of days) months[Number(g.day.slice(5, 7)) - 1] += g.total
+  return months
+}
+
+/** How green a day is: thirds of the best day of the month. The amount is written in it too */
+export const heatOf = (amount: number, best: number): 1 | 2 | 3 => Math.min(3, Math.max(1, Math.ceil((amount / best) * 3))) as 1 | 2 | 3
+
+/**
+ * The days a month's calendar shows, and the empty places before the first (weeks start on
+ * Monday). This month ends with this week, unless something is dated later.
+ */
+export function calendarDays(year: number, month: number, today: string, dated: Iterable<string> = []): { blanks: number; days: string[] } {
+  const { first, last } = periodDays({ year, month })
+  let end = last
+  if (today >= first && today <= last) {
+    end = addDays(startOfWeek(today), 6)
+    for (const day of dated) if (day > end) end = day
+    if (end > last) end = last
+  }
+  return { blanks: daysBetween(startOfWeek(first), first), days: Array.from({ length: daysBetween(first, end) + 1 }, (_, i) => addDays(first, i)) }
+}
+
+const NOTHING: CustomerTimePeriod = { washCount: 0, washAmount: 0, polishCount: 0, polishAmount: 0, total: 0 }
+
+/** Whose cars the income of the month (or year) came from, the way ภาพรวม shows it for this month */
+export function customerShares(records: readonly AppRecord[], month: number): CustomerShare[] {
+  const by = new Map<string, CustomerTimePeriod>()
+  for (const r of inMonth(records, month)) {
+    const name = r.customer_name?.trim() || DEFAULT_CUSTOMER_NAME
+    const sum = by.get(name) ?? { ...NOTHING }
+    if (r.type === 'polish') {
+      sum.polishCount += 1
+      sum.polishAmount += r.price
+    } else {
+      sum.washCount += 1
+      sum.washAmount += r.price
     }
-  })
+    sum.total += r.price
+    by.set(name, sum)
+  }
+  return topCustomers([...by].map(([customerName, sums]) => ({ customerName, week: NOTHING, month: sums, year: NOTHING })), 'month')
 }
 
 /** Rows a list shows at first and adds each time "แสดงเพิ่ม" is pressed (QA DEF-14) */
@@ -192,7 +291,7 @@ export function firstRows<T>(groups: readonly DayGroup<T>[], limit: number): { s
   return { shown, hidden: all - rows }
 }
 
-/** What the filters left: "พบ 3 รายการ · รวม ฿650", next to the period's summary (QA DEF-08) */
+/** What the filters left: "พบ 3 รายการ รวม ฿650", next to the period's summary (QA DEF-08) */
 export function groupsTotal<T>(groups: readonly DayGroup<T>[]): { count: number; total: number } {
   return groups.reduce((s, g) => ({ count: s.count + g.items.length, total: s.total + g.total }), { count: 0, total: 0 })
 }

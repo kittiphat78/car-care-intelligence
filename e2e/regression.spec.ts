@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { E2E_EMAIL } from './global-setup'
-import { signIn, uniquePlate } from './helpers'
+import { openHistoryRow, signIn, uniquePlate } from './helpers'
 
 // Step 08 · v1 features that the journeys in cuj.spec.ts do not reach
 // (feature-inventory.md F-06, F-08, F-28, F-29, F-39). See regression-report.md.
@@ -47,8 +47,7 @@ test('brand, customer and who saved a record come back; the customer is offered 
 
   // The record keeps the brand and customer, and says who saved it (audit, F-39)
   await page.goto(`/history?q=${encodeURIComponent(plate)}`)
-  await page.getByRole('button', { name: new RegExp(plate) }).click()
-  const edit = page.getByRole('dialog', { name: 'แก้ไขรายรับ' })
+  const edit = await openHistoryRow(page, new RegExp(plate))
   await expect(edit.getByRole('radio', { name: 'HONDA' })).toHaveAttribute('aria-checked', 'true')
   await expect(edit.getByLabel(/^ลูกค้า \/ เต็นท์/)).toHaveValue(customer)
   await expect(edit.getByText(new RegExp(`^${E2E_EMAIL.replace('.', '\\.')} · `))).toBeVisible()
