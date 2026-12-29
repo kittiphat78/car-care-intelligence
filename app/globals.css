@@ -23,6 +23,8 @@
   --animate-sheet-in: sheet-in var(--duration-slow) var(--ease-standard);
   --animate-side-in: side-in var(--duration-slow) var(--ease-standard);
   --animate-toast-in: toast-in var(--duration-base) var(--ease-standard);
+  --animate-page-in: fade-in var(--duration-fast) var(--ease-standard);
+  --animate-roll-up: roll-up 700ms var(--ease-standard);
 
   @keyframes fade-in {
     from { opacity: 0; }
@@ -39,6 +41,10 @@
   @keyframes toast-in {
     from { opacity: 0; transform: translateY(8px); }
   }
+  /* The shop's roller doors, from closed to where ShopFront puts them */
+  @keyframes roll-up {
+    from { transform: none; }
+  }
 }
 
 /* Toasts sit above the save bar on pages that have one */
@@ -48,19 +54,19 @@
 
 /* Short screen: a phone on its side, or large text (browser zoom shrinks the viewport;
  * rem follows the browser's default text size). Only below lg, where the bottom nav is. */
-@custom-variant short (@media (max-height: 31.25rem) and (width < 1000px));
+@custom-variant short (@media (max-height: 31.25rem) and (width < 62.5rem));
 
 /* A low window on a computer or a tablet on its side (a small notebook with browser bars) */
-@custom-variant pc-short (@media (max-height: 640px) and (width >= 1000px));
+@custom-variant pc-short (@media (max-height: 40rem) and (width >= 62.5rem));
 
 /* A computer with a mouse: controls may be 44px there. Everything a finger can touch is 48px. */
-@custom-variant mouse (@media (width >= 1000px) and (hover: hover) and (pointer: fine));
+@custom-variant mouse (@media (width >= 62.5rem) and (hover: hover) and (pointer: fine));
 
 /* On a short screen the save bar and the bottom nav took over half of it and left about
  * 130px for the form (Phase A H3). On a page with a save bar (/add) the form needs that
  * height more than the menu does, so the nav steps aside; it is back on the next page.
  * BottomNav drops its inline --size-nav-bottom while it is hidden, so this value applies. */
-@media (max-height: 31.25rem) and (width < 1000px) {
+@media (max-height: 31.25rem) and (width < 62.5rem) {
   :root:has([data-action-bar]) {
     --size-nav-bottom: 0px;
   }
@@ -79,7 +85,7 @@ html:has(dialog[open]) {
 
 /* Messages sit at the bottom right on a computer. Where the rows of a page end in buttons just
  * there, the page asks for the left side instead (data-toasts="start"). */
-@media (width >= 1000px) {
+@media (width >= 62.5rem) {
   :root:has([data-toasts="start"]) [data-toast-stack] {
     right: auto;
     left: calc(var(--size-sidebar) + 1.5rem);
@@ -135,15 +141,6 @@ html:has(dialog[open]) {
   }
 }
 
-/* A figure sent by the server waits, blank, until the page can count it up (CountUp.tsx sets
- * data-live). After 1.2 s it shows by itself, so a slow phone never hides an amount for long. */
-[data-count]:not([data-live]) {
-  animation: count-hold 1.2s;
-}
-@keyframes count-hold {
-  0%, 99% { visibility: hidden; }
-}
-
 /* Page-wide defaults on top of Tailwind's preflight */
 @layer base {
   html {
@@ -153,7 +150,7 @@ html:has(dialog[open]) {
        keep it clear of the fixed bottom nav and the save bar (WCAG 2.4.11) */
     scroll-padding-bottom: calc(var(--toast-offset, var(--size-nav-bottom)) + 1rem);
   }
-  @media (min-width: 1000px) {
+  @media (min-width: 62.5rem) {
     html {
       scroll-padding-bottom: 1rem;
     }
@@ -179,6 +176,10 @@ html:has(dialog[open]) {
   /* Amounts line up in every list: all digits are equally wide */
   body {
     font-variant-numeric: tabular-nums;
+  }
+  /* An amount about to count up from 0 does not show where it will end first (count-start.ts) */
+  [data-counting] [data-count]:not([data-live]) {
+    visibility: hidden;
   }
   /* Browser autofill paints its own box inside the field; keep the field's colours */
   input:-webkit-autofill,

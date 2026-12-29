@@ -61,7 +61,7 @@ test('a tab opened a moment ago opens again with no server request', async ({ pa
   await menu.getByRole('link', { name: /ค้างชำระ/ }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'ค้างชำระ' })).toBeVisible()
   await menu.getByRole('link', { name: /ภาพรวม/ }).click()
-  await expect(page.getByRole('heading', { level: 1, name: 'ภาพรวมวันนี้' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: /^ภาพรวม .*\d/ })).toBeVisible()
   // The browser kept /debts (staleTimes in next.config.ts)
   expect(
     await serverRenders(page, '/debts', async () => {

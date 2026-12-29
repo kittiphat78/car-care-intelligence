@@ -111,6 +111,41 @@
   --color-front-dark: #2F7A58;
   --color-front-dark-2: #226145;
 
+  /* ── The street the shop stands on: ภาพรวม from 700px, and the picture in the weather box ── */
+  --color-air: #DDE8DB;
+  --color-air-wet: #C9D0C8;
+  --color-cloud: #A5AFA6;
+  --color-rain: #66726A;
+  --color-sun: #F3C14F;
+  --color-far-1: #CBDACA;
+  --color-far-2: #B7CCB9;
+  --color-far-3: #A3BBA7;
+  --color-shop-wall: #1B5640;
+  --color-shop-in: #0A2219;
+  --color-shop-in-2: #061711;
+  --color-tank: #C4C9C2;
+  --color-tank-2: #A0A89F;
+  --color-trunk: #6D6656;
+  --color-tyre: #1C211E;
+  --color-tyre-line: #4D5550;
+  --color-post: #8A3400;                /* the sign by the road: what is owed */
+  --color-on-post: #FFFAF0;
+  --color-plate-ring: #8D8778;          /* edge of the small plates under parked cars */
+
+  /* ── Income of the month, on phones, and the bars of the charts ── */
+  --color-month: #DFEBE2;
+  --color-on-month-2: #4C5A52;
+  --color-month-line: #BFD3C6;
+  --color-month-track: #C9DCCF;
+  --color-month-bar: #6F9F87;
+  --color-bar: #B5CCBD;                 /* every bar but the chosen one */
+
+  /* ── Placeholder blocks on coloured parts of ภาพรวม ── */
+  --color-sk-sign: #E7DDC6;
+  --color-sk-owe: #F0D5BB;
+  --color-sk-post: #A6521F;
+  --color-sk-air: #C3D3C4;
+
   /* ── Type — rem so the phone's text size works; letter-spacing 0 for Thai ──
    * 13 labels · 15 text · 17 main text and fields · 20 headings and amounts · 28 / 44 / 56 figures */
   --font-sans: var(--font-plex-thai), "IBM Plex Sans Thai Looped", "Noto Sans Thai Looped", system-ui, sans-serif;
@@ -180,14 +215,16 @@
   --duration-base: 220ms;
   --duration-slow: 320ms;
 
-  /* ── Breakpoints: tablet held upright 700 · tablet on its side and notebooks 1000 (side menu
-   * as icons) · 1200 (side menu with names) · 1340 and 1500 larger notebooks and desktops ── */
-  --breakpoint-sm: 640px;
-  --breakpoint-md: 700px;
-  --breakpoint-lg: 1000px;
-  --breakpoint-xl: 1200px;
-  --breakpoint-2xl: 1340px;
-  --breakpoint-3xl: 1500px;
+  /* ── Breakpoints: 640px · tablet held upright 700 · tablet on its side and notebooks 1000
+   * (side menu as icons) · 1200 (side menu with names) · 1340 and 1500 larger notebooks and
+   * desktops. In rem: with larger text set in the browser a notebook moves to the layout of a
+   * smaller screen, instead of squeezing big words into narrow columns ── */
+  --breakpoint-sm: 40rem;
+  --breakpoint-md: 43.75rem;
+  --breakpoint-lg: 62.5rem;
+  --breakpoint-xl: 75rem;
+  --breakpoint-2xl: 83.75rem;
+  --breakpoint-3xl: 93.75rem;
 
   /* ── Spacing — Tailwind's own 4px scale covers the rest; these are the semantic ones ── */
   --page-gutter: 20px;
@@ -196,8 +233,8 @@
   /* ── Size ──
    * 4rem, not 64px: grows with the text size; BottomNav keeps it equal to its real height */
   --size-nav-bottom: calc(4rem + env(safe-area-inset-bottom, 0px));
-  --size-sidebar: 100px;
-  --size-content-max: 720px;
+  --size-sidebar: 6.25rem;
+  --size-content-max: 45rem;
 
   /* ── Focus ── */
   --focus-ring-offset: 2px;
@@ -206,23 +243,23 @@
   --sk: #E3EAE5;
 }
 
-@media (min-width: 700px) {
+@media (min-width: 43.75rem) {
   :root {
     --page-gutter: 24px;
     --card-padding: 20px;
   }
 }
 
-@media (min-width: 1000px) {
+@media (min-width: 62.5rem) {
   :root {
     --page-gutter: 28px;
-    --size-content-max: 1200px;
+    --size-content-max: 75rem;
   }
 }
 
-@media (min-width: 1200px) {
+@media (min-width: 75rem) {
   :root {
-    --size-sidebar: 208px;
+    --size-sidebar: 13rem;
   }
 }
 
@@ -317,6 +354,38 @@
   --color-front-light-2: #C4BCA6;
   --color-front-dark: #2F7A58;
   --color-front-dark-2: #235F45;
+
+  --color-air: #15211B;
+  --color-air-wet: #1B211D;
+  --color-cloud: #3A453E;
+  --color-rain: #8D9A91;
+  --color-sun: #F3C14F;
+  --color-far-1: #1B2A22;
+  --color-far-2: #21342A;
+  --color-far-3: #2B4236;
+  --color-shop-wall: #1F5540;
+  --color-shop-in: #CDB987;
+  --color-shop-in-2: #A8966A;
+  --color-tank: #5B625C;
+  --color-tank-2: #474D48;
+  --color-trunk: #6D6656;
+  --color-tyre: #1C211E;
+  --color-tyre-line: #4D5550;
+  --color-post: #FFB77D;
+  --color-on-post: #1D1C1A;
+  --color-plate-ring: #8D8778;
+
+  --color-month: #1C3529;
+  --color-on-month-2: #B4C7BB;
+  --color-month-line: #355344;
+  --color-month-track: #10211A;
+  --color-month-bar: #6B9A82;
+  --color-bar: #4C6B5A;
+
+  --color-sk-sign: #2A2824;
+  --color-sk-owe: #4A3323;
+  --color-sk-post: #E39A5E;
+  --color-sk-air: #24382D;
 
   --shadow-elevation-1: 0 0 0 1px #2E2D2A;
   --shadow-elevation-2: 0 0 0 1px #3A3835;

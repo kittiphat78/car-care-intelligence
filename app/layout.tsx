@@ -3,6 +3,7 @@ import { IBM_Plex_Sans_Thai_Looped } from 'next/font/google'
 import './globals.css'
 import { Providers } from '@/components/patterns/Providers'
 import { DEFAULT_THEME, THEME_COLOR, THEME_STORAGE_KEY } from '@/components/patterns/theme-constants'
+import { countScript } from '@/components/ui/count-start'
 
 // A Thai face with loops, easy to read in the sun. Only the weights the design uses: 400 for
 // text, 600 for headings and amounts. Together 63 KB, about the same as the font before (56 KB).
@@ -89,6 +90,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <meta name="darkreader-lock" />
         <meta name="color-scheme" content="light dark" />
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        <script dangerouslySetInnerHTML={{ __html: countScript }} />
       </head>
       <body className="min-h-dvh bg-bg font-sans text-body tracking-normal text-text antialiased md:bg-page">
         <Providers>{children}</Providers>

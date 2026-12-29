@@ -87,7 +87,7 @@ export function CustomerHistoryCard({ customerId, refreshKey }: { customerId: st
           <h3 className="text-label text-text">
             รายการล่าสุด{data!.visits > data!.recent.length ? ` (${data!.recent.length} จาก ${data!.visits.toLocaleString('en-US')})` : ''}
           </h3>
-          <ul className="-mx-2 grid grid-cols-1 divide-y divide-border">
+          <ul className="grid grid-cols-1 divide-y divide-border [--row-bleed:var(--card-padding)]">
             {data!.recent.map(({ record, sure }) => (
               <li key={record.id}>
                 <IncomeRow record={record} showDate below={sure ? undefined : 'ทะเบียนตรงแค่ตัวเลข'} onOpen={(r) => edit.open('income', r.id)} />

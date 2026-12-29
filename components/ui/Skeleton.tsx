@@ -34,27 +34,21 @@ export function SkeletonMoney({ className }: { className?: string }) {
   return <Skeleton className={cn('h-12 w-48', className)} />
 }
 
-/**
- * One RecordRow, line for line (plate + badge on the left, price + time on the right;
- * each bar one line of the same text style), so a list does not grow when rows arrive
- * (Step 09 O-10)
- */
+/** One line of a list of cars, line for line, so the list does not grow when the cars arrive (Step 09 O-10) */
 export function SkeletonRow({ className }: { className?: string }) {
   return (
-    <div className={cn('flex items-center gap-3 py-3', className)}>
-      <Skeleton className="size-10 shrink-0 rounded-md" />
-      <div className="grid min-w-0 flex-1 grid-cols-1 gap-0.5">
-        <div className="text-subheading">
-          <Skeleton className="h-[1lh] w-2/5" />
-        </div>
-        <Skeleton className="h-6 w-14" />
+    <div className={cn('flex min-h-16 items-center gap-3 py-2 md:min-h-13 md:py-1', className)}>
+      <Skeleton className="h-9 w-26 shrink-0 md:h-8 md:w-24" />
+      <div className="grid min-w-0 flex-1 grid-cols-1 gap-y-0.5 text-body leading-snug">
+        <Skeleton className="my-[0.1lh] h-[0.8lh] w-16" />
+        <Skeleton className="my-[0.1lh] h-[0.8lh] w-24 max-w-full" />
       </div>
-      <div className="grid grid-cols-1 justify-items-end gap-0.5">
+      <div className="grid grid-cols-1 justify-items-end">
         <div className="text-subheading">
-          <Skeleton className="h-[1lh] w-16" />
+          <Skeleton className="my-[0.1lh] h-[0.8lh] w-14" />
         </div>
         <div className="text-caption">
-          <Skeleton className="h-[1lh] w-10" />
+          <Skeleton className="my-[0.1lh] h-[0.8lh] w-12" />
         </div>
       </div>
     </div>

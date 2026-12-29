@@ -593,14 +593,14 @@ const RecordList = memo(function RecordList({
       {(shown as typeof groups).map((g) => (
         <section key={g.day} aria-label={g.label}>
           <DayGroupHeader group={g} kind={kind} />
-          <Card className="p-2!">
-            <ul className="grid grid-cols-1 divide-y divide-border">
+          <Card className="py-1!">
+            <ul className="grid grid-cols-1 divide-y divide-border [--row-bleed:var(--card-padding)]">
               {(g.items as Array<AppRecord | Expense>).map((row) => (
                 <li key={row.id}>
                   {kind === 'income' ? (
-                    <IncomeRow record={row as AppRecord} showAudit onOpen={(r) => onOpen(r.id)} />
+                    <IncomeRow record={row as AppRecord} onOpen={(r) => onOpen(r.id)} />
                   ) : (
-                    <ExpenseRow expense={row as Expense} showAudit onOpen={(e) => onOpen(e.id)} />
+                    <ExpenseRow expense={row as Expense} onOpen={(e) => onOpen(e.id)} />
                   )}
                 </li>
               ))}

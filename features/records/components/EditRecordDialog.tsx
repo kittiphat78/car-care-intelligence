@@ -64,6 +64,12 @@ export function EditRecordDialog({ target, onClose, onChanged }: EditRecordDialo
 function AuditInfo({ row }: { row: AppRecord | Expense }) {
   return (
     <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 rounded-md bg-surface-2 px-3 py-2 text-caption">
+      {'seq_number' in row && row.seq_number != null && (
+        <>
+          <dt className="text-text-tertiary">คันที่</dt>
+          <dd className="text-text-secondary">{row.seq_number} ของวัน</dd>
+        </>
+      )}
       <dt className="text-text-tertiary">เพิ่มโดย</dt>
       <dd className="min-w-0 break-all text-text-secondary">
         {row.created_by_email || '—'} · {stamp(row.created_at)}

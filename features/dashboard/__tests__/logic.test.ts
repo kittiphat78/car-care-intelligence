@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { customersThisMonth, periodTotals, toChartData, toCustomerBreakdown, todayShares, toStats, type CustomerTimePeriod } from '@/features/dashboard/logic'
+import { customersThisMonth, dayName, periodTotals, toChartData, toCustomerBreakdown, toStats, type CustomerTimePeriod } from '@/features/dashboard/logic'
 
 const p = (washCount: number, washAmount: number, polishCount = 0, polishAmount = 0): CustomerTimePeriod =>
   ({ washCount, washAmount, polishCount, polishAmount, total: washAmount + polishAmount })
@@ -33,18 +33,16 @@ describe('toChartData', () => {
     expect(toChartData(series, 'month', '2026-10-14')).toHaveLength(30)
   })
 
-  it('labels week bars with Thai weekdays and month bars with the day number', () => {
-    expect(toChartData([], 'week', '2026-10-14').at(-1)?.label).toBe(new Date('2026-10-14T00:00:00+07:00').toLocaleDateString('th-TH', { weekday: 'short', timeZone: 'Asia/Bangkok' }))
-    expect(toChartData([], 'month', '2026-10-14').at(-1)?.label).toBe('14')
+  it('labels each of 7 bars with its weekday and day, and every fifth of 30 with its day, today included', () => {
+    expect(toChartData([], 'week', '2026-10-14').map((d) => d.label)).toEqual(['พฤ. 8', 'ศ. 9', 'ส. 10', 'อา. 11', 'จ. 12', 'อ. 13', 'พ. 14'])
+    expect(toChartData([], 'month', '2026-10-14').map((d) => d.label).filter(Boolean)).toEqual(['19', '24', '29', '4', '9', '14'])
   })
 
-  it('names the month on the first day and on each 1st of 30 days, and the full date of every day (QA DEF-12)', () => {
+  it('knows the date of every day, for the table and the bar that is read alone (QA DEF-12)', () => {
     const month = toChartData([], 'month', '2026-10-14')
-    const day = (d: string, options: Intl.DateTimeFormatOptions) => new Date(`${d}T00:00:00+07:00`).toLocaleDateString('th-TH', { ...options, timeZone: 'Asia/Bangkok' })
-    expect(month[0].label).toBe(day('2026-09-15', { day: 'numeric', month: 'short' }))
-    expect(month.find((d) => d.label.startsWith('1 '))?.label).toBe(day('2026-10-01', { day: 'numeric', month: 'short' }))
-    expect(month[1].label).toBe('16')
-    expect(month.at(-1)?.date).toBe(day('2026-10-14', { weekday: 'short', day: 'numeric', month: 'short' }))
+    expect(month[0].date).toBe('อ. 15 ก.ย.')
+    expect(month.at(-1)?.date).toBe('พ. 14 ต.ค.')
+    expect(dayName('2026-12-24', true)).toBe('พฤ. 24 ธ.ค. 2569')
   })
 })
 
@@ -61,7 +59,7 @@ describe('toCustomerBreakdown', () => {
   })
 })
 
-describe('glass home figures (ADR-28)', () => {
+describe('income of the week and the month', () => {
   const p = (total: number, washCount = 0, polishCount = 0): CustomerTimePeriod => ({ washCount, washAmount: 0, polishCount, polishAmount: 0, total })
   const rows = [
     { key: '', week: p(300, 2), month: p(900, 6), year: p(900, 6) },
@@ -76,11 +74,6 @@ describe('glass home figures (ADR-28)', () => {
 
   it('counts named customers with income this month only', () => {
     expect(customersThisMonth(rows)).toBe(1)
-  })
-
-  it('gives the share received and the share of washes, with no division by zero', () => {
-    expect(todayShares(toStats({ totalIncome: 1000, paidIncome: 780, unpaidIncome: 220, expense: 0, washCount: 18, polishCount: 2, yesterdayIncome: 0 }))).toEqual({ paidPct: 78, washPct: 90 })
-    expect(todayShares(toStats({ totalIncome: 0, paidIncome: 0, unpaidIncome: 0, expense: 0, washCount: 0, polishCount: 0, yesterdayIncome: 0 }))).toEqual({ paidPct: 0, washPct: 0 })
   })
 })
 

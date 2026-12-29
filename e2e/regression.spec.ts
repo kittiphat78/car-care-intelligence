@@ -61,21 +61,20 @@ test('brand, customer and who saved a record come back; the customer is offered 
   await expect(page.getByLabel(/^ลูกค้า \/ เต็นท์/)).toHaveValue(customer)
 })
 
-test('the dashboard still works when the chart file cannot be downloaded (D-11)', async ({ page }) => {
+test('the dashboard still works when the chart cannot be shown (D-11)', async ({ page }) => {
+  // The chart is part of the page now, with no file of its own to lose; its figures still can be
   await signIn(page)
-  // File names change with every build; find the chart library by its content
-  await page.route(/\/_next\/static\/.*\.js/, async (route) => {
-    const response = await route.fetch()
-    if ((await response.text()).includes('recharts')) return route.abort('internetdisconnected')
-    return route.fulfill({ response })
-  })
-  await page.goto('/more')
-  // Go there inside the app, as a person would (the menu shows one visible link)
-  await page.getByRole('link', { name: 'ภาพรวม', exact: true }).click()
-  await expect(page).toHaveURL('/')
-  await expect(page.getByRole('region', { name: 'เงินสดสุทธิวันนี้' })).toBeVisible()
+  const net = page.getByRole('region', { name: 'เงินสดสุทธิวันนี้' })
+  await expect(net).toContainText('฿')
+  await page.route('**/rest/v1/rpc/daily_series*', (route) => route.abort('internetdisconnected'))
+  await page.getByRole('button', { name: /^อัปเดตข้อมูล/ }).click()
   await expect(page.getByText('โหลดกราฟไม่สำเร็จ')).toBeVisible()
-  await expect(page.getByRole('heading', { level: 1, name: 'ภาพรวมวันนี้' })).toBeVisible()
+  await expect(net).toContainText('฿')
+  await expect(page.getByRole('region', { name: 'รายการวันนี้' })).toBeVisible()
+
+  await page.unroute('**/rest/v1/rpc/daily_series*')
+  await page.getByRole('region', { name: 'รายรับ-รายจ่าย' }).getByRole('button', { name: 'ลองอีกครั้ง' }).click()
+  await expect(page.getByText('โหลดกราฟไม่สำเร็จ')).toBeHidden()
 })
 
 test('a history search typed before the page is ready stays and filters (D-08, ADR-31)', async ({ page }) => {

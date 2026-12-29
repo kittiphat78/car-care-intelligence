@@ -278,7 +278,7 @@ test.describe('sign-in rules in the app', () => {
     await page.waitForURL((u) => u.pathname === '/')
     await expect(page.getByText('ยังไม่มีงานวันนี้')).toBeVisible()
     await expect(page.getByRole('link', { name: /ค้างชำระ.*฿/ })).toHaveCount(0)
-  await expect(page.getByRole('link', { name: /ค้างชำระ.*ไม่มียอดค้าง.*ดูทั้งหมด/ })).toBeVisible()
+    await expect(page.getByText('ไม่มียอดค้าง').filter({ visible: true })).toBeVisible()
     await page.goto('/debts')
     await expect(page.getByText('ไม่มีรายการค้างชำระ')).toBeVisible()
     await page.goto('/history?m=0')
@@ -289,6 +289,6 @@ test.describe('sign-in rules in the app', () => {
 
   test('a member who signs in again lands on the dashboard', async ({ page }) => {
     await signIn(page)
-    await expect(page.getByRole('heading', { level: 1, name: 'ภาพรวมวันนี้' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: /^ภาพรวม .*\d/ })).toBeVisible()
   })
 })
