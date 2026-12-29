@@ -12,7 +12,7 @@ import { ChoiceGroup } from '@/components/ui/ChoiceGroup'
 import { useToast } from '@/components/ui/Toast'
 import { EmptyState, ErrorState } from '@/components/patterns/EmptyState'
 import { useOnline } from '@/components/patterns/StatusBar'
-import { CustomerFormDialog } from '@/features/customers/components/CustomerFormDialog'
+import { CustomerForm } from '@/features/customers/components/CustomerForm'
 import { useCustomerDirectory } from '@/features/customers/hooks'
 import { UNPAID_KEY, peek, seed, type ServerData } from '@/lib/data-store'
 import { pushUrl, replaceUrl, useUrlDialog } from '@/lib/url-state'
@@ -197,7 +197,7 @@ export function DebtsScreen({ initial = null }: { initial?: ServerData<Result<Ap
 
       <SettleDialog group={settling} onClose={closeSettle} onSettled={reload} />
       <EditRecordSheet target={edit.target} onClose={edit.close} onChanged={reload} />
-      <CustomerFormDialog
+      <CustomerForm
         open={addCustomer.value === 'new' && directory.customers !== null}
         customer={null}
         start={addFor ? { name: addFor.name, plates: addFor.plates } : undefined}

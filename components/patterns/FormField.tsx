@@ -58,7 +58,7 @@ export function FormField({ id, label, required, hint, error, length, asGroup, a
         </p>
       )}
       {error && (
-        <p id={errorId(id)} className="flex items-start gap-1.5 text-body font-semibold text-danger-text">
+        <p id={errorId(id)} className="mt-1 flex items-start gap-1.5 text-body font-semibold text-danger-text">
           <Icon name="alert" size="sm" className="mt-1" />
           {error}
         </p>

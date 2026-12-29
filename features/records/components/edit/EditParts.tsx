@@ -3,7 +3,6 @@
 import { useMemo, type KeyboardEvent, type ReactNode } from 'react'
 import { DEFAULT_CUSTOMER_NAME } from '@/types'
 import { cn } from '@/lib/cn'
-import { bangkokToday, formatBangkok, toBangkokDay } from '@/lib/time/bangkok'
 import { Car } from '@/components/shop/Car'
 import { Plate } from '@/components/shop/Plate'
 import { Button } from '@/components/ui/Button'
@@ -18,6 +17,7 @@ import { dayName } from '@/features/dashboard/logic'
 import { EXPENSE_PRESETS, type EditTarget } from '../../editor'
 import { useKnownCustomerNames, useRecentCustomers } from '../../hooks'
 import { deleteQuestion, editId, type EditForm } from '../../useEditForm'
+import { Audit, dayOf, momentOf } from '../Audit'
 import { CarTypePicker, PriceEntry } from '../add/EntryFields'
 import { BrandBox, CustomerBox, NoteBox } from '../add/MoreFields'
 import { Key } from '../add/SaveBar'
@@ -27,12 +27,6 @@ import { PriceQuestion } from '../PriceQuestion'
 // beside the history list. The price and whether it is paid can be changed at once, because
 // those are what changes; the rest is read first, and opens for changing with one tap.
 
-const otherYear = (day: string) => day.slice(0, 4) !== bangkokToday().slice(0, 4)
-/** "พฤ. 24 ธ.ค. 14:02 น." */
-const when = (at: string) => {
-  const day = toBangkokDay(at)
-  return `${dayName(day, otherYear(day))} ${thaiTime(formatBangkok(at, { hour: '2-digit', minute: '2-digit', hour12: false }))}`
-}
 const errorOf = (form: EditForm, id: string) => form.errors.find((e) => e.id === id)?.message ?? null
 const ID = {
   price: editId('income-price'),
@@ -52,7 +46,7 @@ export function EditTitle({ target }: { target: EditTarget }) {
     return (
       <>
         <span className="sr-only">แก้ไขรายจ่าย</span> <span className="block wrap-anywhere">{target.row.title}</span>{' '}
-        <span className="block text-body font-normal text-text-secondary">รายจ่าย {dayName(toBangkokDay(target.row.created_at), otherYear(toBangkokDay(target.row.created_at)))}</span>
+        <span className="block text-body font-normal text-text-secondary">รายจ่าย {dayOf(target.row.created_at)}</span>
       </>
     )
   const type = target.row.services?.[0]
@@ -118,7 +112,7 @@ export function EditFields({ form, note }: { form: EditForm; /** Beside the name
           </Rest>
         </>
       )}
-      <Audit target={target} />
+      <Audit row={target.row} />
     </div>
   )
 }
@@ -138,7 +132,7 @@ function Facts({ form, target }: { form: EditForm; target: Extract<EditTarget, {
     ['งาน', row.type === 'polish' ? 'ขัดสี' : 'ล้างรถ'],
     ['ลูกค้า', row.customer_name || DEFAULT_CUSTOMER_NAME],
     ['ยี่ห้อ', brand || 'ไม่ได้ระบุ'],
-    ['วันที่', when(row.created_at)],
+    ['วันที่', momentOf(row.created_at)],
     ...(row.seq_number != null ? ([['คันที่', `${row.seq_number} ของวัน`]] as Array<[string, string]>) : []),
     ['หมายเหตุ', note || 'ไม่มี'],
   ]
@@ -242,21 +236,6 @@ function WhenFields({ form }: { form: EditForm }) {
       <FormField id="edit-time" label="เวลา" hint={thaiTime(time)}>
         <TextInput id="edit-time" type="time" step={60} value={time} onChange={(e) => e.target.value && form.setTime(e.target.value)} aria-describedby={describedBy('edit-time', { hint: true })} />
       </FormField>
-    </div>
-  )
-}
-
-/** Who saved it, and who changed it last */
-function Audit({ target: { row } }: { target: EditTarget }) {
-  const line = (name: string, by: string | undefined, at: string) => (
-    <p>
-      {name} <span className="wrap-anywhere">{by || 'ไม่ทราบ'}</span> <span className="whitespace-nowrap">{when(at)}</span>
-    </p>
-  )
-  return (
-    <div className="text-caption text-text-secondary">
-      {line('เพิ่มโดย', row.created_by_email, row.created_at)}
-      {row.updated_at && line('แก้ไขล่าสุด', row.updated_by_email, row.updated_at)}
     </div>
   )
 }

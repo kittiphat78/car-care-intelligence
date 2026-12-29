@@ -265,7 +265,7 @@ describe('DebtsScreen', () => {
     fireEvent.click(within(screen.getAllByRole('article')[0]).getByRole('button', { name: 'เพิ่มเบอร์ เต็นท์ B' }))
     const form = await screen.findByRole('dialog', { name: 'เพิ่มลูกค้า' })
     expect(within(form).getByRole('textbox', { name: /ชื่อลูกค้า/ })).toHaveValue('เต็นท์ B')
-    expect(within(form).getByRole('textbox', { name: 'ทะเบียน' })).toHaveValue('กข 3')
+    expect(within(form).getByRole('textbox', { name: 'ทะเบียนรถ' })).toHaveValue('กข 3')
   })
 
   it('lets the user pick when several customers match (AC-10-2)', async () => {

@@ -76,7 +76,11 @@ export function problemLines(errors: readonly FieldError[], fields: FieldList, d
     const value = key && (draft as { [key: string]: unknown })[key]
     return typeof value === 'string' ? value.trim() === '' : value == null
   }
-  const line = (start: string, list: readonly FieldError[]) => (list.length ? [`${start} ${list.map((e) => e.label).join(', ')}`] : [])
+  return linesOf(errors, isEmpty)
+}
+
+export function linesOf<E extends FieldError>(errors: readonly E[], isEmpty: (e: E) => boolean): string[] {
+  const line = (start: string, list: readonly E[]) => (list.length ? [`${start} ${list.map((e) => e.label).join(', ')}`] : [])
   return [...line('ยังขาด', errors.filter(isEmpty)), ...line('ต้องแก้', errors.filter((e) => !isEmpty(e)))]
 }
 

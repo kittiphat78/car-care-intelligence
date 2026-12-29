@@ -108,7 +108,7 @@ test('plates and customer names are never cut in lists', async ({ page }) => {
   // Plates and customer names of the rows, debt card names and customer card names: fully shown
   const cut = () =>
     page.evaluate(() =>
-      [...document.querySelectorAll('main .plate-frame, main [data-who], main article h2, main li button .font-semibold, main a .text-heading')]
+      [...document.querySelectorAll('main .plate-frame, main [data-who], main article h2, main li button .font-semibold, main li .text-subheading')]
         .filter((el) => el.scrollWidth > el.clientWidth + 1 || getComputedStyle(el).textOverflow === 'ellipsis')
         .map((el) => el.textContent),
     )
@@ -163,7 +163,7 @@ test('tables fit iPad Pro portrait and small laptops, and scroll with large text
   expect(await sideways(), 'no page scroll with text 200%').toBeLessThanOrEqual(0)
   await page.evaluate(() => (document.documentElement.style.fontSize = ''))
 
-  // Customer names in the table are 44 px targets (they were 21 px). The CI seed has no
+  // Customers in the list are 44 px targets (they were 21 px), the whole row of them. The CI seed has no
   // customers, so add one and remove it afterwards (service key, local only)
   const who = `ทดสอบ E2E-T ${`${Date.now() % 10000}`.padStart(4, '0')}`
   try {
@@ -171,12 +171,16 @@ test('tables fit iPad Pro portrait and small laptops, and scroll with large text
     await page.getByRole('button', { name: 'เพิ่มลูกค้า' }).first().click()
     const form = page.getByRole('dialog', { name: 'เพิ่มลูกค้า' })
     await form.getByRole('textbox', { name: /ชื่อลูกค้า/ }).fill(who)
-    await form.getByRole('button', { name: 'บันทึก', exact: true }).click()
-    await expect(page.getByRole('heading', { level: 1, name: who })).toBeVisible()
+    await form.getByRole('button', { name: 'บันทึกลูกค้า' }).click()
+    await expect(page.getByRole('heading', { level: 2, name: who })).toBeVisible()
     await page.goto('/customers')
-    const name = page.locator('main table tbody').getByRole('link', { name: who })
-    await expect(name).toBeVisible()
-    expect((await name.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+    const name = page.getByRole('button', { name: who, exact: true })
+    const row = page.getByRole('list', { name: 'รายชื่อลูกค้า' }).getByRole('listitem').filter({ has: name })
+    await expect(row).toBeVisible()
+    const { height } = (await row.boundingBox())!
+    expect(height).toBeGreaterThanOrEqual(44)
+    await row.click({ position: { x: 3, y: height / 2 } })
+    await expect(name).toHaveAttribute('aria-pressed', 'true')
   } finally {
     const { url, serviceKey } = localSupabase()
     await fetch(`${url}/rest/v1/customers?name=like.${encodeURIComponent('ทดสอบ E2E-T*')}`, {

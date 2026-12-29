@@ -22,7 +22,8 @@ import {
   vehicleMake,
   searchCustomers,
   telHref,
-  vehicleSummary,
+  phoneFor,
+  vehiclesFor,
 } from '../logic'
 import type { Customer } from '../types'
 
@@ -72,12 +73,12 @@ describe('phone numbers', () => {
   })
 
   it('says in Thai what is wrong', () => {
-    expect(phoneProblem('')).toBe('กรุณากรอกเบอร์โทร')
+    expect(phoneProblem('')).toBe('ใส่เบอร์โทร')
     expect(phoneProblem('08x2345678')).toBe('เบอร์โทรใส่ได้เฉพาะตัวเลข')
     expect(phoneProblem('812345678')).toBe('เบอร์โทรต้องขึ้นต้นด้วย 0')
     expect(phoneProblem('081234567')).toMatch(/^เบอร์มือถือต้องมี 10 หลัก/)
     expect(phoneProblem('08123456789')).toMatch(/^เบอร์มือถือต้องมี 10 หลัก/)
-    expect(phoneProblem('05312345')).toMatch(/^เบอร์บ้าน\/ร้านต้องมี 9 หลัก/)
+    expect(phoneProblem('05312345')).toMatch(/^เบอร์บ้านหรือร้านต้องมี 9 หลัก/)
     expect(phoneProblem('0112345678')).toMatch(/^เบอร์โทรไม่ถูกต้อง/)
   })
 
@@ -188,11 +189,15 @@ describe('reading a customer', () => {
     expect(primaryPhone(customer('x'))).toBeNull()
   })
 
-  it('summarises vehicles as the first plate, its brand and model, and how many more', () => {
-    const c = customer('x', [], ['1กข 1234', '2', '3'])
-    c.customer_vehicles[0] = { ...c.customer_vehicles[0], brand: 'toyota', model: 'Hilux Revo' }
-    expect(vehicleSummary(c)).toEqual({ first: '1กข 1234', make: 'TOYOTA Hilux Revo', more: 2 })
-    expect(vehicleSummary(customer('x'))).toEqual({ first: null, make: '', more: 0 })
+  it('puts the number and the car a search found first', () => {
+    const c = customer('x', [['0800000001', undefined, true], ['0800000002']], ['1กข 1234', '2', '3'])
+    const plates = (match: Parameters<typeof vehiclesFor>[1]) => vehiclesFor(c, match).map((v) => v.plate)
+    expect(phoneFor(c, { field: 'phone', value: '080-000-0002' })?.number).toBe('0800000002')
+    expect(phoneFor(c, { field: 'plate', value: '3' })?.number).toBe('0800000001')
+    expect(phoneFor(c, null)?.number).toBe('0800000001')
+    expect(plates({ field: 'plate', value: '3' })).toEqual(['3', '1กข 1234', '2'])
+    expect(plates({ field: 'name', value: 'x' })).toEqual(['1กข 1234', '2', '3'])
+    expect(plates(null)).toEqual(['1กข 1234', '2', '3'])
   })
 
   it('names a vehicle by type, brand, model and colour, leaving out what is missing', () => {
@@ -200,7 +205,7 @@ describe('reading a customer', () => {
     expect(vehicleMake({ brand: 'honda', model: null })).toBe('HONDA')
     expect(vehicleMake({ brand: null, model: 'Vios' })).toBe('Vios')
     expect(vehicleMake({ brand: null, model: null })).toBe('')
-    expect(vehicleDetails({ car_type: 'pickup', brand: 'toyota', model: 'Hilux Revo', color: 'ขาว' })).toBe('รถกระบะ · TOYOTA Hilux Revo · ขาว')
+    expect(vehicleDetails({ car_type: 'pickup', brand: 'toyota', model: 'Hilux Revo', color: 'ขาว' })).toBe('รถกระบะ TOYOTA Hilux Revo ขาว')
     expect(vehicleDetails({ car_type: null, brand: null, model: null, color: 'แดง' })).toBe('แดง')
   })
 })

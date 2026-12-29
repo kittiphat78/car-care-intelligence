@@ -17,22 +17,25 @@ export interface CallLinkProps {
   variant?: 'secondary' | 'primary'
   /** The number is already on screen beside it (customer page): the button just says "โทร" */
   short?: boolean
+  /** Only the picture of a phone, for a line of a list */
+  icon?: boolean
   className?: string
 }
 
 /** <a href="tel:…"> that looks like a button, at least 44px high. Nothing for a number that is not valid. */
-export function CallLink({ number, who, variant = 'secondary', short = false, className }: CallLinkProps) {
+export function CallLink({ number, who, variant = 'secondary', short = false, icon = false, className }: CallLinkProps) {
   const href = telHref(number)
   if (!href) return null
   const shown = formatPhone(number)
   return (
     <a
       href={href}
-      aria-label={who ? `โทร ${shown} ${who}` : short ? `โทร ${shown}` : undefined}
-      className={cn(buttonClassName({ variant, size: 'sm' }), 'min-w-0 tabular-nums', className)}
+      aria-label={who ? `โทร ${shown} ${who}` : short || icon ? `โทร ${shown}` : undefined}
+      title={icon ? 'โทร' : undefined}
+      className={cn(buttonClassName({ variant, size: 'sm' }), icon ? 'size-12 shrink-0 px-0!' : 'min-w-0 tabular-nums', className)}
     >
       <Icon name="phone" />
-      <span className="truncate">{short ? 'โทร' : `โทร ${shown}`}</span>
+      {!icon && <span className="truncate">{short ? 'โทร' : `โทร ${shown}`}</span>}
     </a>
   )
 }
@@ -47,7 +50,7 @@ export function CopyNumberButton({ number, who }: { number: string; who?: string
       await navigator.clipboard.writeText(number)
       toast.success(`คัดลอก ${shown} แล้ว`)
     } catch {
-      toast.info('คัดลอกไม่ได้ในเบราว์เซอร์นี้ แตะค้างที่เบอร์เพื่อเลือกแล้วคัดลอกเอง')
+      toast.info('คัดลอกไม่ได้ แตะค้างที่เบอร์เพื่อคัดลอกเอง')
     }
   }
 
@@ -68,6 +71,17 @@ export function CallActions({ number, who, short, className }: { number: string;
   return (
     <div className={cn('flex min-w-0 items-center gap-2', className)}>
       <CallLink number={number} who={who} short={short} className="flex-1 sm:flex-none" />
+      <CopyNumberButton number={number} who={who} />
+    </div>
+  )
+}
+
+/** The same two as pictures, at the end of a line of the list. The number stands in the line */
+export function CallIcons({ number, who, className }: { number: string; who: string; className?: string }) {
+  if (!telHref(number)) return null
+  return (
+    <div className={className}>
+      <CallLink number={number} who={who} icon />
       <CopyNumberButton number={number} who={who} />
     </div>
   )

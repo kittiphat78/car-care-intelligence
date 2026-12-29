@@ -6,6 +6,7 @@ import { CAR_TYPES } from '@/types'
 import { bangkokToday } from '@/lib/time/bangkok'
 import { toUserMessage } from '@/lib/errors'
 import { useKeepEarlyTyping } from '@/lib/use-early-typing'
+import { hasMouse } from '@/lib/use-media-query'
 import { reportAppError } from '@/lib/observability'
 import { EntryLane, IdleLane } from '@/components/shop/Yard'
 import { showPlate } from '@/components/shop/plate-text'
@@ -18,7 +19,7 @@ import { enterMovesOn, focusField } from '@/components/patterns/form-keys'
 import { FormField, describedBy, labelId } from '@/components/patterns/FormField'
 import { useOnline } from '@/components/patterns/StatusBar'
 import { QUICK_PICK_COUNT, toMoney } from '@/components/patterns/fields'
-import { CustomerFormDialog } from '@/features/customers/components/CustomerFormDialog'
+import { CustomerForm } from '@/features/customers/components/CustomerForm'
 import { useCustomerDirectory, usePlateCustomers } from '@/features/customers/hooks'
 import { useUrlDialog } from '@/lib/url-state'
 import { matchDebtGroup, nameKey, plateKey } from '@/features/customers/logic'
@@ -230,7 +231,7 @@ export function IncomeEditor({ userId, email, day, onDay, aside, cars = null, ne
   // On a computer the plate is ready to type; on phones that would bring up the keyboard
   useEffect(() => {
     const free = document.activeElement === null || !document.activeElement.matches('input, textarea, select, [contenteditable]')
-    if (free && !document.querySelector('dialog[open]') && window.matchMedia?.('(hover: hover) and (pointer: fine)').matches) plateRef.current?.focus({ preventScroll: true })
+    if (free && !document.querySelector('dialog[open]') && hasMouse()) plateRef.current?.focus({ preventScroll: true })
   }, [])
 
   // Messages appear after the first save attempt and then follow the user's fixes
@@ -486,7 +487,7 @@ export function IncomeEditor({ userId, email, day, onDay, aside, cars = null, ne
       {aside}
 
       {/* Outside the record form: a form may not hold another form */}
-      <CustomerFormDialog
+      <CustomerForm
         open={newCustomer.value === 'new' && directory.customers !== null}
         customer={null}
         start={newCustomerFrom ?? undefined}

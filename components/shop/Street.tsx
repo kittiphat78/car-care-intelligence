@@ -49,3 +49,13 @@ export function Kerb({ className }: { className?: string }) {
     </svg>
   )
 }
+
+/** The pavement and the painted kerb, where the road with the cars begins */
+export function RoadEdge({ className }: { className?: string }) {
+  return (
+    <div aria-hidden="true" className={cn('shrink-0', className)}>
+      <div className="h-2.5 bg-pave" />
+      <Kerb />
+    </div>
+  )
+}

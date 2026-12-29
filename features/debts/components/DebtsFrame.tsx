@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { RoofBar, ThinAwning } from '@/components/shop/Awning'
-import { Kerb } from '@/components/shop/Street'
+import { RoadEdge } from '@/components/shop/Street'
 import { Skeleton, SkeletonGroup } from '@/components/ui/Skeleton'
 import { cn } from '@/lib/cn'
 
@@ -132,16 +132,6 @@ export function DebtsSkeleton() {
         ))}
       </DebtColumns>
     </SkeletonGroup>
-  )
-}
-
-/** The pavement and the painted kerb, where the road with the cars begins (from 700px) */
-export function RoadEdge({ className }: { className?: string }) {
-  return (
-    <div aria-hidden="true" className={cn('shrink-0', className)}>
-      <div className="h-2.5 bg-pave" />
-      <Kerb />
-    </div>
   )
 }
 
