@@ -357,7 +357,7 @@ test('the customer page sums up the jobs of their cars; a job opens for editing 
   const history = page.getByRole('region', { name: 'ประวัติการมาใช้บริการ' })
   await expect(history).toContainText('2 ครั้ง')
   await expect(history).toContainText('฿300')
-  await expect(history).toContainText(isPhone(info) ? '฿200 (1 รายการ)' : 'ค้างชำระ 1 คัน฿200')
+  await expect(history).toContainText('ค้างชำระ 1 คัน฿200')
   await expect(history).toContainText('รวม 1 รายการที่ทะเบียนตรงแค่ตัวเลข')
   await expectAccessible(page, info, 'customer page with history')
 

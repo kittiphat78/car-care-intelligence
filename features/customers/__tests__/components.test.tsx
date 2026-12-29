@@ -693,7 +693,24 @@ describe('CustomerDetailScreen', () => {
     expect(screen.getAllByRole('button', { name: /คัดลอกเบอร์/ })).toHaveLength(2)
     expect(screen.getByText('เบอร์หลัก')).toBeInTheDocument()
     for (const plate of ['1กข 1234', '2ขค 5678', '3คง 9']) expect(screen.getByText(plate)).toBeInTheDocument()
-    expect(screen.getByText('รถกระบะ TOYOTA Hilux Revo')).toBeInTheDocument()
+    // The type is said by the picture, and in words to a screen reader
+    const cars = screen.getByRole('list', { name: 'รถ' })
+    expect(within(cars).getAllByRole('listitem')[0]).toHaveTextContent('1กข 1234 รถกระบะ TOYOTA Hilux Revo')
+    expect(screen.getByText('รถ 3 คัน')).toBeInTheDocument()
+  })
+
+  it('shows two rows of cars, and all of them with one tap', async () => {
+    api.listCustomers.mockResolvedValue({ ok: true, data: [customer('a', 'ทดสอบ เต็นท์ A', [], Array.from({ length: 11 }, (_, i) => vehicle(`v${i}`, `1กข ${i + 1}`, i)))] })
+    await renderDetail()
+    const cars = await screen.findByRole('list', { name: 'รถ' })
+    // Nothing but the plates is known: four in a line
+    expect(within(cars).getAllByRole('listitem')).toHaveLength(8)
+    expect(screen.getByText('รถ 11 คัน')).toBeInTheDocument()
+    await press('ดูอีก 3 คัน')
+    // The free bay that fills the last line is only a picture
+    expect(within(cars).getAllByRole('listitem')).toHaveLength(11)
+    expect(cars).toHaveFocus()
+    expect(screen.queryByRole('button', { name: /^ดูอีก/ })).toBeNull()
   })
 
   it('says when the customer does not exist (AC-05-2)', async () => {
@@ -730,7 +747,7 @@ describe('CustomerDetailScreen', () => {
   })
 })
 
-describe('CustomerHistoryCard on the customer page (US-12)', () => {
+describe('History on the customer page (US-12)', () => {
   it('shows visits, last visit, totals and the latest jobs; a job opens the edit dialog', async () => {
     api.getCustomerHistory.mockResolvedValue({
       ok: true,
@@ -751,9 +768,9 @@ describe('CustomerHistoryCard on the customer page (US-12)', () => {
     const card = await screen.findByRole('region', { name: 'ประวัติการมาใช้บริการ' })
     await waitFor(() => expect(card).toHaveTextContent('23 ครั้ง'))
     expect(api.getCustomerHistory).toHaveBeenCalledWith('a', 10)
-    expect(card).toHaveTextContent('18 ต.ค. 2569')
+    expect(card).toHaveTextContent(/ล่าสุดอา\. 18 ต\.ค\./)
     expect(card).toHaveTextContent('฿5,200')
-    expect(card).toHaveTextContent('฿600 (2 รายการ)')
+    expect(card).toHaveTextContent('ค้างชำระ 2 คัน฿600')
     expect(card).toHaveTextContent('รวม 1 รายการที่ทะเบียนตรงแค่ตัวเลข')
     expect(card).toHaveTextContent('รายการล่าสุด (2 จาก 23)')
     expect(within(card).getByRole('button', { name: /^1234.*ทะเบียนตรงแค่ตัวเลข/ })).toBeInTheDocument()
@@ -763,9 +780,11 @@ describe('CustomerHistoryCard on the customer page (US-12)', () => {
     pushState.mockRestore()
   })
 
-  it('says when no job matches, and shows a load failure with a retry', async () => {
+  it('says when they never came, without a line for what is owed', async () => {
     await renderDetail()
-    expect(await screen.findByText('ยังไม่มีรายการที่ตรงกับทะเบียนหรือชื่อของลูกค้านี้')).toBeInTheDocument()
+    expect(await screen.findByText('ยังไม่เคย')).toBeInTheDocument()
+    expect(screen.queryByText(/ค้างชำระ/)).toBeNull()
+    expect(screen.queryByRole('heading', { name: /^รายการล่าสุด/ })).toBeNull()
   })
 
   it('a failed load can be retried without leaving the page', async () => {
@@ -773,6 +792,6 @@ describe('CustomerHistoryCard on the customer page (US-12)', () => {
     await renderDetail()
     expect(await screen.findByText('โหลดประวัติไม่สำเร็จ')).toBeInTheDocument()
     await press('ลองอีกครั้ง')
-    expect(await screen.findByText('ยังไม่มีรายการที่ตรงกับทะเบียนหรือชื่อของลูกค้านี้')).toBeInTheDocument()
+    expect(await screen.findByText('ยังไม่เคย')).toBeInTheDocument()
   })
 })

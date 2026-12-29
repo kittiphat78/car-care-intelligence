@@ -14,7 +14,8 @@ export interface CallLinkProps {
   number: string
   /** Read after the visible text, e.g. the customer's name */
   who?: string
-  variant?: 'secondary' | 'primary'
+  /** 'cream' and 'wall': on the green wall */
+  variant?: 'secondary' | 'primary' | 'cream' | 'wall'
   /** The number is already on screen beside it (customer page): the button just says "โทร" */
   short?: boolean
   /** Only the picture of a phone, for a line of a list */
@@ -41,7 +42,7 @@ export function CallLink({ number, who, variant = 'secondary', short = false, ic
 }
 
 /** Copies the number and says so; when the browser refuses, tells the user to select it by hand */
-export function CopyNumberButton({ number, who }: { number: string; who?: string }) {
+export function CopyNumberButton({ number, who, wall = false, className }: { number: string; who?: string; wall?: boolean; className?: string }) {
   const toast = useToast()
   const shown = formatPhone(number)
 
@@ -57,7 +58,8 @@ export function CopyNumberButton({ number, who }: { number: string; who?: string
   return (
     <IconButton
       icon="copy"
-      variant="secondary"
+      variant={wall ? 'wall' : 'secondary'}
+      className={cn(wall && 'border-wall-line!', className)}
       aria-label={who ? `คัดลอกเบอร์ ${shown} ${who}` : `คัดลอกเบอร์ ${shown}`}
       title="คัดลอกเบอร์"
       onClick={() => void copy()}
@@ -65,13 +67,14 @@ export function CopyNumberButton({ number, who }: { number: string; who?: string
   )
 }
 
-/** Call + copy side by side (list rows, customer page) */
-export function CallActions({ number, who, short, className }: { number: string; who?: string; short?: boolean; className?: string }) {
+/** Call + copy side by side. `wall`: on the green wall, the number to call first or one more */
+export function CallActions({ number, who, short, wall, className }: { number: string; who?: string; short?: boolean; wall?: 'main' | 'more'; className?: string }) {
   if (!telHref(number)) return null
   return (
     <div className={cn('flex min-w-0 items-center gap-2', className)}>
-      <CallLink number={number} who={who} short={short} className="flex-1 sm:flex-none" />
-      <CopyNumberButton number={number} who={who} />
+      <CallLink number={number} who={who} short={short} variant={wall && (wall === 'main' ? 'cream' : 'wall')} className="flex-1 sm:flex-none" />
+      {/* As high as the button beside it, also with a mouse */}
+      <CopyNumberButton number={number} who={who} wall={!!wall} className="mouse:size-11" />
     </div>
   )
 }
