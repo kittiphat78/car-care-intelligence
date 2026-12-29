@@ -364,7 +364,7 @@ function IncomeFields({
         suggestions={knownNames}
         error={errorFor(errors, 'income-customer')}
       />
-      <SimilarNames value={draft.customerName} known={knownNames} onPick={(name) => set('customerName', name)} />
+      <SimilarNames value={draft.customerName} known={knownNames} onPick={(name) => set('customerName', name)} className="-mt-3" />
       <BrandPicker id="income-brand" label="ยี่ห้อรถ" brands={CAR_BRANDS} value={draft.brand} onChange={(v) => set('brand', v)} />
       <FormField id="income-note" label="หมายเหตุ" error={errorFor(errors, 'income-note')} length={{ value: draft.note.length, max: 200 }}>
         <TextInput

@@ -72,6 +72,7 @@
   --color-on-wall: #FFFFFF;
   --color-on-wall-2: #CFE0D5;
   --color-wall-line: #8FB3A0;
+  --color-on-wall-danger: #FFB3A8;      /* what is wrong with the field above, on the wall */
   --color-awning-light: #FFFAF0;
   --color-awning-dark: #2F7A58;
   --color-eave: #DCD7C9;
@@ -186,6 +187,11 @@
   --text-caption: 0.8125rem;
   --text-caption--line-height: 1.1875rem;
   --text-caption--letter-spacing: 0;
+  /* The plate, or the amount, a record starts with */
+  --text-entry: 2.5rem;
+  --text-entry--line-height: 3.25rem;
+  --text-entry--letter-spacing: 0;
+  --text-entry--font-weight: 700;
   --text-plate-input: 1.5rem;
   --text-plate-input--line-height: 2rem;
   --text-plate-input--letter-spacing: 0;
@@ -318,6 +324,7 @@
   --color-on-wall: #FFFFFF;
   --color-on-wall-2: #CFE0D5;
   --color-wall-line: #8FB3A0;
+  --color-on-wall-danger: #FFB3A8;
   --color-awning-light: #D9D4C6;
   --color-awning-dark: #2F7A58;
   --color-eave: #2A2824;

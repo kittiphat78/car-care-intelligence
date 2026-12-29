@@ -25,11 +25,12 @@ export function AppShell({ children, dialogs, badges }: AppShellProps) {
         ข้ามไปเนื้อหา
       </a>
       {/* overflow-x-clip: nothing wider than the screen can make the whole page slide sideways */}
-      <div className="min-h-dvh overflow-x-clip text-text lg:pl-(--size-sidebar)">
+      <div className="flex min-h-dvh flex-col overflow-x-clip text-text lg:pl-(--size-sidebar)">
         {/* iPhone: the page goes up behind the clock; keep green there so it can be read */}
         <div aria-hidden="true" className="sticky top-0 z-30 h-[env(safe-area-inset-top,0px)] bg-wall md:bg-shop-roof" />
         <StatusBar />
-        <main id="main" tabIndex={-1} className="pb-(--size-nav-bottom) outline-none lg:pb-0">
+        {/* A page marked data-fill is as tall as the window has room for */}
+        <main id="main" tabIndex={-1} className="flex-1 pb-(--size-nav-bottom) outline-none has-[[data-fill]]:grid has-[[data-fill]]:grid-cols-1 lg:pb-0">
           {children}
         </main>
       </div>

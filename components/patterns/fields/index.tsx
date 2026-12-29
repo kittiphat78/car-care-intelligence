@@ -1,6 +1,6 @@
 'use client'
 
-import { forwardRef, useId, useMemo, useState, type ReactNode } from 'react'
+import { forwardRef, useId, useMemo, useState, type ChangeEvent, type ReactNode } from 'react'
 import { cn } from '@/lib/cn'
 import { addDays, bangkokToday, daysBetween, formatBangkok, startOfBangkokDay } from '@/lib/time/bangkok'
 import { Badge } from '@/components/ui/Badge'
@@ -87,6 +87,23 @@ export function formatThousands(digits: string): string {
   return digits ? Number(digits).toLocaleString('en-US', { maximumFractionDigits: 2 }) : ''
 }
 
+/** Props of an <input> that holds an amount: digits only, thousands separators while not editing */
+export function useMoneyInput(value: string, onChange: (value: string) => void) {
+  const [focused, setFocused] = useState(false)
+  return {
+    // Separators only while not editing, so the caret never jumps
+    value: focused ? value : formatThousands(value),
+    onChange: (e: ChangeEvent<HTMLInputElement>) => onChange(toMoney(e.target.value)),
+    onFocus: () => setFocused(true),
+    onBlur: () => setFocused(false),
+    inputMode: 'numeric',
+    autoComplete: 'off',
+    enterKeyHint: 'next',
+    // 9 digits, a point and 2 decimals; typed commas are dropped by toMoney
+    maxLength: MAX_BAHT_DIGITS + 3,
+  } as const
+}
+
 export interface MoneyFieldProps extends FieldBase {
   /** As typed: digits, maybe a decimal point (see toMoney); '' when empty */
   value: string
@@ -98,22 +115,13 @@ export const MoneyField = forwardRef<HTMLInputElement, MoneyFieldProps>(function
   { id, label, required, error, hint, value, onChange, tone = 'default' },
   ref,
 ) {
-  const [focused, setFocused] = useState(false)
+  const money = useMoneyInput(value, onChange)
   return (
     <FormField id={id} label={label} required={required} error={error} hint={hint}>
       <TextInput
         ref={ref}
         id={id}
-        // Thousands separators only while not editing, so the caret never jumps
-        value={focused ? value : formatThousands(value)}
-        onChange={(e) => onChange(toMoney(e.target.value))}
-        onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
-        inputMode="numeric"
-        autoComplete="off"
-        enterKeyHint="next"
-        // 9 digits, a point and 2 decimals; typed commas are dropped by toMoney
-        maxLength={MAX_BAHT_DIGITS + 3}
+        {...money}
         invalid={!!error}
         aria-describedby={describedBy(id, { hint, error })}
         aria-required={required || undefined}

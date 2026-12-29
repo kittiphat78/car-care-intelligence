@@ -69,7 +69,7 @@ test('the record form keeps its room on a phone on its side and with large text'
       return { top: Math.round(r.top), bottom: Math.round(r.bottom), height: Math.round(r.height), vh: innerHeight }
     })
 
-  // Phone on its side: the nav steps aside on /add, the save bar is one slim row at the bottom
+  // The nav steps aside on /add at every size; on its side the save bar is one slim row at the bottom
   for (const size of [{ width: 667, height: 375 }, { width: 932, height: 430 }]) {
     await page.setViewportSize(size)
     await page.goto('/add')
@@ -79,19 +79,20 @@ test('the record form keeps its room on a phone on its side and with large text'
     expect(b.bottom, `${size.width}: bar at the bottom edge`).toBe(b.vh)
     expect(b.height, `${size.width}: slim bar`).toBeLessThanOrEqual(72)
   }
-  // The nav is back on every other page, and on /add when the screen is tall
+  // The nav is back on every other page
   await page.goto('/')
   await expect(nav).toBeVisible()
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/add')
-  await expect(nav).toBeVisible()
+  await expect(page.getByRole('button', { name: 'บันทึก', exact: true })).toBeEnabled()
+  await expect(nav).toBeHidden()
   const tall = await bar()
-  expect(tall.bottom, 'bar above the nav').toBeLessThanOrEqual(tall.vh - 64)
+  expect(tall.bottom, 'bar at the bottom edge').toBe(tall.vh)
 
   // 320 px: the date quick picks stay together on one line
   await page.setViewportSize({ width: 320, height: 640 })
-  const top = (name: string) => page.getByRole('button', { name, exact: true }).evaluate((el) => Math.round(el.getBoundingClientRect().top))
-  expect(await top('เมื่อวาน')).toBe(await top('วันนี้'))
+  const top = (name: RegExp) => page.getByRole('button', { name }).evaluate((el) => Math.round(el.getBoundingClientRect().top))
+  expect(await top(/^เมื่อวาน$/)).toBe(await top(/^วันนี้/))
 
   // Large text on the dashboard: the header buttons wrap instead of widening the page
   await page.setViewportSize({ width: 390, height: 844 })
@@ -219,9 +220,12 @@ test('a car can be recorded with the keyboard only (AC-34-2)', async ({ page }, 
   const plate = uniquePlate(info, 'K')
   await signIn(page)
   await page.goto('/add')
-  // Start from the plate field the way the skip link / Tab order would reach it
+  // Start from the plate field the way the skip link / Tab order would reach it. Shown first:
+  // for a moment the streamed page waits in a hidden box, where keys go nowhere
+  await expect(page.getByLabel(/^ป้ายทะเบียน/)).toBeVisible()
   await page.getByLabel(/^ป้ายทะเบียน/).focus()
   await page.keyboard.type(plate)
+  await page.keyboard.press('Tab') // the job (ล้างรถ is chosen already)
   await page.keyboard.press('Tab') // car type group (first option)
   await page.keyboard.press('Space') // รถเก๋ง
   await expect(page.getByRole('radio', { name: 'รถเก๋ง' })).toHaveAttribute('aria-checked', 'true')

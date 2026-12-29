@@ -38,11 +38,10 @@ test('brand, customer and who saved a record come back; the customer is offered 
   await page.goto('/add')
   await page.getByLabel(/^ป้ายทะเบียน/).fill(plate)
   await page.getByRole('radio', { name: 'รถเก๋ง' }).click()
-  await page.getByLabel(/^ราคา \(บาท\)/).fill('180')
-  await page.getByRole('button', { name: 'เพิ่มชื่อลูกค้า' }).click()
-  await page.getByLabel(/^ลูกค้า \/ เต็นท์/).fill(customer)
-  await page.getByRole('button', { name: 'เลือกยี่ห้อ (ไม่บังคับ)' }).click()
-  await page.getByRole('radio', { name: 'HONDA' }).click()
+  await page.getByLabel('ราคา', { exact: true }).fill('180')
+  await page.getByRole('combobox', { name: 'ลูกค้า' }).fill(customer)
+  await page.getByRole('combobox', { name: 'ยี่ห้อ' }).fill('hon')
+  await page.getByRole('option', { name: 'HONDA' }).click()
   await page.getByRole('button', { name: 'บันทึก', exact: true }).click()
   await expect(page).toHaveURL('/')
 
@@ -56,9 +55,12 @@ test('brand, customer and who saved a record come back; the customer is offered 
 
   // Recent customers live on this device: the next new record offers the name in one tap
   await page.goto('/add')
-  await page.getByRole('button', { name: 'เพิ่มชื่อลูกค้า' }).click()
-  await page.getByRole('group', { name: 'ลูกค้าล่าสุด' }).getByRole('button', { name: customer }).click()
-  await expect(page.getByLabel(/^ลูกค้า \/ เต็นท์/)).toHaveValue(customer)
+  if (info.project.name === 'phone') await page.getByRole('group', { name: 'ลูกค้าล่าสุด' }).getByRole('button', { name: customer }).click()
+  else {
+    await page.getByRole('combobox', { name: 'ลูกค้า' }).click()
+    await page.getByRole('option', { name: customer }).click()
+  }
+  await expect(page.getByRole('combobox', { name: 'ลูกค้า' })).toHaveValue(customer)
 })
 
 test('the dashboard still works when the chart cannot be shown (D-11)', async ({ page }) => {
@@ -106,14 +108,14 @@ test('what is typed before the page is ready stays in the form and is saved (D-0
   })
   await page.goto('/add', { waitUntil: 'domcontentloaded' })
   await page.getByLabel(/^ป้ายทะเบียน/).fill(plate)
-  await page.getByLabel(/^ราคา \(บาท\)/).fill('250')
+  await page.getByLabel('ราคา', { exact: true }).fill('250')
   release()
   const save = page.getByRole('button', { name: 'บันทึก', exact: true })
   await expect(save).toBeEnabled()
   // The first tap after the page was ready used to wipe what was typed before it
   await page.getByRole('radio', { name: 'รถเก๋ง' }).click()
   await expect(page.getByLabel(/^ป้ายทะเบียน/)).toHaveValue(plate)
-  await expect(page.getByLabel(/^ราคา \(บาท\)/)).toHaveValue('250')
+  await expect(page.getByLabel('ราคา', { exact: true })).toHaveValue('250')
   await save.click()
   await expect(page).toHaveURL('/')
   await page.goto(`/history?q=${encodeURIComponent(plate)}`)

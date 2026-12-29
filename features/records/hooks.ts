@@ -184,9 +184,9 @@ export function useKnownCustomerNames(enabled: boolean): readonly string[] {
 
 export const VISIT_LOOKUP_DELAY_MS = 600
 
-/** Earlier visits of this plate; 0 while typing, for short plates, or if the lookup fails */
-export function usePlateVisits(plate: string): number {
-  const [result, setResult] = useState<{ plate: string; count: number }>({ plate: '', count: 0 })
+/** Earlier visits of this plate (0: never came); null while typing, for short plates, or if the lookup fails */
+export function usePlateVisits(plate: string): number | null {
+  const [result, setResult] = useState<{ plate: string; count: number | null }>({ plate: '', count: null })
   // As saved (no spaces or dashes), so "กล 6166" counts the visits of "กล6166" (QA DEF-02/04)
   const key = recordPlate(plate)
 
@@ -195,7 +195,7 @@ export function usePlateVisits(plate: string): number {
     let cancelled = false
     const timer = setTimeout(async () => {
       const visits = await countVisitsByPlate(key)
-      if (!cancelled) setResult({ plate: key, count: visits.ok ? visits.data : 0 })
+      if (!cancelled) setResult({ plate: key, count: visits.ok ? visits.data : null })
     }, VISIT_LOOKUP_DELAY_MS)
     return () => {
       cancelled = true
@@ -203,7 +203,7 @@ export function usePlateVisits(plate: string): number {
     }
   }, [key])
 
-  return key.length >= 3 && result.plate === key ? result.count : 0
+  return key.length >= 3 && result.plate === key ? result.count : null
 }
 
 // ── One request id per save (M004) ───────────────────────────────────────────

@@ -45,7 +45,7 @@ const MAIN: readonly Pair[] = [
   ['on-wall', 'wall'], ['on-wall', 'wall-deep'], ['on-wall-2', 'wall'], ['on-wall-2', 'wall-deep'],
   ['on-wall', 'shop-roof'], ['on-wall', 'shop-field'], ['on-wall-2', 'shop-field'],
   ['on-sign', 'sign'], ['on-sign-2', 'sign'],
-  ['on-floor', 'floor'], ['on-floor-2', 'floor'], ['on-floor', 'floor-shade'],
+  ['on-floor', 'floor'], ['on-floor-2', 'floor'], ['on-floor', 'floor-shade'], ['on-floor', 'road'],
   ['on-plate', 'plate'], ['on-cream', 'cream'],
   // ภาพรวม from 700px: words against the sky and the houses, and the sign by the road
   ['text', 'air'], ['text', 'far-1'], ['text', 'far-2'], ['on-post', 'post'],
@@ -60,10 +60,14 @@ const OTHER: readonly Pair[] = [
   ['unpaid', 'page'], ['unpaid', 'surface-2'], ['danger-text', 'page'], ['danger-text', 'danger-subtle'],
   ['on-count', 'count'],
   ['text-secondary', 'month'], ['on-month-2', 'month'],
+  // บันทึก: what is known about the car and what is wrong, on the wall (phones) and on the road
+  ['on-wall-danger', 'wall'], ['on-wall-danger', 'wall-deep'], ['on-floor-2', 'road'], ['danger-text', 'road'],
+  // The example in an empty plate
+  ['text-tertiary', 'plate'],
 ]
 
 const SHAPES: readonly Pair[] = [
-  ['focus-ring', 'bg'], ['focus-ring', 'page'], ['focus-ring', 'surface'], ['focus-ring', 'side'], ['focus-ring', 'floor'], ['focus-ring', 'sign'],
+  ['focus-ring', 'bg'], ['focus-ring', 'page'], ['focus-ring', 'surface'], ['focus-ring', 'side'], ['focus-ring', 'floor'], ['focus-ring', 'road'], ['focus-ring', 'sign'], ['on-wall', 'wall'],
   ['border-strong', 'bg'], ['border-strong', 'page'], ['border-strong', 'surface'],
   ['wall-line', 'wall'],
   ['car', 'floor'], ['car-due', 'floor'], ['car', 'road'], ['car-due', 'road'],

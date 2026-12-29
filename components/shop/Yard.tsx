@@ -81,6 +81,48 @@ export function Yard({ cars, onOpen, className }: ParkedProps) {
   )
 }
 
+export interface NextCar {
+  /** Name of the car type as records store it; null while it is not chosen */
+  type: string | null
+  plate: string
+  due: boolean
+  /** Which car of the day it will be */
+  number: number | null
+}
+
+/** Beside the plate being typed: the last cars of the day, then a marked bay the next one backs into */
+export function EntryLane({ cars, next, className }: { cars: readonly ParkedCar[]; next: NextCar; className?: string }) {
+  const bay = 'grid h-27 min-w-0 flex-[0_1_8.5rem] content-end justify-items-center gap-1 px-1 pb-2 lg:px-1.5'
+  const last = cars.slice(-4)
+  return (
+    <div aria-hidden="true" className={cn('flex justify-end overflow-hidden', className)}>
+      {last.map((car, i) => (
+        <Parked key={car.id} car={car} className={cn(bay, last.length === 4 && i === 0 && 'max-lg:hidden')} carClass="max-w-32" chipClass="px-1.5" />
+      ))}
+      <span className={cn(bay, 'border-x-3 border-floor-line', next.due ? 'text-car-due' : 'text-car')}>
+        {next.type ? (
+          // A new one for every car and every type: it comes in again
+          <Car key={`${next.number}:${next.type}`} type={next.type} className="h-auto w-full max-w-32 animate-park motion-reduce:animate-none" />
+        ) : (
+          <span className="text-display text-on-floor-2">{next.number}</span>
+        )}
+        <span className={cn(CHIP, 'px-1.5')}>{showPlate(next.plate.trim()) || 'คันใหม่'}</span>
+      </span>
+    </div>
+  )
+}
+
+/** The same road without a car to record: the shop's things stand on it */
+export function IdleLane({ className }: { className?: string }) {
+  return (
+    <div aria-hidden="true" className={cn('flex items-end justify-end gap-8 overflow-hidden pr-4 pb-3', className)}>
+      {[0, 1, 2].map((i) => (
+        <ShopProp key={i} index={i} className="w-14 shrink-0 text-prop" />
+      ))}
+    </div>
+  )
+}
+
 /**
  * Along the kerb, the newest nearest the shop. Eight share the width; more move closer together,
  * and the oldest that would not fit are left out (a second line, cut off by the road).

@@ -15,7 +15,7 @@ test('a car the network lost stays as "ยังไม่ส่ง" and is saved
 
   await page.getByLabel(/^ป้ายทะเบียน/).fill(plate)
   await page.getByRole('radio', { name: 'รถเก๋ง' }).click()
-  await page.getByLabel(/^ราคา \(บาท\)/).fill('150')
+  await page.getByLabel('ราคา', { exact: true }).fill('150')
   await page.getByRole('button', { name: 'บันทึก', exact: true }).click()
 
   // On the dashboard at once, the car first in today's list with its label
@@ -42,7 +42,7 @@ test('the browser asks before closing while a car is not sent (ADR-30)', async (
   await page.route(INSERT_RECORDS, offline)
   await page.getByLabel(/^ป้ายทะเบียน/).fill(plate)
   await page.getByRole('radio', { name: 'รถเก๋ง' }).click()
-  await page.getByLabel(/^ราคา \(บาท\)/).fill('150')
+  await page.getByLabel('ราคา', { exact: true }).fill('150')
   await page.getByRole('button', { name: 'บันทึกแล้วทำต่อ' }).click()
   await expect(page.getByRole('alert').filter({ hasText: `ส่ง ${plate} ไม่ได้` })).toBeVisible()
 
