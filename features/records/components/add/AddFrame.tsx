@@ -53,7 +53,8 @@ export function EntryStrip({ children, lane }: { children: ReactNode; lane?: Rea
     <>
       <div
         className={cn(
-          'px-(--page-gutter) pb-1 max-md:on-wall max-md:iron',
+          // Over the last pixel of the title bar: between two boxes of the wall a line shows through
+          'px-(--page-gutter) pb-1 max-md:-mt-px max-md:pt-px max-md:on-wall max-md:iron',
           'md:relative md:col-span-full md:-mx-(--page-gutter) md:-mt-2.5 md:grid md:min-h-40 md:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] md:gap-x-6 md:bg-road md:pt-8 md:pb-7 md:text-on-floor lg:grid-cols-[minmax(0,27.5rem)_minmax(29rem,1fr)] 3xl:grid-cols-[30rem_minmax(0,1fr)] pc-short:min-h-37 pc-short:pt-6.5',
         )}
       >

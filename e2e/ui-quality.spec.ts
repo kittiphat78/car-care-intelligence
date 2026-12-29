@@ -220,7 +220,9 @@ test('a car can be recorded with the keyboard only (AC-34-2)', async ({ page }, 
   const plate = uniquePlate(info, 'K')
   await signIn(page)
   await page.goto('/add')
-  // Start from the plate field the way the skip link / Tab order would reach it
+  // Start from the plate field the way the skip link / Tab order would reach it. Shown first:
+  // for a moment the streamed page waits in a hidden box, where keys go nowhere
+  await expect(page.getByLabel(/^ป้ายทะเบียน/)).toBeVisible()
   await page.getByLabel(/^ป้ายทะเบียน/).focus()
   await page.keyboard.type(plate)
   await page.keyboard.press('Tab') // the job (ล้างรถ is chosen already)
