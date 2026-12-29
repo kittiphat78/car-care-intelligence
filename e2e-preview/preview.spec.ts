@@ -246,7 +246,7 @@ test('CUJ: customer directory: add, find, call, edit; plate hint on /add; call f
   await inList.click()
   const history = page.getByRole('region', { name: 'ประวัติการมาใช้บริการ' })
   await expect(history).toContainText('1 ครั้ง')
-  await expect(history).toContainText(info.project.name === 'desktop' ? 'ค้างชำระ 1 คัน฿1' : '฿1 (1 รายการ)')
+  await expect(history).toContainText('ค้างชำระ 1 คัน฿1')
   await page.goto(`/history?q=${encodeURIComponent(id)}`)
   await (await openHistoryRow(page, new RegExp(id))).getByRole('button', { name: 'ลบ', exact: true }).click()
   await page.getByRole('button', { name: 'ลบรายการ' }).click()

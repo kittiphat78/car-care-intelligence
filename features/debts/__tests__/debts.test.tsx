@@ -27,6 +27,8 @@ import { forgetCustomers } from '@/features/customers/memory'
 import { UNPAID_KEY, load, put } from '@/lib/data-store'
 import { clearOutbox } from '@/features/records/outbox'
 import { plateCore, plateKey } from '@/features/customers/logic'
+// The page loads the form when it is wanted; here it is ready, so no test waits for the file
+import '@/features/customers/components/CustomerFormDialog'
 import type { Customer } from '@/features/customers/types'
 
 /** A directory customer (customer directory, US-10) */
