@@ -5,27 +5,24 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import { formatBangkok } from '@/lib/time/bangkok'
 import { toUserMessage } from '@/lib/errors'
-import { reportAppError } from '@/lib/observability'
 import { Badge } from '@/components/ui/Badge'
 import { Button, buttonClassName } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { Icon } from '@/components/ui/Icon'
 import { SkeletonCard, SkeletonGroup } from '@/components/ui/Skeleton'
-import { useToast } from '@/components/ui/Toast'
-import { ConfirmDialog } from '@/components/patterns/ConfirmDialog'
 import { EmptyState, ErrorState } from '@/components/patterns/EmptyState'
 import { PageBody, PageHeader } from '@/components/patterns/PageHeader'
 import { useOnline } from '@/components/patterns/StatusBar'
-import { deleteCustomer } from '../api'
 import { useCustomerDirectory } from '../hooks'
 import { useUrlDialog } from '@/lib/url-state'
-import { dropCustomer, setOpenedFromList, wasOpenedFromList } from '../memory'
+import { setOpenedFromList, wasOpenedFromList } from '../memory'
 import { formatPhone, primaryPhone, sortedPhones, sortedVehicles, vehicleDetails } from '../logic'
 import { fieldId } from '../schema'
 import type { Customer } from '../types'
 import { CallActions } from './CallButton'
 import { CustomerHistoryCard } from './CustomerHistoryCard'
-import { CustomerFormDialog } from './CustomerFormDialog'
+import { CustomerForm } from './CustomerForm'
+import { DeleteCustomer } from './DeleteCustomer'
 
 // docs/features/customer-directory.md §6.3 — /customers/<id>?edit=customer:<id>
 // The id is a uuid, so no name or phone number appears in the URL or in server logs.
@@ -115,7 +112,7 @@ export function CustomerDetailScreen({ id }: { id: string }) {
     <>
       <PageHeader title={customer?.name ?? 'ลูกค้า'} back={backLink} />
       <PageBody className="grid grid-cols-1 gap-4">{body}</PageBody>
-      <CustomerFormDialog
+      <CustomerForm
         open={edit.value === editKey && !!customer}
         customer={customer}
         customers={customers ?? []}
@@ -143,32 +140,10 @@ function CustomerDetails({
   onAddPhone: () => void
   onDeleted: () => void
 }) {
-  const toast = useToast()
   const online = useOnline()
-  const [confirmDelete, setConfirmDelete] = useState(false)
-  const [deleting, setDeleting] = useState(false)
   const phones = sortedPhones(customer)
   const vehicles = sortedVehicles(customer)
   const mainId = primaryPhone(customer)?.id
-
-  async function remove() {
-    setDeleting(true)
-    const result = await deleteCustomer(customer.id)
-    if (result.ok || result.error.code === 'NOT_FOUND') {
-      dropCustomer(customer.id)
-      setConfirmDelete(false)
-      if (result.ok) toast.success(`ลบ ${customer.name} แล้ว`)
-      else toast.info('ลูกค้านี้ถูกลบไปแล้ว')
-      onDeleted()
-      return
-    }
-    setDeleting(false)
-    setConfirmDelete(false)
-    reportAppError(result.error)
-    toast.error(`ลบไม่สำเร็จ ${toUserMessage(result.error)}`)
-  }
-
-  const counts = [phones.length ? `เบอร์ ${phones.length} เบอร์` : null, vehicles.length ? `รถ ${vehicles.length} คัน` : null].filter(Boolean).join(' · ')
 
   return (
     <>
@@ -257,25 +232,9 @@ function CustomerDetails({
         <Button leadingIcon="pencil" onClick={onEdit}>
           แก้ไข
         </Button>
-        <Button variant="danger-ghost" leadingIcon="trash" disabled={!online} onClick={() => setConfirmDelete(true)}>
-          ลบลูกค้า
-        </Button>
+        <DeleteCustomer customer={customer} onDeleted={onDeleted} />
       </div>
       {!online && <p className="text-caption text-text-tertiary">แก้ไขและลบต้องเชื่อมต่ออินเทอร์เน็ต</p>}
-
-      <ConfirmDialog
-        open={confirmDelete}
-        title={`ลบ ${customer.name}?`}
-        confirmLabel="ลบลูกค้า"
-        confirmVariant="danger"
-        isLoading={deleting}
-        loadingText="กำลังลบ…"
-        onCancel={() => setConfirmDelete(false)}
-        onConfirm={() => void remove()}
-      >
-        {counts && <p>{counts} จะถูกลบด้วย</p>}
-        <p>ประวัติการล้างรถไม่ถูกลบ</p>
-      </ConfirmDialog>
     </>
   )
 }

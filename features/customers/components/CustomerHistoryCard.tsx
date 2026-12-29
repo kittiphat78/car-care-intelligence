@@ -1,25 +1,19 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
 import { cn } from '@/lib/cn'
 import { formatBangkok } from '@/lib/time/bangkok'
 import { toUserMessage } from '@/lib/errors'
-import { reportAppError } from '@/lib/observability'
-import type { Result } from '@/lib/result'
 import { Card } from '@/components/ui/Card'
 import { SkeletonGroup, SkeletonRow, SkeletonText } from '@/components/ui/Skeleton'
 import { ErrorState } from '@/components/patterns/EmptyState'
 import { EditRecordSheet } from '@/features/records/components/EditRecordSheet'
 import { IncomeRow } from '@/features/records/components/RecordRow'
 import { useEditParam } from '@/features/records/useEditParam'
-import { getCustomerHistory } from '../api'
-import type { CustomerHistory } from '../types'
+import { useCustomerHistory } from '../useCustomerHistory'
 
 // docs/features/customer-directory.md §6.3 (US-12) — how often the customer came, totals,
 // and the latest records, matched by plate and name (customer_history, M014). A row opens
 // the usual edit dialog (?edit=income:<id>).
-
-export const HISTORY_ROWS = 10
 
 const baht = (n: number) => `฿${n.toLocaleString('en-US')}`
 const day = (at: string) => formatBangkok(at, { day: 'numeric', month: 'short', year: 'numeric' })
@@ -34,20 +28,7 @@ function Stat({ label, value, tone }: { label: string; value: string; tone?: str
 }
 
 export function CustomerHistoryCard({ customerId, refreshKey }: { customerId: string; refreshKey: string }) {
-  const [history, setHistory] = useState<Result<CustomerHistory> | null>(null)
-
-  const load = useCallback(async () => {
-    const result = await getCustomerHistory(customerId, HISTORY_ROWS)
-    if (!result.ok) reportAppError(result.error)
-    setHistory(result)
-  }, [customerId])
-
-  useEffect(() => {
-    // Again after the customer changed (plates or name decide what matches)
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    void load()
-  }, [load, refreshKey])
-
+  const { history, reload: load } = useCustomerHistory(customerId, refreshKey)
   const data = history?.ok ? history.data : null
   const edit = useEditParam({ income: data?.recent.map((r) => r.record) ?? [], ready: history !== null })
 

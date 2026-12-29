@@ -1,10 +1,10 @@
-import { RouteLoading, SkeletonField, SkeletonRowsCard } from '@/components/patterns/RouteLoading'
+import { AddSkeleton, CountSkeleton, CustomersFrame, CustomersSkeleton, SearchSkeleton } from '@/features/customers/components/CustomersFrame'
 
+// The page itself with plain blocks where the customers go, so nothing moves when they arrive
 export default function CustomersLoading() {
   return (
-    <RouteLoading title="ลูกค้า" label="กำลังโหลดรายชื่อลูกค้า">
-      <SkeletonField />
-      <SkeletonRowsCard />
-    </RouteLoading>
+    <CustomersFrame loading search={<SearchSkeleton />} count={<CountSkeleton />} action={<AddSkeleton />}>
+      <CustomersSkeleton />
+    </CustomersFrame>
   )
 }

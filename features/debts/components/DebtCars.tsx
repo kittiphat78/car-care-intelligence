@@ -2,13 +2,13 @@
 
 import { Car } from '@/components/shop/Car'
 import { Plate } from '@/components/shop/Plate'
+import { RoadEdge } from '@/components/shop/Street'
 import { Icon } from '@/components/ui/Icon'
 import { SendStatus, pendingTap, tapIncome } from '@/features/records/components/RecordRow'
 import type { ShownRecord } from '@/features/records/outbox'
 import { cn } from '@/lib/cn'
 import { formatBangkok, shortWeekday, toBangkokDay } from '@/lib/time/bangkok'
 import type { Record as AppRecord } from '@/types'
-import { RoadEdge } from './DebtsFrame'
 
 // The cars a customer has not paid for, parked on the shop's concrete floor (phones) or along
 // the kerb (from 700px), the oldest first. A tap opens the car, as in every other list.

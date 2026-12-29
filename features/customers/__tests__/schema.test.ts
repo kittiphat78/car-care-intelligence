@@ -79,11 +79,11 @@ describe('checkCustomer', () => {
     expect(result.ok).toBe(false)
     if (result.ok) return
     expect(result.errors.map((e) => [e.id, e.message])).toEqual([
-      ['customer-name', 'กรุณากรอกชื่อลูกค้า'],
+      ['customer-name', 'ใส่ชื่อลูกค้า'],
       ['customer-phone-0', 'เบอร์มือถือต้องมี 10 หลัก เช่น 081-234-5678'],
-      ['customer-phone-1', 'กรุณากรอกเบอร์โทร'],
+      ['customer-phone-1', 'ใส่เบอร์โทร'],
       ['customer-phone-label-2', 'ยาวเกิน 30 ตัวอักษร'],
-      ['customer-plate-0', 'กรุณากรอกทะเบียน'],
+      ['customer-plate-0', 'ใส่ทะเบียน'],
       ['customer-plate-1', 'ทะเบียนยาวเกิน 20 ตัวอักษร'],
       ['customer-model-1', 'ยาวเกิน 30 ตัวอักษร'],
       ['customer-note', 'หมายเหตุยาวเกิน 200 ตัวอักษร'],
