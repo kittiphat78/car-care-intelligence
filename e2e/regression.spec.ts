@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { E2E_EMAIL } from './global-setup'
-import { openHistoryRow, openOtherFields, signIn, uniquePlate } from './helpers'
+import { expectSaved, openHistoryRow, openOtherFields, signIn, uniquePlate } from './helpers'
 
 // Step 08 · v1 features that the journeys in cuj.spec.ts do not reach
 // (feature-inventory.md F-06, F-08, F-28, F-29, F-39). See regression-report.md.
@@ -44,7 +44,7 @@ test('brand, customer and who saved a record come back; the customer is offered 
   await page.getByRole('combobox', { name: 'ยี่ห้อ' }).fill('hon')
   await page.getByRole('option', { name: 'HONDA' }).click()
   await page.getByRole('button', { name: 'บันทึก', exact: true }).click()
-  await expect(page).toHaveURL('/')
+  await expectSaved(page)
 
   // The record keeps the brand and customer, and says who saved it (audit, F-39)
   await page.goto(`/history?q=${encodeURIComponent(plate)}`)
@@ -118,7 +118,7 @@ test('what is typed before the page is ready stays in the form and is saved (D-0
   await expect(page.getByLabel(/^ป้ายทะเบียน/)).toHaveValue(plate)
   await expect(page.getByLabel('ราคา', { exact: true })).toHaveValue('250')
   await save.click()
-  await expect(page).toHaveURL('/')
+  await expectSaved(page)
   await page.goto(`/history?q=${encodeURIComponent(plate)}`)
   await expect(page.getByRole('button', { name: new RegExp(plate) })).toBeVisible()
 })

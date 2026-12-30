@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { LOGOUT_EMAIL, LOGOUT_PASSWORD } from './global-setup'
-import { expectAccessible, openHistoryRow, signIn, uniquePlate } from './helpers'
+import { expectAccessible, expectSaved, openHistoryRow, signIn, uniquePlate } from './helpers'
 
 // Critical user journeys (feature-inventory.md §7), each on a phone and a desktop.
 // Every test makes its own data (unique plates and customer names) on the local
@@ -47,6 +47,8 @@ test('CUJ-2 · record a paid wash and see it on the dashboard', async ({ page },
   const plate = uniquePlate(info, 'W')
   await signIn(page)
   await page.goto('/add')
+  // The buttons change colour when the page is ready; halfway there is not what a person reads
+  await expect(page.getByRole('button', { name: 'บันทึก', exact: true })).toBeEnabled()
   await expectAccessible(page, info, 'add')
   await addIncome(page, { plate, price: '150' })
   await expect(page).toHaveURL('/')
@@ -59,7 +61,7 @@ test('CUJ-3 · unpaid job for a lot → debts → bill → settle', async ({ pag
   await signIn(page)
   await page.goto('/add')
   await addIncome(page, { plate: uniquePlate(info, 'U'), price: '700', unpaidFor: customer })
-  await expect(page).toHaveURL('/')
+  await expectSaved(page)
 
   await page.goto('/debts')
   const card = page.getByRole('article', { name: customer })
@@ -119,7 +121,7 @@ test('CUJ-6 · find a record in history, change its price, then delete it', asyn
   await signIn(page)
   await page.goto('/add')
   await addIncome(page, { plate, price: '150' })
-  await expect(page).toHaveURL('/')
+  await expectSaved(page)
 
   await page.goto(`/history?q=${encodeURIComponent(plate)}`)
   await expectAccessible(page, info, 'history')

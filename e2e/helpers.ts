@@ -11,6 +11,16 @@ export async function signIn(page: Page, next = '/', account = { email: E2E_EMAI
   await page.waitForURL((u) => u.pathname === next.split('?')[0])
 }
 
+/**
+ * "บันทึก" goes back to the dashboard at once and the row is sent meanwhile; the toast says the
+ * database has it (ADR-30). Wait for that before page.goto(): a page loaded from the server
+ * while the row is on its way is right not to show it.
+ */
+export async function expectSaved(page: Page) {
+  await expect(page).toHaveURL('/')
+  await expect(page.getByRole('status').filter({ hasText: /บันทึก .+ แล้ว/ }).first()).toBeVisible()
+}
+
 /** A plate no other test or run uses, e.g. "E2E 4821" (max 20 characters) */
 export function uniquePlate(info: TestInfo, tag: string): string {
   const n = `${Date.now() % 100000}`.padStart(5, '0')

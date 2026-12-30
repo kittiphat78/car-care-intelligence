@@ -1,6 +1,6 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test'
 import { localSupabase } from './global-setup'
-import { expectAccessible, signIn } from './helpers'
+import { expectAccessible, expectSaved, signIn } from './helpers'
 
 // Customer directory v2.2.0 (docs/features/customer-directory.md §10), on a phone and a
 // desktop. Test data follows the spec: names "ทดสอบ …", numbers 080-000-000x. Each
@@ -287,7 +287,7 @@ test('/add names the customer of a plate; the debts card calls them (US-11, US-1
   await page.getByLabel('ราคา', { exact: true }).fill('150')
   await page.getByRole('radio', { name: 'ค้างชำระ' }).click()
   await page.getByRole('button', { name: 'บันทึก', exact: true }).click()
-  await expect(page).toHaveURL('/')
+  await expectSaved(page)
 
   // /debts: the card calls the customer's main number
   await page.goto('/debts')

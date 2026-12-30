@@ -91,6 +91,10 @@ async function dashboardShown(page: Page) {
   await expect(page.getByRole('region', { name: 'เงินสดสุทธิวันนี้' })).toBeVisible()
 }
 
+/** Nothing on screen waits for its data. On a phone /add keeps the place of the day's list without showing it. */
+const ready = (page: Page) =>
+  page.waitForFunction(() => ![...document.querySelectorAll('[aria-busy="true"]')].some((e) => e.getClientRects().length > 0), null, { timeout: 30000 })
+
 const toast = (page: Page, text: string | RegExp) => page.getByRole('status').filter({ hasText: text })
 
 test('environment: Preview label, staging database, version, security headers', async ({ page, request }, info) => {
@@ -163,6 +167,8 @@ test('CUJ: unpaid job → debts → bill PDF → settle', async ({ page }, info)
   await page.getByRole('combobox', { name: 'ลูกค้า' }).fill(customer)
   await page.getByRole('button', { name: 'บันทึก', exact: true }).click()
   await dashboardShown(page)
+  // The toast says the database has it; a page loaded from the server before that is right not to show it
+  await expect(toast(page, /บันทึก .+ แล้ว/).first()).toBeVisible()
   await page.goto('/debts')
   const card = page.getByRole('article', { name: customer })
   await expect(card).toContainText('฿444')
@@ -196,7 +202,7 @@ test('CUJ: customer directory: add, find, call, edit; plate hint on /add; call f
   const problems = watchConsole(page)
   await signIn(page)
   await page.goto('/customers')
-  await page.waitForFunction(() => !document.querySelector('[aria-busy="true"]'), null, { timeout: 30000 }).catch(() => {})
+  await ready(page).catch(() => {})
   await page.getByRole('button', { name: 'เพิ่มลูกค้า' }).first().click()
   const form = page.getByRole('dialog', { name: 'เพิ่มลูกค้า' })
   await form.getByRole('textbox', { name: /ชื่อลูกค้า/ }).fill(name)
@@ -240,6 +246,8 @@ test('CUJ: customer directory: add, find, call, edit; plate hint on /add; call f
   await page.getByRole('radio', { name: 'ค้างชำระ' }).click()
   await page.getByRole('button', { name: 'บันทึก', exact: true }).click()
   await dashboardShown(page)
+  // The toast says the database has it; a page loaded from the server before that is right not to show it
+  await expect(toast(page, /บันทึก .+ แล้ว/).first()).toBeVisible()
   await page.goto('/debts')
   const debt = page.getByRole('article', { name })
   await debt.getByRole('button', { name, exact: true }).click()
@@ -276,7 +284,7 @@ test('CUJ: export Excel, every page loads, no console errors, accessible, fits 3
   await signIn(page)
   await page.goto('/history')
   // A tap before the page is ready is lost (D-08); wait like a person waits for the list
-  await page.waitForFunction(() => !document.querySelector('[aria-busy="true"]'), null, { timeout: 30000 })
+  await ready(page)
   await page.getByRole('button', { name: 'ส่งออก Excel' }).click()
   const dialog = page.getByRole('dialog', { name: 'ส่งออก Excel' })
   // From January: the current month alone may have no records yet (nothing to download)
@@ -290,7 +298,7 @@ test('CUJ: export Excel, every page loads, no console errors, accessible, fits 3
   for (const path of ['/', '/add', '/add?type=expense', '/debts', '/history', '/customers', '/customers?new=1', '/more']) {
     await page.goto(path)
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
-    await page.waitForFunction(() => !document.querySelector('[aria-busy="true"]'), null, { timeout: 30000 }).catch(() => {})
+    await ready(page).catch(() => {})
     // A dialog opened by the URL (?new=1) slides in; its colours are a blend until it stops
     await page
       .waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity), null, { timeout: 5000 })
@@ -331,7 +339,7 @@ test('clean up test data left by earlier runs', async ({ page }, info) => {
   ] as const) {
     for (let i = 0; i < 20; i++) {
       await page.goto(`/history?m=0&tab=${tab}&q=${encodeURIComponent(q)}`)
-      await page.waitForFunction(() => !document.querySelector('[aria-busy="true"]'), null, { timeout: 30000 })
+      await ready(page)
       // The button of a table row is the plate, or the name of what was paid
       const rows = page.locator('main table').getByRole('button', { name: /ดูรายละเอียด/ })
       const names = await rows.evaluateAll((els) => els.map((el) => (el.firstElementChild?.textContent ?? '').trim()))
