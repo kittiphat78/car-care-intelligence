@@ -15,8 +15,8 @@ vi.mock('../api', () => api)
 vi.mock('@/features/records/api', () => ({ getEntry: vi.fn(), updateEntry: vi.fn(), deleteEntry: vi.fn(), countVisitsByPlate: vi.fn(), listCustomerNames: vi.fn().mockResolvedValue({ ok: true, data: [] }) }))
 const customersApi = vi.hoisted(() => ({ listCustomers: vi.fn(), saveCustomer: vi.fn(), deleteCustomer: vi.fn(), getCustomer: vi.fn() }))
 vi.mock('@/features/customers/api', () => customersApi)
-const bills = vi.hoisted(() => ({ generateCashBill: vi.fn() }))
-vi.mock('@/lib/generateBill', () => bills)
+const bills = vi.hoisted(() => ({ makeBill: vi.fn(), sendBill: vi.fn(), saveBill: vi.fn() }))
+vi.mock('@/lib/bill', () => bills)
 vi.mock('@/lib/observability', () => ({ reportAppError: vi.fn() }))
 
 import { DebtsScreen } from '../components/DebtsScreen'
@@ -351,13 +351,27 @@ describe('DebtsScreen', () => {
   })
 
   it('keeps the old wording on the bill of cars without a name', async () => {
-    bills.generateCashBill.mockResolvedValue(undefined)
+    bills.makeBill.mockResolvedValue(new File([], 'bill.pdf'))
+    bills.sendBill.mockResolvedValue('saved')
     await renderScreen()
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'สร้างบิล ไม่ได้ใส่ชื่อ' }))
     })
-    expect(bills.generateCashBill).toHaveBeenCalledWith([unpaid[3]], 'ลูกค้าทั่วไป (ไม่ระบุชื่อ)')
+    expect(bills.makeBill).toHaveBeenCalledWith([unpaid[3]], 'ลูกค้าทั่วไป (ไม่ระบุชื่อ)')
     expect(screen.getByRole('status')).toHaveTextContent('สร้างบิล ไม่ได้ใส่ชื่อ แล้ว')
+    expect(screen.queryByRole('button', { name: 'ดาวน์โหลด' })).toBeNull()
+  })
+
+  it('offers the bill as a download when the share sheet was closed', async () => {
+    const file = new File([], 'bill.pdf')
+    bills.makeBill.mockResolvedValue(file)
+    bills.sendBill.mockResolvedValue('closed')
+    await renderScreen()
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'สร้างบิล เต็นท์ A' }))
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'ดาวน์โหลด' }))
+    expect(bills.saveBill).toHaveBeenCalledWith(file)
   })
 
   it('says why the settle button is off without a connection', async () => {

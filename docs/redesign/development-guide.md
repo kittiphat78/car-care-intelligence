@@ -87,7 +87,7 @@ lib/
   fetch-all-pages.ts         ดึงทีละ 1,000 แถวจนครบ
   time/bangkok.ts            วันเวลา Asia/Bangkok
   export/, spreadsheet-text.ts   ส่งออก Excel (กัน formula injection)
-  generateBill.ts            บิล PDF
+  bill/                      ใบแจ้งยอด PDF (draw.ts วาด, thai.ts จัดวรรณยุกต์, send.ts แชร์หรือดาวน์โหลด)
   zod.ts                     zod/mini (ไม่ใช้ eval เพื่อ CSP)
   use-hydrated.ts, use-early-typing.ts*   ความปลอดภัยของฟอร์มก่อนหน้าพร้อม (D-07, D-08)
 types/index.ts               type ของตาราง + CAR_TYPES, CAR_BRANDS
@@ -140,7 +140,7 @@ docs/redesign/               เอกสารทั้งหมด · docs/inc
 | Dependency | ไม่เพิ่ม runtime dependency โดยไม่จำเป็น · เวอร์ชันที่ออกมาแล้ว ≥ 2 สัปดาห์ · `npm audit --omit=dev` ต้องไม่มี High/Critical | ADR-14, CI `audit` |
 | Secrets | ห้าม commit `.env*` (ยกเว้น `.env.example`) · CI `secrets` ตรวจ | `environment-setup.md` |
 | เวลา | ใช้ `lib/time/bangkok.ts` เสมอ · อย่าใช้ `new Date().getDate()` ตรง | ADR-06 |
-| เก็บในเครื่อง | อย่าเปลี่ยนชื่อ key ใน localStorage (`car-care-theme`, `remembered_email`, `recentCustomers`, `last_bill_number`) เพราะ rollback แล้วเวอร์ชันเก่ายังอ่าน | `migration-and-rollback.md` §7 |
+| เก็บในเครื่อง | อย่าเปลี่ยนชื่อ key ใน localStorage (`car-care-theme`, `remembered_email`, `recentCustomers`, `last_bill_number`, `last_bill_code`) เพราะ rollback แล้วเวอร์ชันเก่ายังอ่าน | `migration-and-rollback.md` §7 |
 | ข้อความ error | ผู้ใช้เห็นข้อความจาก `toUserMessage()` เท่านั้น · ห้ามแสดง `error.message` ดิบ | `lib/errors.ts` |
 
 ## 7. ปัญหาที่เจอบ่อย
