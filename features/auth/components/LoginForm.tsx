@@ -8,6 +8,7 @@ import { Button, IconButton } from '@/components/ui/Button'
 import { Checkbox } from '@/components/ui/Checkbox'
 import { TextInput } from '@/components/ui/TextInput'
 import { FormField, describedBy } from '@/components/patterns/FormField'
+import { rememberDoors } from '@/components/shop/doors'
 import { useOnline } from '@/components/patterns/StatusBar'
 import { useHydrated } from '@/lib/use-hydrated'
 import { SIGN_IN_MESSAGES, signIn, type SignInFailure } from '../api'
@@ -44,6 +45,9 @@ export function LoginForm() {
   const [errors, setErrors] = useState<{ email?: string; password?: string }>({})
   const [failure, setFailure] = useState<SignInFailure | null>(null)
   const [busy, setBusy] = useState(false)
+
+  // The shop above is closed: its doors roll up on the first page after signing in
+  useEffect(() => rememberDoors(true), [])
 
   // The email saved on this device (same key as v1)
   useEffect(() => {
@@ -96,7 +100,7 @@ export function LoginForm() {
   }
 
   return (
-    <form method="post" noValidate onSubmit={onSubmit} aria-busy={busy || undefined} className="grid grid-cols-1 gap-5">
+    <form method="post" noValidate onSubmit={onSubmit} aria-busy={busy || undefined} className="grid grid-cols-1 gap-4">
       {failure && (
         <Banner tone="danger" title={SIGN_IN_MESSAGES[failure]}>
           {failure === 'invalid' ? 'ตรวจแล้วลองอีกครั้ง' : undefined}
@@ -146,8 +150,6 @@ export function LoginForm() {
       <Button type="submit" size="lg" fullWidth disabled={!online || !ready} isLoading={busy} loadingText="กำลังเข้าสู่ระบบ">
         {online ? 'เข้าสู่ระบบ' : 'รอเชื่อมต่อ'}
       </Button>
-
-      <p className="text-center text-caption text-text-tertiary">ลืมรหัสผ่าน ติดต่อผู้ดูแลร้านเพื่อตั้งใหม่</p>
     </form>
   )
 }

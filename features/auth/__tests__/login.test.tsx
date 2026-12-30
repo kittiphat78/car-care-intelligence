@@ -20,6 +20,7 @@ auth.onAuthStateChange.mockImplementation((cb: (event: string) => void) => {
 })
 vi.mock('@/lib/supabase', () => ({ supabase: { auth } }))
 
+import { doorsWereDown, rememberDoors } from '@/components/shop/doors'
 import { LoginForm, checkLogin } from '../components/LoginForm'
 import { SessionExpiredDialog } from '../components/SessionExpiredDialog'
 import { classifySignInError, signOut } from '../api'
@@ -59,6 +60,12 @@ describe('sign-in rules', () => {
 })
 
 describe('LoginForm', () => {
+  it('leaves the doors of the shop down, so that they roll up on the first page', () => {
+    rememberDoors(false)
+    render(<LoginForm />)
+    expect(doorsWereDown()).toBe(true)
+  })
+
   it('does not call Supabase with an empty form and focuses the first problem', async () => {
     render(<LoginForm />)
     await submit()

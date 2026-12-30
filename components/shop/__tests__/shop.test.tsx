@@ -69,6 +69,15 @@ describe('ShopFront', () => {
     expect(doors(render(<ShopFront />).container)).toBeNull()
   })
 
+  it('opens them again after signing out and in', async () => {
+    const { ShopFront } = await import('../ShopFront')
+    const { rememberDoors } = await import('../doors')
+    render(<ShopFront />).unmount()
+    expect(doors(render(<ShopFront />).container)).toBeNull()
+    rememberDoors(true) // what the sign-in form does
+    expect(doors(render(<ShopFront />).container)).toHaveClass('animate-roll-up')
+  })
+
   it('takes the doors away when they were up before the page came to life', async () => {
     const { ShopFront } = await import('../ShopFront')
     const original = Object.getOwnPropertyDescriptor(Element.prototype, 'getAnimations')

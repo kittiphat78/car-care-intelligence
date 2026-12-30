@@ -14,14 +14,16 @@ describe('error and 404 pages (screen-specifications.md §7)', () => {
     render(<ErrorPage error={Object.assign(new Error('boom'), { digest: 'abc123' })} reset={reset} />)
     expect(screen.getByRole('heading', { level: 1, name: 'เกิดข้อผิดพลาด' })).toBeInTheDocument()
     expect(screen.getByText('ข้อมูลที่บันทึกไว้แล้วไม่ได้รับผลกระทบ')).toBeInTheDocument()
-    expect(screen.getByText('รหัสอ้างอิง abc123')).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('รหัสอ้างอิง abc123')
     fireEvent.click(screen.getByRole('button', { name: 'ลองอีกครั้ง' }))
     expect(reset).toHaveBeenCalled()
     expect(screen.getByRole('link', { name: 'กลับภาพรวม' })).toHaveAttribute('href', '/')
   })
 
-  it('404 offers the way back', () => {
+  it('404 offers the way back', async () => {
     render(<NotFound />)
+    // The sign in the picture is for the eye only
+    expect((await screen.findByText('404')).closest('[aria-hidden="true"]')).not.toBeNull()
     expect(screen.getByRole('heading', { level: 1, name: 'ไม่พบหน้านี้' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'กลับภาพรวม' })).toHaveAttribute('href', '/')
   })
