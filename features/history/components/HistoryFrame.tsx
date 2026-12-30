@@ -55,7 +55,7 @@ export function HistoryFrame({
       <header className="on-wall iron px-(--page-gutter) md:contents">
         <div className="flex min-h-14 flex-wrap items-center gap-x-3 pt-1 md:contents">
           <h1 className={cn(BAND, 'mr-auto py-2 text-subheading md:col-start-1 text-on-wall md:mr-2 md:text-heading')}>ประวัติ</h1>
-          <div className={cn(BAND, 'md:col-start-2')}>{month}</div>
+          <div className={cn(BAND, 'max-w-full md:col-start-2')}>{month}</div>
         </div>
         <div className="pb-3 md:hidden">{total}</div>
       </header>

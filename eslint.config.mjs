@@ -15,6 +15,7 @@ const CLASS_RULES = [
   [String.raw`(^|\s|:)(${COLOR_UTIL})-\[(#|rgb|hsl|oklch|var\()`, "ใช้ utility จาก semantic token (เช่น bg-surface, text-link) แทน hex / rgb / var() — design-to-code-map.md §1"],
   [String.raw`(^|\s|:)(${COLOR_UTIL})-(${PALETTE})(-\d+)?(\/\d+)?(\s|$)`, "ห้ามใช้สีของ Tailwind ตรง ๆ ใช้ semantic token (design-tokens.md §3)"],
   [String.raw`(^|\s|:)(uppercase|tracking-(wide|wider|widest))\b`, "ห้าม uppercase และ letter-spacing กว้างกับภาษาไทย — design-tokens.md §4"],
+  [String.raw`(^|\s|:)(bg-(gradient|linear|radial|conic)-|backdrop-|blur-|drop-shadow-)`, "ไม่มีการไล่สี กระจก หรือ blur ในแอป — docs/design-system/APP.md §2"],
 ];
 
 const restrictedSyntax = CLASS_RULES.flatMap(([pattern, message]) => [

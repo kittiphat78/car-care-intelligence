@@ -4,7 +4,7 @@ import { Icon, Spinner, type IconName } from './Icon'
 
 // One main button per screen (green), quiet ones beside it. 48px for a finger, 44px with a mouse.
 
-export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'danger-ghost' | 'success' | 'cream' | 'wall'
+export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'danger-ghost' | 'cream' | 'wall'
 export type ButtonSize = 'sm' | 'md' | 'lg'
 
 // Each variant sets its own border colour: two border-colour utilities on one element
@@ -16,7 +16,6 @@ const VARIANTS: Record<ButtonVariant, string> = {
   ghost: 'border-transparent bg-transparent text-text underline decoration-1 underline-offset-4 hover:decoration-2',
   danger: 'border-transparent bg-danger text-on-primary',
   'danger-ghost': 'border-transparent bg-transparent text-danger-text hover:bg-surface-2',
-  success: 'border-transparent bg-success text-on-primary hover:bg-primary-hover',
   // On the green wall: the main one, and the one beside it
   cream: 'border-transparent bg-cream text-on-cream',
   wall: 'border-wall-line bg-transparent text-on-wall hover:bg-wall-deep',
@@ -49,7 +48,6 @@ export interface ButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement
   size?: ButtonSize
   fullWidth?: boolean
   leadingIcon?: IconName
-  trailingIcon?: IconName
   isLoading?: boolean
   /** Shown instead of the label while loading, e.g. "กำลังบันทึก" */
   loadingText?: string
@@ -62,7 +60,6 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     size = 'md',
     fullWidth = false,
     leadingIcon,
-    trailingIcon,
     isLoading = false,
     loadingText,
     type = 'button',
@@ -88,7 +85,6 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     >
       {isLoading ? <Spinner /> : leadingIcon && <Icon name={leadingIcon} />}
       <span>{isLoading && loadingText ? loadingText : children}</span>
-      {!isLoading && trailingIcon && <Icon name={trailingIcon} />}
     </button>
   )
 })

@@ -18,22 +18,6 @@ export function SkeletonGroup({ children, label = 'กำลังโหลด',
   )
 }
 
-/** One line of body text (or several) */
-export function SkeletonText({ lines = 1, className }: { lines?: number; className?: string }) {
-  return (
-    <div className={cn('grid grid-cols-1 gap-2', className)}>
-      {Array.from({ length: lines }, (_, i) => (
-        <Skeleton key={i} className={cn('h-4', i === lines - 1 && lines > 1 ? 'w-3/5' : 'w-full')} />
-      ))}
-    </div>
-  )
-}
-
-/** A money figure (display size) */
-export function SkeletonMoney({ className }: { className?: string }) {
-  return <Skeleton className={cn('h-12 w-48', className)} />
-}
-
 /** One line of a list of cars, line for line, so the list does not grow when the cars arrive (Step 09 O-10) */
 export function SkeletonRow({ className }: { className?: string }) {
   return (

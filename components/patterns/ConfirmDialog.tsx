@@ -16,8 +16,6 @@ export interface ConfirmDialogProps {
   /** The answer cannot be given now (no connection) */
   confirmDisabled?: boolean
   cancelLabel?: string
-  /** Which button gets focus when the dialog opens */
-  focus?: 'cancel' | 'confirm'
   isLoading?: boolean
   loadingText?: string
   onConfirm: () => void
@@ -33,27 +31,25 @@ export function ConfirmDialog({
   confirmVariant = 'primary',
   confirmDisabled,
   cancelLabel = 'ยกเลิก',
-  focus = 'cancel',
   isLoading,
   loadingText,
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
   const cancelRef = useRef<HTMLButtonElement>(null)
-  const confirmRef = useRef<HTMLButtonElement>(null)
   return (
     <Dialog
       open={open}
       onClose={isLoading ? () => {} : onCancel}
       variant="alert"
       title={title}
-      initialFocusRef={focus === 'cancel' ? cancelRef : confirmRef}
+      initialFocusRef={cancelRef}
       footer={
         <>
           <Button ref={cancelRef} variant="secondary" onClick={onCancel} disabled={isLoading}>
             {cancelLabel}
           </Button>
-          <Button ref={confirmRef} variant={confirmVariant} onClick={onConfirm} disabled={confirmDisabled} isLoading={isLoading} loadingText={loadingText}>
+          <Button variant={confirmVariant} onClick={onConfirm} disabled={confirmDisabled} isLoading={isLoading} loadingText={loadingText}>
             {confirmLabel}
           </Button>
         </>

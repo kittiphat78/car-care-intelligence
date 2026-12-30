@@ -26,7 +26,7 @@ export function DateLine({ id, value, onChange, today }: { id: string; value: st
   const yesterday = addDays(today, -1)
   const other = value !== today && value !== yesterday
   return (
-    <div role="group" aria-label="วันที่ทำรายการ" className="-mx-3 flex flex-wrap">
+    <div role="group" aria-label="วันที่ทำรายการ" className="-mx-[min(0.75rem,20px)] flex flex-wrap">
       <button type="button" aria-pressed={value === today} onClick={() => onChange(today)} className={cn(ITEM, value === today ? CHOSEN : REST)}>
         วันนี้ {formatBangkok(startOfBangkokDay(today), { day: 'numeric', month: 'short' })}
       </button>

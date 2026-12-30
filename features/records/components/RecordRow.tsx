@@ -67,7 +67,7 @@ export function JobMark({ type }: { type: AppRecord['type'] }) {
   const polish = type === 'polish'
   return (
     <span className="flex items-center gap-1.5 text-text">
-      <span aria-hidden="true" className="grid size-5.5 shrink-0 place-items-center rounded-sm bg-wash-subtle text-wash">
+      <span aria-hidden="true" className="grid size-5.5 shrink-0 place-items-center rounded-sm bg-job-subtle text-job">
         <Icon name={polish ? 'polish' : 'wash'} size="sm" />
       </span>
       {polish ? 'ขัดสี' : 'ล้างรถ'}

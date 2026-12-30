@@ -17,7 +17,7 @@ export function AddHeader({ date, tabs }: { date?: ReactNode; tabs?: ReactNode }
       {/* On phones the date is a line of its own under the title; on their side there is room beside it */}
       <div className="flex flex-wrap items-center gap-x-1 px-(--page-gutter) pt-1 md:min-h-15 md:gap-x-3 md:pt-0 pc-short:min-h-13">
         {/* The side menu is there from 1000px */}
-        <AppLink href="/" aria-label="ปิดหน้าบันทึก" className="press focus-ring -ml-3 grid size-12 shrink-0 place-items-center rounded-md hover:bg-wall-deep lg:hidden">
+        <AppLink href="/" aria-label="ปิดหน้าบันทึก" className="press focus-ring -ml-[12px] grid size-12 shrink-0 place-items-center rounded-md hover:bg-wall-deep lg:hidden">
           <Icon name="x" size="lg" />
         </AppLink>
         <h1 className="mr-auto py-2 text-subheading md:mr-2 md:text-heading">บันทึก</h1>

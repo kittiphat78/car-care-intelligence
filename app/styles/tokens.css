@@ -40,27 +40,19 @@
   --color-focus-ring: #17211B;
 
   /* ── Status ── */
-  --color-success: #14402F;
-  --color-success-subtle: #DCEBE1;
-  --color-success-text: #14402F;
   --color-danger: #A3180F;
   --color-danger-subtle: #FBEDEB;
   --color-danger-text: #A3180F;
-  --color-warning: #983A00;
   --color-warning-subtle: #FCF0E4;
   --color-warning-text: #8A3400;
   --color-info-subtle: #F0F4F1;
   --color-info-text: #17211B;
-  --color-income: #17211B;
-  --color-expense: #17211B;
   --color-unpaid: #983A00;
   --color-count: #B04600;               /* number of customers who owe, on the menu */
   --color-on-count: #FFFFFF;
   /* Washing and polishing are told apart by icon and word, never by colour */
-  --color-job-wash: #14402F;
-  --color-job-wash-subtle: #DCEBE1;
-  --color-job-polish: #14402F;
-  --color-job-polish-subtle: #DCEBE1;
+  --color-job: #14402F;
+  --color-job-subtle: #DCEBE1;
   --color-notice: #FFDF8A;              /* no internet */
   --color-on-notice: #1D1C1A;
   --color-env-banner: #FFFAF0;          /* test system */
@@ -159,16 +151,12 @@
   --color-sk-air: #C3D3C4;
 
   /* ── Type — rem so the phone's text size works; letter-spacing 0 for Thai ──
-   * 13 labels · 15 text · 17 main text and fields · 20 headings and amounts · 28 / 36 / 44 / 56 figures */
+   * 13 labels · 15 text · 17 main text and fields · 20 headings and amounts · 28 / 36 / 44 figures */
   --font-sans: var(--font-plex-thai), "IBM Plex Sans Thai Looped", "Noto Sans Thai Looped", system-ui, sans-serif;
   --text-display: 2.75rem;
   --text-display--line-height: 3.25rem;
   --text-display--letter-spacing: 0;
   --text-display--font-weight: 600;
-  --text-display-lg: 3.5rem;
-  --text-display-lg--line-height: 4rem;
-  --text-display-lg--letter-spacing: 0;
-  --text-display-lg--font-weight: 600;
   --text-total: 2.25rem;                /* the sum at the top of a white card */
   --text-total--line-height: 2.75rem;
   --text-total--letter-spacing: 0;
@@ -202,15 +190,17 @@
   --text-caption: 0.8125rem;
   --text-caption--line-height: 1.1875rem;
   --text-caption--letter-spacing: 0;
-  /* The plate, or the amount, a record starts with */
-  --text-entry: 2.5rem;
-  --text-entry--line-height: 3.25rem;
+  /* 13px too, for the names in the bottom bar and the plates under parked cars: five or four
+   * stand side by side on a phone, so with large text they grow only as far as they fit */
+  --text-fit: min(0.8125rem, max(13px, 4.2vw));
+  --text-fit--line-height: min(1.1875rem, max(19px, 6.2vw));
+  --text-fit--letter-spacing: 0;
+  /* The plate, or the amount, a record starts with. With large text it stops where a whole
+   * plate still fits in the box of a phone */
+  --text-entry: min(2.5rem, max(40px, 16vw));
+  --text-entry--line-height: min(3.25rem, max(52px, 20.8vw));
   --text-entry--letter-spacing: 0;
   --text-entry--font-weight: 700;
-  --text-plate-input: 1.5rem;
-  --text-plate-input--line-height: 2rem;
-  --text-plate-input--letter-spacing: 0;
-  --text-plate-input--font-weight: 700;
   --text-money-input: 1.5rem;
   --text-money-input--line-height: 2rem;
   --text-money-input--letter-spacing: 0;
@@ -230,7 +220,6 @@
 
   /* ── Motion — starts fast, slows into place. Nothing moves by itself ── */
   --ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
-  --ease-exit: cubic-bezier(0.3, 0, 1, 1);
   --duration-instant: 80ms;
   --duration-fast: 150ms;
   --duration-base: 220ms;
@@ -247,9 +236,8 @@
   --breakpoint-2xl: 83.75rem;
   --breakpoint-3xl: 93.75rem;
 
-  /* ── Spacing — Tailwind's own 4px scale covers the rest; these are the semantic ones ── */
+  /* ── Spacing — Tailwind's own 4px scale covers the rest; this one is the edge of the page ── */
   --page-gutter: 20px;
-  --card-padding: 16px;
 
   /* ── Size ──
    * 4rem, not 64px: grows with the text size; BottomNav keeps it equal to its real height */
@@ -267,7 +255,6 @@
 @media (min-width: 43.75rem) {
   :root {
     --page-gutter: 24px;
-    --card-padding: 20px;
   }
 }
 
@@ -309,26 +296,18 @@
   --color-text-link: #CFE6D7;
   --color-focus-ring: #F5F4F1;
 
-  --color-success: #CFE6D7;
-  --color-success-subtle: #1F4635;
-  --color-success-text: #CFE6D7;
   --color-danger: #FF9B90;
   --color-danger-subtle: #3A1C18;
   --color-danger-text: #FF9B90;
-  --color-warning: #FFAB66;
   --color-warning-subtle: #33241A;
   --color-warning-text: #FFB77D;
   --color-info-subtle: #22211F;
   --color-info-text: #F5F4F1;
-  --color-income: #F5F4F1;
-  --color-expense: #F5F4F1;
   --color-unpaid: #FFAB66;
   --color-count: #B04600;
   --color-on-count: #FFFFFF;
-  --color-job-wash: #DFF0E5;
-  --color-job-wash-subtle: #1F4635;
-  --color-job-polish: #DFF0E5;
-  --color-job-polish-subtle: #1F4635;
+  --color-job: #DFF0E5;
+  --color-job-subtle: #1F4635;
   --color-notice: #FFDF8A;
   --color-on-notice: #1D1C1A;
   --color-env-banner: #FFFAF0;

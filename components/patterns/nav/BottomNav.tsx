@@ -50,7 +50,7 @@ export function BottomNav({ badges = {} }: BottomNavProps) {
               <AppLink
                 href={item.href}
                 aria-current={active ? 'page' : undefined}
-                className="focus-ring flex h-full min-h-12 flex-col items-center justify-center rounded-md px-0.5 py-1 text-caption [--focus-ring-offset:-3px]"
+                className="focus-ring flex h-full min-h-12 flex-col items-center justify-center rounded-md px-0.5 py-1 text-fit [--focus-ring-offset:-3px]"
               >
                 <TabContent icon={item.icon} label={item.label} active={active} primary={item.isPrimary} count={badgeCount(badges, item.href, pathname)} />
               </AppLink>

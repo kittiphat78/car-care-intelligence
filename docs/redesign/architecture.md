@@ -124,9 +124,9 @@
 
 | เรื่อง | ค่า |
 |---|---|
-| Next.js / React | `next 16.3.8`, `react 19.2.4` · App Router · `proxy.ts` (แทน middleware) · Node runtime (ไม่ใช้ Edge) [V] |
-| Runtime deps | `@supabase/ssr`, `@supabase/supabase-js`, `exceljs`, `file-saver`, `jspdf`, `recharts`, `zod` (ใช้ `zod/mini` ผ่าน `lib/zod.ts` เพื่อไม่ต้อง eval, D-05) [V] |
-| ไฟล์หนักโหลดเมื่อใช้ | `recharts` (หลังข้อมูลมาถึง), `exceljs` (ตอนส่งออก), `jspdf` (ตอนสร้างบิล) [V] |
+| Next.js / React | `next 16.4.3`, `react 19.2.4` · App Router · `proxy.ts` (แทน middleware) · Node runtime (ไม่ใช้ Edge) [V] |
+| Runtime deps | `@supabase/ssr`, `@supabase/supabase-js`, `exceljs`, `file-saver`, `jspdf`, `zod` (ใช้ `zod/mini` ผ่าน `lib/zod.ts` เพื่อไม่ต้อง eval, D-05) [V] |
+| ไฟล์หนักโหลดเมื่อใช้ | `exceljs` (ตอนส่งออก), `jspdf` (ตอนสร้างบิล) [V] |
 | Node | CI ใช้ Node 22 [V] · Vercel [U] (ยังไม่มี `engines.node`) |
 | Region ของ function | [U] ควรอยู่ใกล้ Supabase เพราะ proxy + layout เรียก Auth ทุก request |
 | Storage / Cron / Edge Functions | ไม่ใช้ [V] |

@@ -106,7 +106,7 @@ function ExportBody({ onClose, period, choices, loaded }: ExportDialogProps) {
           <Button ref={cancelRef} variant="secondary" onClick={onClose} disabled={busy}>
             ยกเลิก
           </Button>
-          <Button leadingIcon="download" onClick={download} disabled={!!rangeError || count === 0 || !online} isLoading={busy} loadingText="กำลังเตรียมไฟล์">
+          <Button leadingIcon="download" onClick={download} disabled={!!rangeError || count === 0 || !online} isLoading={busy} loadingText="กำลังเตรียมไฟล์" className="max-[13rem]:flex-wrap">
             {online ? 'ดาวน์โหลด Excel' : 'รอเชื่อมต่อ'}
           </Button>
         </>

@@ -182,7 +182,7 @@ function DailyMoney({ today, series, error, onRetry, retrying }: { today: string
           </div>
           {asTable ? (
             // On wide screens 30 days scroll inside the card, so the parts below stay in sight
-            <div tabIndex={0} role="region" aria-labelledby={id} className="focus-ring overflow-x-auto rounded-sm md:max-h-50 md:overflow-y-auto">
+            <div tabIndex={0} role="region" aria-label="ตารางรายรับและรายจ่าย" className="focus-ring overflow-x-auto rounded-sm md:max-h-50 md:overflow-y-auto">
               <table className="w-full text-body">
                 <caption className="sr-only">
                   รายรับและรายจ่าย {days} วันล่าสุด

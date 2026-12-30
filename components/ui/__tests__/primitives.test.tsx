@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { useRef, useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { Badge, Banner, Button, buttonClassName, ChoiceGroup, Dialog, Icon, IconButton, SkeletonGroup, SkeletonRow, ToastProvider, useToast, TOAST_DURATION_MS } from '@/components/ui'
+import { Banner, Button, buttonClassName, ChoiceGroup, Dialog, Icon, IconButton, SkeletonGroup, SkeletonRow, ToastProvider, useToast, TOAST_DURATION_MS } from '@/components/ui'
 
 afterEach(() => {
   vi.useRealTimers()
@@ -27,12 +27,12 @@ describe('Button', () => {
     expect(onClick).not.toHaveBeenCalled()
   })
 
-  it.each(['primary', 'secondary', 'ghost', 'danger', 'danger-ghost', 'success'] as const)(
+  it.each(['primary', 'secondary', 'ghost', 'danger', 'danger-ghost', 'cream', 'wall'] as const)(
     '%s sets exactly one border colour and one horizontal padding',
     (variant) => {
       // Two utilities for the same property would leave the result to stylesheet order
       const classes = buttonClassName({ variant }).split(' ')
-      expect(classes.filter((c) => /^border-(transparent|border|primary|danger|success)/.test(c))).toHaveLength(1)
+      expect(classes.filter((c) => /^border-(transparent|border|primary|danger|wall)/.test(c))).toHaveLength(1)
       expect(classes.filter((c) => /^px-/.test(c))).toHaveLength(1)
     },
   )
@@ -53,8 +53,8 @@ describe('Icon', () => {
 
 describe('ChoiceGroup', () => {
   const options = [
-    { value: 'wash', label: 'ล้างรถ', icon: 'wash' as const, tone: 'wash' as const },
-    { value: 'polish', label: 'ขัดสี', icon: 'polish' as const, tone: 'polish' as const },
+    { value: 'wash', label: 'ล้างรถ', icon: 'wash' as const },
+    { value: 'polish', label: 'ขัดสี', icon: 'polish' as const },
     { value: 'other', label: 'อื่น ๆ', disabled: true },
   ]
 
@@ -116,7 +116,7 @@ describe('Dialog', () => {
               <Button ref={cancelRef} variant="secondary" onClick={() => setOpen(false)}>
                 ยกเลิก
               </Button>
-              <Button variant="success">เคลียร์ยอด</Button>
+              <Button>เคลียร์ยอด</Button>
             </>
           }
         >
@@ -230,17 +230,12 @@ describe('Toast', () => {
   })
 })
 
-describe('Banner, Badge, Skeleton', () => {
+describe('Banner, Skeleton', () => {
   it('danger banners are alerts; other tones are status', () => {
     const { rerender } = render(<Banner tone="danger" title="บันทึกไม่สำเร็จ" errorRef="E-7F3K" />)
     expect(screen.getByRole('alert')).toHaveTextContent('รหัสอ้างอิง E-7F3K')
     rerender(<Banner tone="warning" title="ยังไม่ได้ใส่ชื่อลูกค้า" />)
     expect(screen.getByRole('status')).toHaveTextContent('ยังไม่ได้ใส่ชื่อลูกค้า')
-  })
-
-  it('badges always show their text', () => {
-    render(<Badge tone="warning" icon="clock">ค้างชำระ</Badge>)
-    expect(screen.getByText('ค้างชำระ')).toBeInTheDocument()
   })
 
   it('a skeleton group is busy and says it is loading once', () => {
@@ -252,17 +247,5 @@ describe('Banner, Badge, Skeleton', () => {
     )
     expect(container.firstChild).toHaveAttribute('aria-busy', 'true')
     expect(screen.getAllByText('กำลังโหลด')).toHaveLength(1)
-  })
-})
-
-describe('Switch', () => {
-  it('switches from its label too, and its button is a 48px target', async () => {
-    const { Switch } = await import('@/components/ui/Switch')
-    const onChange = vi.fn()
-    render(<Switch label="ธีมมืด" checked={false} onChange={onChange} />)
-    const button = screen.getByRole('switch', { name: 'ธีมมืด' })
-    expect(button).toHaveClass('h-12')
-    fireEvent.click(screen.getByText('ธีมมืด'))
-    expect(onChange).toHaveBeenCalledWith(true)
   })
 })

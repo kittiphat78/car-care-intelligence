@@ -110,7 +110,7 @@ jobs:
 
 ## 4. ตรวจว่า build ใน CI ทำได้โดยไม่มี secret จริง
 รัน `npm run build` ในเครื่องด้วย `NEXT_PUBLIC_SUPABASE_URL=https://ci-placeholder.supabase.co` และ `NEXT_PUBLIC_SUPABASE_ANON_KEY=ci-placeholder-anon-key-not-real` (env ของ process ชนะ `.env.local` ตามกติกาของ Next.js) → ผลบันทึกใน `step-06-issues.md` S06-06
-ข้อควรระวัง: build ดึงฟอนต์ Sarabun จาก Google Fonts ผ่าน `next/font/google` จึงต้องมีอินเทอร์เน็ต ซึ่ง GitHub runner มี
+ข้อควรระวัง: build ดึงฟอนต์ IBM Plex Sans Thai Looped จาก Google Fonts ผ่าน `next/font/google` จึงต้องมีอินเทอร์เน็ต ซึ่ง GitHub runner มี
 
 ## 5. DB Deploy Workflow (แยกจาก CI): `.github/workflows/db-deploy.yml` (ร่าง)
 

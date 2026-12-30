@@ -96,7 +96,7 @@ export function CustomerDetailScreen({ id }: { id: string }) {
             router.back()
           }}
           aria-label="กลับรายชื่อลูกค้า"
-          className="press focus-ring -ml-4 grid size-12 shrink-0 place-items-center rounded-md text-on-wall hover:bg-wall-deep"
+          className="press focus-ring -ml-[16px] grid size-12 shrink-0 place-items-center rounded-md text-on-wall hover:bg-wall-deep"
         >
           <Icon name="chevron-left" size="lg" />
         </AppLink>
