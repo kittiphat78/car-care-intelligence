@@ -8,5 +8,19 @@
  * not a number, so this script, in the <head>, makes sure it never is one. There is no setting
  * for it. If React changes how this works, the script does nothing and the wait is back:
  * lib/__tests__/reveal-at-once.test.ts fails then.
+ *
+ * React then shows the data in the next frame. Safari makes no frame at all while the page has
+ * little text and its scripts are still on the way, so the data waited for the scripts behind
+ * an empty screen. Until the first frame a timer shows it (React's own $RV, on its list $RB,
+ * which it empties: the frame after that finds nothing left to do).
  */
-export const revealAtOnceScript = `Object.defineProperty(window, '$RT', { get: function () {}, set: function () {} });`
+export const revealAtOnceScript = `
+  (function() {
+    var framed;
+    requestAnimationFrame(function() { framed = true; });
+    Object.defineProperty(window, '$RT', {
+      get: function() { if (!framed) setTimeout(function() { if ($RB.length) $RV($RB); }); },
+      set: function() {}
+    });
+  })();
+`

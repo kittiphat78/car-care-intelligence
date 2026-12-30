@@ -13,15 +13,19 @@ function reactLines(): string {
 }
 
 afterEach(() => {
+  vi.unstubAllGlobals()
   vi.useRealTimers()
   document.body.innerHTML = ''
   for (const name of ['$RT', '$RB', '$RV', '$RC']) Reflect.deleteProperty(window, name)
 })
 
-/** A page whose data came after the first paint. How long until it shows? */
-function open(head: string) {
+/** A page whose data came after the first paint, or before it where there are no frames. How long until it shows? */
+function open(head: string, frames = true) {
   vi.useFakeTimers()
-  const page = new Function(`${head}; ${reactLines().replaceAll('$RB=[]', 'window.$RB=[]').replaceAll('$RV=function', 'window.$RV=function').replaceAll('$RC=function', 'window.$RC=function')}; window.$RT = performance.now()`)
+  if (!frames) vi.stubGlobal('requestAnimationFrame', () => 0)
+  // One page after another in this file: the next one has to define $RT again
+  const script = head.replace("'$RT', {", "'$RT', { configurable: true,")
+  const page = new Function(`${script}; ${reactLines().replaceAll('$RB=[]', 'window.$RB=[]').replaceAll('$RV=function', 'window.$RV=function').replaceAll('$RC=function', 'window.$RC=function')}; window.$RT = performance.now()`)
   page()
   document.body.innerHTML = '<main><!--$?--><template id="B:0"></template>frame<!--/$--></main><div hidden id="S:0">data</div>'
   ;(window as unknown as { $RC: (a: string, b: string) => void }).$RC('B:0', 'S:0')
@@ -40,5 +44,16 @@ describe('the data of a page shows as soon as it is here', () => {
 
   it('with the script in the head', () => {
     expect(open(revealAtOnceScript)).toBeLessThanOrEqual(17)
+  })
+
+  // Safari, while the scripts of a page with little text are on the way
+  it('also where the browser makes no frame yet', () => {
+    expect(open(revealAtOnceScript, false)).toBeLessThanOrEqual(5)
+  })
+
+  it('once: the frame that comes later finds nothing left to do', () => {
+    open(revealAtOnceScript)
+    vi.advanceTimersByTime(500)
+    expect(document.querySelector('main')!.textContent).toBe('data')
   })
 })
