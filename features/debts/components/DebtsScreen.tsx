@@ -129,14 +129,18 @@ export function DebtsScreen({ initial = null }: { initial?: ServerData<Result<Ap
   async function bill(g: DebtGroup) {
     setBilling(g.key)
     try {
-      const { generateCashBill } = await import('@/lib/generateBill')
-      await generateCashBill(g.items, g.name)
-      toast.success(`สร้างบิล ${debtLabel(g)} แล้ว`)
+      const { makeBill, saveBill, sendBill } = await import('@/lib/bill')
+      const file = await makeBill(g.items, g.name)
+      // The bill is there: the button is free again while the phone shows its share sheet
+      setBilling(null)
+      const sent = await sendBill(file)
+      // Closed without choosing where to send it: the bill can still be kept
+      toast.success(`สร้างบิล ${debtLabel(g)} แล้ว`, sent === 'closed' ? { action: { label: 'ดาวน์โหลด', onClick: () => saveBill(file) } } : undefined)
     } catch (e) {
       console.error('[Debts] Bill error:', e)
       toast.error('สร้างบิลไม่สำเร็จ', { action: { label: 'ลองอีกครั้ง', onClick: () => void bill(g) } })
     } finally {
-      setBilling(null)
+      setBilling((busy) => (busy === g.key ? null : busy))
     }
   }
 

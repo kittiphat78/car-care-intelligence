@@ -93,7 +93,7 @@
 | Badge ค้างชำระบนเมนู | `countUnpaidCustomers()` ฝั่ง server ใน layout (ใช้ session ของผู้ใช้ จึงผ่าน RLS) | จำกัด 5,000 แถว |
 | ประวัติ | `loadYear()` → `fetchAllPages` ทีละ 1,000 แถว + ตรวจ `count` ว่าครบ · กรอง/ค้นหาใน client | ไม่ถูกตัดที่ 1,000 แถว (ER-02) |
 | ส่งออก Excel | `loadExportRange()` → `lib/export/` (`bank.ts` ฉบับธนาคาร, `internal.ts` และ `people.ts` ฉบับภายใน, `rows.ts` รายการทุกแถวและสูตร · exceljs โหลดเมื่อเปิดกล่องส่งออก) | ค่าที่ขึ้นต้น `= + - @` ถูกเขียนเป็นข้อความ (formula injection) |
-| บิล PDF | `lib/generateBill.ts` (jspdf โหลดเมื่อกด) ในเบราว์เซอร์ | ไม่มีไฟล์เก็บบน server |
+| บิล PDF | `lib/bill/` (jspdf โหลดเมื่อกด) ในเบราว์เซอร์ | ไม่มีไฟล์เก็บบน server |
 | อากาศ | `hooks/useWeather.ts` → Open-Meteo ตรงจากเบราว์เซอร์ · cache 30 นาที | พยากรณ์โหลดไม่ได้ → ไม่แสดงค่าปลอม (D-10) |
 
 **เวลา:** ทุกการคิด "วันนี้/เดือน/ปี" ใช้ Asia/Bangkok ทั้ง client (`lib/time/bangkok.ts`) และ RPC (ADR-06) · **เงิน:** จำนวนเต็มบาท

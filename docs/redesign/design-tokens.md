@@ -65,7 +65,7 @@
 
 ## 4. Typography
 
-IBM Plex Sans Thai Looped 400, 600, 700 (`app/layout.tsx`) · บิล PDF ใช้ Sarabun จาก `public/fonts`
+IBM Plex Sans Thai Looped 400, 600, 700 (`app/layout.tsx`) · บิล PDF ใช้ `bill-regular.ttf` กับ `bill-semibold.ttf` ใน `public/fonts` ซึ่งทำจากฟอนต์เดียวกัน
 
 | Token | ขนาด / บรรทัด (px ที่ตัวอักษรปกติ) | ใช้กับ |
 |---|---|---|

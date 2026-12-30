@@ -8,7 +8,7 @@ import { revealAtOnceScript } from '@/lib/reveal-at-once'
 
 // A Thai face with loops, easy to read in the sun. Only the weights the design uses: 400 for
 // text, 600 for headings and amounts. Together 63 KB, about the same as the font before (56 KB).
-// The PDF bill keeps its own Sarabun files (lib/generateBill.ts).
+// The PDF bill has its own copy of it (public/fonts, scripts/make-bill-fonts.py).
 const plexThai = IBM_Plex_Sans_Thai_Looped({
   subsets: ['thai', 'latin'],
   weight: ['400', '600'],
