@@ -1,6 +1,7 @@
 'use client'
 
 import { useId, type ReactNode } from 'react'
+import { ShopFront } from '@/components/shop/ShopFront'
 import { ShopScene } from '@/components/shop/ShopScene'
 import { AppLink } from '@/components/ui/AppLink'
 import { Icon } from '@/components/ui/Icon'
@@ -16,6 +17,8 @@ const VERSION = process.env.NEXT_PUBLIC_APP_VERSION ?? ''
 const ENV = envLabel(process.env.NEXT_PUBLIC_APP_ENV ?? 'development', process.env.NEXT_PUBLIC_APP_DATABASE ?? 'unknown')
 
 const CARD = 'md:rounded-xl md:bg-surface md:p-5 md:shadow-elevation-1'
+
+const PICTURE = 'relative h-52 rounded-xl [--far:8.75rem] [--front:min(18.75rem,88%)] [--mid:50%] [--road:2.75rem] lg:h-65 lg:[--front:min(22.5rem,94%)] 3xl:h-80 3xl:[--front:29rem]'
 
 /** What it is called at the left, what it is set to at the right. With large text the second goes under the first */
 const LINE = 'flex min-h-14 flex-wrap items-center justify-between gap-x-4 gap-y-1'
@@ -63,7 +66,7 @@ export function MoreFrame({
         </section>
       </div>
       <section aria-labelledby={`${id}app`} className={CARD}>
-        <ShopScene doors={loading ? 'shut' : 'open'} className="h-52 [--front:min(18.75rem,88%)] lg:h-65 lg:[--front:min(22.5rem,94%)] 3xl:h-80 3xl:[--front:29rem]" />
+        <ShopScene front={<ShopFront doors={loading ? 'shut' : 'open'} />} className={PICTURE} />
         <h2 id={`${id}app`} className="mt-3 text-subheading text-text">
           ล้างขัด
         </h2>

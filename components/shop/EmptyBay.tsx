@@ -10,7 +10,7 @@ const BUCKET = (
     <path d="M12 14a12 10 0 0 1 24 0" fill="none" stroke="currentColor" strokeWidth="2.5" />
   </>
 )
-const CONE = (
+export const CONE = (
   <>
     <path d="M24 6l10 28H14z" />
     <rect x="8" y="35" width="32" height="5" rx="1.5" />
