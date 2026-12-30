@@ -18,8 +18,10 @@ test('no page is wider than the narrowest phone (320 px)', async ({ page }) => {
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
     const overflow = await page.evaluate(() => {
       const width = window.innerWidth
-      // Anything inside the page (not the off-screen skip link) reaching past the edge
+      // Anything inside the page (not the off-screen skip link) reaching past the edge. The lines
+      // of a drawing may: the drawing cuts them off at its own edge, and that edge is checked
       const wide = [...document.querySelectorAll('main *, nav *, dialog[open] *')]
+        .filter((el) => !el.parentElement?.closest('svg'))
         .map((el) => el.getBoundingClientRect())
         .filter((r) => r.width > 0 && r.right > width + 1)
       return { scroll: document.documentElement.scrollWidth - width, wide: wide.length }
