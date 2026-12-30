@@ -1,0 +1,6 @@
+/** The shop as printed on the bill and at the top of the Excel files. Change it here when it changes */
+export const SHOP = {
+  name: 'โรมิโอคาร์แคร์',
+  address: '229/4 หมู่ 9 ต.รอบเวียง อ.เมืองเชียงราย จ.เชียงราย',
+  phone: '095-697-8882 / 080-492-6364',
+}

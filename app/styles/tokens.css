@@ -102,6 +102,12 @@
   --color-sign-green: #14402F;
   --color-cream: #FFFAF0;
   --color-on-cream: #14402F;
+  /* A small picture of a printed page: white paper in both themes */
+  --color-sheet: #FFFFFF;
+  --color-sheet-ink: #17211B;
+  --color-sheet-soft: #87948C;
+  --color-sheet-line: #D0D7D1;
+  --color-sheet-bar: #B5CCBD;
 
   /* ── Side menu and the page under the awning, from 700px ── */
   --color-side: #FBFAF6;
@@ -362,6 +368,11 @@
   --color-sign-green: #14402F;
   --color-cream: #FFFAF0;
   --color-on-cream: #14402F;
+  --color-sheet: #FFFFFF;
+  --color-sheet-ink: #17211B;
+  --color-sheet-soft: #87948C;
+  --color-sheet-line: #D0D7D1;
+  --color-sheet-bar: #B5CCBD;
 
   --color-side: #161615;
   --color-under: #0A0B0A;
