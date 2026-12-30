@@ -340,6 +340,32 @@ describe('HistoryScreen', () => {
     }
   })
 
+  it('takes taps again only with the saved copy in the list, so none is lost when it comes', async () => {
+    const restore = screenOf(80)
+    vi.mocked(updateEntry).mockReset().mockResolvedValue({ ok: true, data: undefined } as never)
+    try {
+      await renderScreen()
+      let arrive!: (value: unknown) => void
+      api.loadPeriod.mockReturnValue(new Promise((resolve) => (arrive = resolve)))
+      fireEvent.click(screen.getByRole('button', { name: /กข 2/ }))
+      fireEvent.change(screen.getByLabelText('ราคา'), { target: { value: '340' } })
+      await act(async () => fireEvent.click(screen.getByRole('button', { name: 'บันทึกการแก้ไข' })))
+      // Saved, and the list is loading the new copy: the card is not open to taps yet
+      const detail = screen.getByRole('region', { name: /^แก้ไขรายรับ กข 2/ })
+      const waits = () => within(detail).getByLabelText('ราคา').closest('[inert]') !== null
+      expect(within(detail).queryByText('กำลังส่ง')).toBeNull()
+      expect(waits()).toBe(true)
+      const saved = records.map((r) => (r.id === '2' ? { ...r, price: 340, updated_at: '2026-10-15T05:00:00Z' } : r))
+      await act(async () => arrive({ records: { ok: true, data: saved }, expenses: { ok: true, data: expenses } }))
+      expect(waits()).toBe(false)
+      expect(within(detail).getByLabelText('ราคา')).toHaveValue('340')
+      fireEvent.click(within(detail).getByRole('button', { name: 'ลบ' }))
+      expect(screen.getByRole('alertdialog', { name: 'ลบ กข 2 ใช่ไหม' })).toBeInTheDocument()
+    } finally {
+      restore()
+    }
+  })
+
   it('asks before a change that is not saved is lost: another row, another tab, a link', async () => {
     const restore = screenOf(80)
     const discard = () => screen.getByRole('alertdialog', { name: 'ยกเลิกการแก้ไขใช่ไหม' })

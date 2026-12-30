@@ -3,7 +3,7 @@ import { IconButton } from '@/components/ui/Button'
 import { EditActions, EditFields, EditQuestions, EditTitle } from '@/features/records/components/edit/EditParts'
 import { SendStatus } from '@/features/records/components/RecordRow'
 import type { EditTarget } from '@/features/records/editor'
-import type { ShownExpense, ShownRecord } from '@/features/records/outbox'
+import { useOutbox, type ShownExpense, type ShownRecord } from '@/features/records/outbox'
 import { useEditForm } from '@/features/records/useEditForm'
 
 // One row in the card beside the list (from 700px), to look at and to change in place. Phones
@@ -28,6 +28,10 @@ export function RecordDetail({ target, focus, onDirty, onClose, onChanged }: Rec
   }, [focus, rowId])
 
   const { outbox, updated_at } = target.row as ShownRecord | ShownExpense
+  // An edit of this very version: on its way, or saved with the list still loading the new copy.
+  // The card waits for that copy. Open to taps before, it lost them when the copy came
+  const { changes } = useOutbox()
+  const saving = outbox !== undefined || changes.some((c) => c.kind === 'update' && c.before.id === rowId && (c.before.updated_at ?? null) === (updated_at ?? null))
   return (
     <section ref={ref} tabIndex={-1} aria-labelledby={id} data-edit-card="" className="outline-none">
       <div className="flex items-start gap-3">
@@ -38,12 +42,12 @@ export function RecordDetail({ target, focus, onDirty, onClose, onChanged }: Rec
       </div>
       {/* A new form for another row and for a newer copy of this one: after a save it shows what
           was saved, and after one that failed what was there before */}
-      <CardForm key={`${rowId}:${updated_at ?? ''}:${outbox ?? ''}`} target={target} sending={outbox !== undefined} onDirty={onDirty} onSaved={() => ref.current?.focus({ preventScroll: true })} onChanged={onChanged} />
+      <CardForm key={`${rowId}:${updated_at ?? ''}:${saving}`} target={target} saving={saving} sending={outbox !== undefined} onDirty={onDirty} onSaved={() => ref.current?.focus({ preventScroll: true })} onChanged={onChanged} />
     </section>
   )
 }
 
-function CardForm({ target, sending, onDirty, onSaved, onChanged }: { target: EditTarget; sending: boolean; onDirty: (dirty: boolean) => void; onSaved: () => void; onChanged: () => void }) {
+function CardForm({ target, saving, sending, onDirty, onSaved, onChanged }: { target: EditTarget; saving: boolean; sending: boolean; onDirty: (dirty: boolean) => void; onSaved: () => void; onChanged: () => void }) {
   // It stays open after a save, with the keyboard still in it; a deleted row takes the card along
   const form = useEditForm(target, { onDone: onSaved, onChanged })
   const { dirty } = form
@@ -53,11 +57,11 @@ function CardForm({ target, sending, onDirty, onSaved, onChanged }: { target: Ed
   }, [dirty, onDirty])
   return (
     <>
-      <div inert={sending} className="mt-3">
+      <div inert={saving} className="mt-3">
         <EditFields form={form} note={sending && <SendStatus status="sending" />} />
       </div>
       {/* In reach while the fields scroll under it */}
-      <div inert={sending} className="sticky -bottom-4 z-10 -mx-3 mt-3 -mb-4 rounded-b-xl border-t border-border bg-surface px-3 py-3 2xl:-mx-5 2xl:px-5 pc-short:-bottom-3 pc-short:-mb-3 pc-short:py-2">
+      <div inert={saving} className="sticky -bottom-4 z-10 -mx-3 mt-3 -mb-4 rounded-b-xl border-t border-border bg-surface px-3 py-3 2xl:-mx-5 2xl:px-5 pc-short:-bottom-3 pc-short:-mb-3 pc-short:py-2">
         <EditActions form={form} />
       </div>
       <EditQuestions form={form} />
