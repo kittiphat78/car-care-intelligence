@@ -19,16 +19,17 @@ test('the app can still be installed: manifest and icons are served to anyone (F
   }
 })
 
-test('the theme switch applies at once and is remembered (F-06)', async ({ page }) => {
+test('the chosen theme applies at once and is remembered (F-06)', async ({ page }) => {
   await signIn(page)
   await page.goto('/more')
-  const dark = page.getByRole('main').getByRole('switch', { name: 'ธีมมืด' })
-  await expect(dark).toHaveAttribute('aria-checked', 'false') // light is the default
+  const themes = page.getByRole('main').getByRole('radiogroup', { name: 'ธีม' })
+  const dark = themes.getByRole('radio', { name: 'มืด' })
+  await expect(themes.getByRole('radio', { name: 'สว่าง' })).toBeChecked() // the default
   await dark.click()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
   await page.reload()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
-  await expect(dark).toHaveAttribute('aria-checked', 'true')
+  await expect(dark).toBeChecked()
 })
 
 test('brand, customer and who saved a record come back; the customer is offered next time (F-28, F-29, F-39)', async ({ page }, info) => {

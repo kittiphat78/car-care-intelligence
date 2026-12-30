@@ -13,7 +13,7 @@ export function PageHeader({
   children,
 }: {
   title: ReactNode
-  /** Link back to the list this page came from, left of the title */
+  /** Phones: the way back, left of the title. On wider screens the menu is in sight and says it */
   back?: ReactNode
   /** Right of the title */
   action?: ReactNode
@@ -24,7 +24,7 @@ export function PageHeader({
     <>
       <header className="on-wall iron md:bg-shop-roof md:bg-none md:[--color-track:var(--color-shop-field)] md:[--sk:var(--color-shop-field)]">
         <div className="flex min-h-14 flex-wrap items-center gap-x-3 px-(--page-gutter) py-1 md:min-h-15 md:pb-0 pc-short:min-h-13">
-          {back && <div className="-ml-4">{back}</div>}
+          {back && <div className="-mr-3 -ml-4 md:hidden">{back}</div>}
           <h1 className="mr-auto min-w-0 py-2 text-subheading break-words text-on-wall md:text-heading">{title}</h1>
           {action}
         </div>
