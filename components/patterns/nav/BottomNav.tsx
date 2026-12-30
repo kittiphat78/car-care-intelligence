@@ -19,8 +19,9 @@ export function BottomNav({ badges = {} }: BottomNavProps) {
 
   // The bar is as tall as its text needs (see below). The page's bottom padding and toasts
   // sit above it through --size-nav-bottom (64px + safe area by default), so that value
-  // follows the bar's real height. While hidden (≥ 1000px, or on a page with a save bar,
-  // globals.css) the stylesheet value applies.
+  // follows the bar's real height. While hidden it stays as it is: from 1000px nothing uses it,
+  // and a page with a save bar has its own value (globals.css). Taking it away and putting it
+  // back made the browser style every element of /add, and of the page after it, twice.
   useEffect(() => {
     const nav = ref.current
     if (!nav || typeof ResizeObserver === 'undefined') return
@@ -28,7 +29,6 @@ export function BottomNav({ badges = {} }: BottomNavProps) {
     const sync = () => {
       const h = nav.getBoundingClientRect().height
       if (h > 0) root.style.setProperty('--size-nav-bottom', `${Math.ceil(h)}px`)
-      else root.style.removeProperty('--size-nav-bottom')
     }
     const observer = new ResizeObserver(sync)
     observer.observe(nav)

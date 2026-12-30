@@ -15,6 +15,8 @@ import { takeLastSaved } from '@/features/records/hooks'
 import { useOutbox, useReloadWhenSent } from '@/features/records/outbox'
 import { cn } from '@/lib/cn'
 import { toUserMessage } from '@/lib/errors'
+import { useHydrated } from '@/lib/use-hydrated'
+import { WIDE, useMediaQuery } from '@/lib/use-media-query'
 import type { Result } from '@/lib/result'
 import type { ServerData } from '@/lib/data-store'
 import { formatBangkok } from '@/lib/time/bangkok'
@@ -58,7 +60,11 @@ export function DashboardScreen({ initial = null }: { initial?: ServerData<Serve
   // ── Income by day and by customer, at low priority: useDeferredValue here and memo() on the
   // two cards let the new row paint first after a save (it took +66 ms on a slow phone, G-04) ──
   // null = still loading · undefined = that part failed (shown as —)
-  const lateShown = useDeferredValue(shown)
+  // Opened by a tap on a phone, where they are below the first screen: that screen first, they
+  // follow at once. (Not on the page the server sent: it has them already)
+  const belowTheFold = !useMediaQuery(WIDE)
+  const tapped = useHydrated()
+  const lateShown = useDeferredValue(shown, tapped && belowTheFold ? null : shown)
   const late = useMemo(() => {
     const parts = lateShown?.data
     const rows = parts ? (parts.customers.ok ? parts.customers.data : undefined) : null

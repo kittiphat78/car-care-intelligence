@@ -8,6 +8,7 @@ import { DebtContact } from '@/features/customers/components/DebtContact'
 import { formatPhone, matchDebtGroup, primaryPhone } from '@/features/customers/logic'
 import type { Customer } from '@/features/customers/types'
 import { cn } from '@/lib/cn'
+import { useHydrated } from '@/lib/use-hydrated'
 import type { Record as AppRecord } from '@/types'
 import { UNNAMED_KEY, debtLabel, type DebtGroup } from '../logic'
 import { DebtCars } from './DebtCars'
@@ -123,7 +124,9 @@ export function DebtCustomerCard({
       )}
     </div>
   )
-  const cars = (open || shown) && (
+  // On phones the one who is `shown` beside the names is not on the screen; the server cannot know
+  const hydrated = useHydrated()
+  const cars = (open || (shown && (beside || !hydrated))) && (
     <DebtCars
       key="cars"
       id={carsId}

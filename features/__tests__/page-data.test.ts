@@ -11,7 +11,7 @@ vi.mock('@/features/debts/shared', () => ({ loadUnpaidShared: loaders.loadUnpaid
 vi.mock('@/features/history/shared', () => ({ loadHistoryPeriod: loaders.loadHistoryPeriod }))
 vi.mock('@/features/customers/shared', () => ({ loadDirectory: loaders.loadDirectory }))
 
-import { CUSTOMERS_KEY, put } from '@/lib/data-store'
+import { CUSTOMERS_KEY, RECORDS, forget, put } from '@/lib/data-store'
 import { bangkokParts } from '@/lib/time/bangkok'
 import { warmOtherPages, warmPage } from '@/features/page-data'
 
@@ -35,11 +35,28 @@ describe('page data (speed work 3c)', () => {
 
   it('an idle moment loads the other tabs, leaving the open one and what is kept', () => {
     put(CUSTOMERS_KEY, { ok: true, data: [] })
-    warmOtherPages('/debts')
+    warmOtherPages('/debts', new Map())
     expect(loaders.loadTodayDashboard).toHaveBeenCalledOnce()
     expect(loaders.loadHistoryPeriod).toHaveBeenCalledOnce()
     expect(loaders.loadUnpaidShared).not.toHaveBeenCalled()
     expect(loaders.loadDirectory).not.toHaveBeenCalled()
+  })
+
+  it('a page loaded ahead brings its data; only what a save changed since is loaded again', () => {
+    vi.useFakeTimers()
+    const ahead = new Map(['/', '/debts', '/history', '/customers'].map((path) => [path, Date.now()]))
+    warmOtherPages('/', ahead)
+    expect(loaders.loadUnpaidShared).not.toHaveBeenCalled()
+    expect(loaders.loadHistoryPeriod).not.toHaveBeenCalled()
+    // The phone numbers on ค้างชำระ do not come with the page
+    expect(loaders.loadDirectory).toHaveBeenCalledOnce()
+
+    vi.advanceTimersByTime(1000)
+    forget(RECORDS)
+    warmOtherPages('/', ahead)
+    expect(loaders.loadUnpaidShared).toHaveBeenCalledOnce()
+    expect(loaders.loadHistoryPeriod).toHaveBeenCalledOnce()
+    vi.useRealTimers()
   })
 
   it('a failed load is left for the page to show', async () => {

@@ -29,11 +29,13 @@ function supabaseOrigins(url: string | undefined): string[] {
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   experimental: {
-    // A tab visited in the last 5 minutes opens from the browser's copy, with no server
-    // request. Pages only carry the signed-in account; their data is loaded in the
-    // browser on every visit, so the copy holds nothing that goes out of date. Sign-in and
-    // sign-out call router.refresh(), which empties it.
-    staleTimes: { dynamic: 300 },
+    // Pages open from the browser's copy, with no server request: one visited in the last
+    // 5 minutes (dynamic), or a page of the menu loaded ahead in the last 30 (static,
+    // IdlePrefetch). The figures in such a copy show for a moment only: every visit asks
+    // for fresh ones, and a copy from before a save made here is not shown at all
+    // (upToDate in lib/data-store.ts). Kept in memory only. Sign-in and sign-out call
+    // router.refresh(), which empties it.
+    staleTimes: { dynamic: 300, static: 1800 },
   },
   // แนบเลขเวอร์ชันไปกับรายงาน error (lib/observability.ts)
   env: {

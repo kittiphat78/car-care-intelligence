@@ -14,7 +14,7 @@ import { EmptyState, ErrorState } from '@/components/patterns/EmptyState'
 import { useOnline } from '@/components/patterns/StatusBar'
 import { CustomerForm } from '@/features/customers/components/CustomerForm'
 import { useCustomerDirectory } from '@/features/customers/hooks'
-import { UNPAID_KEY, peek, seed, type ServerData } from '@/lib/data-store'
+import { UNPAID_KEY, peek, seed, upToDate, type ServerData } from '@/lib/data-store'
 import { pushUrl, replaceUrl, useUrlDialog } from '@/lib/url-state'
 import { EditRecordSheet } from '@/features/records/components/EditRecordSheet'
 import { useEditParam } from '@/features/records/useEditParam'
@@ -39,8 +39,9 @@ export function DebtsScreen({ initial = null }: { initial?: ServerData<Result<Ap
   // The last list this tab saw (here or on the dashboard) at once, a fresh copy right after (lib/data-store.ts)
   // Opened from the server: its list, kept for the next visit (3e, ADR-31)
   const [unpaid, setUnpaid] = useState<Result<AppRecord[]> | null>(() => {
-    if (initial?.value.ok) seed(UNPAID_KEY, initial.value, initial.takenAt)
-    return peek<Result<AppRecord[]>>(UNPAID_KEY) ?? initial?.value ?? null
+    const came = upToDate(UNPAID_KEY, initial)
+    if (came?.value.ok) seed(UNPAID_KEY, came.value, came.takenAt)
+    return peek<Result<AppRecord[]>>(UNPAID_KEY) ?? came?.value ?? null
   })
   const [billing, setBilling] = useState<string | null>(null)
   const settleOpenedHere = useRef(false)

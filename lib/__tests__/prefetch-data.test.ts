@@ -35,8 +35,9 @@ describe('prefetch-data', () => {
   })
 
   it('warms the other tabs when idle', async () => {
-    warmOtherPagesData('/history')
+    const ahead = new Map([['/', 1]])
+    warmOtherPagesData('/history', ahead)
     await settle()
-    expect(pageData.warmOtherPages).toHaveBeenCalledWith('/history')
+    expect(pageData.warmOtherPages).toHaveBeenCalledWith('/history', ahead)
   })
 })

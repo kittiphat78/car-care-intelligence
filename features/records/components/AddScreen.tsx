@@ -4,7 +4,7 @@ import { useRef, useState } from 'react'
 import { usePathname, useSearchParams } from 'next/navigation'
 import { bangkokToday } from '@/lib/time/bangkok'
 import { useKeepEarlyTyping } from '@/lib/use-early-typing'
-import { useMediaQuery } from '@/lib/use-media-query'
+import { WIDE, useMediaQuery } from '@/lib/use-media-query'
 import { replaceUrl } from '@/lib/url-state'
 import { Tabs, tabId, tabPanelId } from '@/components/ui/Tabs'
 import { useDayEntries } from '../day'
@@ -20,15 +20,13 @@ import { ExpenseEditor, IncomeEditor } from './RecordEditor'
 
 type Kind = 'income' | 'expense'
 
-/** The same width as Tailwind's `md`: from here the list of the day has room */
-const WIDE = '(min-width: 43.75rem)'
-
 export function AddScreen({ userId, email }: { userId: string; email: string }) {
   const pathname = usePathname()
   const searchParams = useSearchParams()
   const kind: Kind = searchParams.get('type') === 'expense' ? 'expense' : 'income'
   const today = bangkokToday()
   const [day, setDay] = useState(today)
+  // From here the list of the day has room
   const wide = useMediaQuery(WIDE)
   const entries = useDayEntries(day, { withExpenses: wide })
   const edit = useEditParam({ income: entries.records ?? [], expenses: entries.expenses ?? [], ready: entries.records !== null || !!entries.error })

@@ -18,8 +18,6 @@ export const countScript = `
     root.setAttribute('data-counting', '');
     function start(el) {
       var to = Number(el.getAttribute('data-count')), ms = Number(el.getAttribute('data-ms')), live = 'soon', t0;
-      // Room for the final amount, so nothing beside it moves
-      el.style.minWidth = el.offsetWidth + 'px';
       el.setAttribute('data-live', live);
       el.textContent = '\\u0E3F0';
       // The clock starts with the frame after "฿0": the first one can be long in the making
@@ -29,12 +27,12 @@ export const countScript = `
         var p = Math.min(1, (now - t0) / ms), n = Math.round(to * (1 - Math.pow(1 - p, 4)));
         el.textContent = (n < 0 ? '\\u2212' : '') + '\\u0E3F' + Math.abs(n).toLocaleString('en-US');
         if (p < 1) requestAnimationFrame(step);
-        else el.style.minWidth = '';
       });
     }
     function look(now) {
       var all = document.querySelectorAll('[data-count]:not([data-live])');
-      for (var i = 0; i < all.length; i++) if (all[i].offsetWidth) start(all[i]);
+      // Asked without measuring, or every amount would lay out the page again (CountUp.tsx)
+      for (var i = 0; i < all.length; i++) if (all[i].checkVisibility ? all[i].checkVisibility() : all[i].offsetWidth) start(all[i]);
       // Until the whole page is here, and a second more for what React puts in place late
       if (!until || document.readyState !== 'complete') until = now + 1000;
       if (now < until) requestAnimationFrame(look);
