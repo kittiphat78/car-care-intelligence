@@ -44,11 +44,11 @@ export function CustomersFrame({
       className="flex min-w-0 flex-col md:grid md:grid-cols-[auto_minmax(0,1fr)_auto_auto] md:grid-rows-[auto_auto_minmax(0,1fr)] md:gap-x-3 md:px-(--page-gutter)"
     >
       <div aria-hidden="true" className="col-span-full row-start-1 -mx-(--page-gutter) min-h-15 bg-shop-roof max-md:hidden pc-short:min-h-13" />
-      <header className="on-wall iron grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-(--page-gutter) pb-3 md:contents md:[--sk:var(--color-shop-field)]!">
-        <h1 className={cn(BAND, '-mb-1 flex min-h-14 items-center pt-1 text-subheading text-on-wall md:col-start-1 md:mr-2 md:mb-0 md:min-h-0 md:pt-0 md:text-heading')}>ลูกค้า</h1>
-        <div className={cn(BAND, 'col-span-full row-start-2 md:col-span-1 md:col-start-2 md:w-full md:max-w-105')}>{search}</div>
-        <div className={cn(BAND, 'col-span-full row-start-3 text-body text-on-wall-2 md:col-span-1 md:col-start-3')}>{count}</div>
-        <div className={cn(BAND, 'col-start-2 row-start-1 -mb-1 pt-1 md:col-start-4 md:mb-0 md:pt-0')}>{action}</div>
+      <header className="on-wall iron flex flex-wrap items-center gap-x-3 gap-y-2 px-(--page-gutter) pb-3 md:contents md:[--sk:var(--color-shop-field)]!">
+        <h1 className={cn(BAND, 'mr-auto -mb-1 flex min-h-14 items-center pt-1 text-subheading text-on-wall md:col-start-1 md:mr-2 md:mb-0 md:min-h-0 md:pt-0 md:text-heading')}>ลูกค้า</h1>
+        <div className={cn(BAND, 'order-2 basis-full md:col-start-2 md:w-full md:max-w-105')}>{search}</div>
+        <div className={cn(BAND, 'order-3 basis-full text-body text-on-wall-2 md:col-start-3')}>{count}</div>
+        <div className={cn(BAND, 'order-1 -mb-1 pt-1 md:col-start-4 md:mb-0 md:pt-0')}>{action}</div>
       </header>
       <ThinAwning className="md:hidden" />
       <RoofBar className="col-span-full row-start-2 -mx-(--page-gutter) max-md:hidden" />

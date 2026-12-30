@@ -28,11 +28,8 @@ export interface DialogProps {
   size?: 'md' | 'lg'
   /** Element focused when the dialog opens, e.g. the safe "ยกเลิก" button */
   initialFocusRef?: RefObject<HTMLElement | null>
-  /** Accessible name of the close button */
-  closeLabel?: string
   /** Short text read with the title (alert dialogs) */
   description?: ReactNode
-  className?: string
 }
 
 // On a short screen (phone on its side, large text) a form dialog may use the full height,
@@ -53,9 +50,7 @@ export function Dialog({
   variant = 'sheet',
   size = 'md',
   initialFocusRef,
-  closeLabel = 'ปิด',
   description,
-  className,
 }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null)
   const returnFocusTo = useRef<HTMLElement | null>(null)
@@ -128,7 +123,6 @@ export function Dialog({
               variant === 'sheet' && (size === 'md' ? 'md:w-105' : 'md:w-120'),
               'motion-reduce:animate-fade-in',
               PANEL[variant],
-              className,
             )}
           >
             {variant === 'sheet' && (
@@ -138,7 +132,7 @@ export function Dialog({
               <h2 id={titleId} className="min-w-0 flex-1 pt-2.5 text-heading text-text">
                 {title}
               </h2>
-              {variant === 'sheet' && <IconButton icon="x" aria-label={closeLabel} onClick={() => onCloseRef.current()} className="-mr-2" />}
+              {variant === 'sheet' && <IconButton icon="x" aria-label="ปิด" onClick={() => onCloseRef.current()} className="-mr-2" />}
             </header>
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-4">
               {description && (

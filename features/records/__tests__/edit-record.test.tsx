@@ -112,6 +112,15 @@ describe('EditRecordDialog', () => {
     expect(within(dialog).getByRole('button', { name: 'บันทึกการแก้ไข' })).toBeDisabled()
   })
 
+  it('says the time on the 24-hour clock in Thai, whatever the box shows (QA DEF-07)', async () => {
+    renderDialog()
+    await openAll()
+    const box = screen.getByLabelText('เวลา')
+    expect(box).toHaveAccessibleDescription('09:40 น.')
+    fireEvent.change(box, { target: { value: '15:05' } })
+    expect(box).toHaveAccessibleDescription('15:05 น.')
+  })
+
   it('changes any of the other fields, and says what the row holds when it opens again', async () => {
     renderDialog()
     await openAll()

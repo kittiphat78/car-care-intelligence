@@ -10,16 +10,14 @@ export function Checkbox({
   label,
   checked,
   onChange,
-  className,
 }: {
   label: string
   checked: boolean
   onChange: (checked: boolean) => void
-  className?: string
 }) {
   const id = useId()
   return (
-    <label htmlFor={id} className={cn('flex min-h-12 cursor-pointer items-center gap-3 text-body text-text-secondary select-none', className)}>
+    <label htmlFor={id} className="flex min-h-12 cursor-pointer items-center gap-3 text-body text-text-secondary select-none">
       <input id={id} type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="peer sr-only" />
       <span
         aria-hidden="true"

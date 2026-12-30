@@ -1,4 +1,10 @@
-@import "tailwindcss";
+/* Classes are read from the code of the app only. Tailwind looks through every file by itself, and
+ * the examples in docs/ and in the tests had put gradients, blur and blue shadows into the CSS. */
+@import "tailwindcss" source(none);
+@source "../app";
+@source "../components";
+@source "../features";
+@source not "../**/__tests__";
 @import "./styles/tokens.css";
 
 /* Short utility names for semantic tokens, e.g. bg-primary, text-link, ring-focus. `inline`
@@ -10,10 +16,6 @@
   --color-on-primary: var(--color-on-action-primary);
   --color-link: var(--color-text-link);
   --color-focus: var(--color-focus-ring);
-  --color-wash: var(--color-job-wash);
-  --color-wash-subtle: var(--color-job-wash-subtle);
-  --color-polish: var(--color-job-polish);
-  --color-polish-subtle: var(--color-job-polish-subtle);
 }
 
 /* Motion. With reduced motion, components switch to fade-in. Nothing loops. */

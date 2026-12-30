@@ -50,18 +50,11 @@ const PATHS = {
   ),
   filter: <path d="M4 6h16M7 12h10M10 18h4" />,
   refresh: <path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3L19.5 9M19.5 4.5V9H15" />,
-  send: <path d="M12 19.5V5M6 11l6-6 6 6" />,
   download: <path d="M12 4v10.5M7.5 10.5L12 15l4.5-4.5M4.5 19.5h15" />,
   receipt: (
     <>
       <path d="M6 3.5h12v17l-2.4-1.5-2.4 1.5-2.4-1.5-2.4 1.5L6 20.5z" />
       <path d="M9.5 8.5h5M9.5 12.5h5" />
-    </>
-  ),
-  file: (
-    <>
-      <path d="M6 3.5h8L18.5 8v12.5H6z" />
-      <path d="M14 3.5V8h4.5M9 12.5h6M9 16h6" />
     </>
   ),
   calendar: <path d="M4.5 6h15v14h-15zM4.5 10.5h15M8.5 3.5V7M15.5 3.5V7" />,
@@ -107,8 +100,6 @@ const PATHS = {
   'chevron-right': <path d="M9.5 5.5L16 12l-6.5 6.5" />,
   'chevron-left': <path d="M14.5 5.5L8 12l6.5 6.5" />,
   'chevron-down': <path d="M5.5 9.5L12 16l6.5-6.5" />,
-  'arrow-up': <path d="M12 19.5V5M6 11l6-6 6 6" />,
-  'arrow-down': <path d="M12 4.5V19M6 13l6 6 6-6" />,
   // Weather and theme
   sun: (
     <>
@@ -132,16 +123,9 @@ const PATHS = {
       <circle cx="16" cy="16.5" r="2" />
     </>
   ),
-  user: (
-    <>
-      <circle cx="12" cy="8.5" r="3.8" />
-      <path d="M5 19.5c0-3.3 3.1-5.5 7-5.5s7 2.2 7 5.5" />
-    </>
-  ),
 } as const
 
 export type IconName = keyof typeof PATHS
-export const ICON_NAMES = Object.keys(PATHS) as IconName[]
 
 const SIZES = { sm: 'size-4', md: 'size-5', lg: 'size-6' } as const
 // The same 1.6px line on 16, 20 and 24px
@@ -173,14 +157,14 @@ export function Icon({ name, size = 'md', strokeWidth = STROKE[size], className,
 
 // Shown in a button after it is pressed, until the server answers. The busy state is announced
 // by its container, so the spinner itself is hidden from assistive tech.
-export function Spinner({ size = 'sm', className }: { size?: 'xs' | 'sm' | 'lg'; className?: string }) {
+export function Spinner({ size = 'sm', className }: { size?: 'xs' | 'sm'; className?: string }) {
   return (
     <svg
       viewBox="0 0 24 24"
       fill="none"
       aria-hidden="true"
       focusable="false"
-      className={cn('shrink-0 animate-spin motion-reduce:[animation-duration:2.5s]', size === 'xs' ? 'size-4' : size === 'sm' ? 'size-5' : 'size-8', className)}
+      className={cn('shrink-0 animate-spin motion-reduce:[animation-duration:2.5s]', size === 'xs' ? 'size-4' : 'size-5', className)}
     >
       <circle cx="12" cy="12" r="9" stroke="currentColor" strokeOpacity="0.25" strokeWidth="2.5" />
       <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />

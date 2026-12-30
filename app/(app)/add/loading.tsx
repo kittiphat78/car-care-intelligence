@@ -1,6 +1,7 @@
-import { SkeletonField } from '@/components/patterns/RouteLoading'
 import { Skeleton, SkeletonCard, SkeletonGroup } from '@/components/ui/Skeleton'
 import { AddBody, AddHeader, EntryStrip, FormCard } from '@/features/records/components/add/AddFrame'
+
+const Field = () => <SkeletonCard className="h-12 rounded-md" />
 
 // The page itself with plain blocks where the form goes, so nothing moves when it arrives
 export default function AddLoading() {
@@ -15,10 +16,10 @@ export default function AddLoading() {
         </EntryStrip>
         <FormCard>
           <SkeletonGroup label="กำลังเปิดหน้าบันทึก" className="grid grid-cols-1 gap-3 px-(--page-gutter) pt-3 pb-4 md:px-5 md:pt-4">
-            <SkeletonField />
+            <Field />
             <SkeletonCard className="h-38 rounded-md md:h-23" />
-            <SkeletonField />
-            <SkeletonField />
+            <Field />
+            <Field />
           </SkeletonGroup>
         </FormCard>
       </AddBody>

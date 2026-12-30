@@ -26,7 +26,7 @@ interface ParkedProps {
 /** Fifteen bays at most (three lines): on a busier day the oldest cars make room */
 const MAX_BAYS = 15
 // A number longer than a real plate is cut short here; the list next to it says all of it
-const CHIP = 'block max-w-full truncate rounded bg-plate text-caption font-semibold text-on-plate ring-1 ring-plate-ring'
+const CHIP = 'block max-w-full truncate rounded bg-plate text-fit font-semibold text-on-plate ring-1 ring-plate-ring'
 
 /** A click on the picture must not take the keyboard's place with it */
 const keepFocus = (e: MouseEvent) => e.preventDefault()
@@ -50,7 +50,7 @@ function Parked({ car, onOpen, carClass, chipClass, className }: { car: ParkedCa
 /**
  * Bays painted on the concrete, four in a line. From nine cars on there are five, from one edge
  * of the screen to the other, so that a whole plate still fits under each car (the page's margin,
- * 20px, is taken back). Free bays hold the shop's things.
+ * 20px, is taken back). Four do the same with large text. Free bays hold the shop's things.
  */
 export function Yard({ cars, onOpen, className }: ParkedProps) {
   const per = cars.length > 8 ? 5 : 4
@@ -61,16 +61,16 @@ export function Yard({ cars, onOpen, className }: ParkedProps) {
   const bay = (i: number) =>
     cn(
       'grid h-17 min-w-0 content-end justify-items-center gap-1 border-floor-line pb-2',
-      per === 5 ? 'px-0.5' : 'px-1',
+      per === 5 ? 'px-0.5' : 'px-1 max-[18rem]:px-0.5',
       (per === 4 || i % per !== 0) && 'border-l-2',
       per === 4 && (i + 1) % per === 0 && 'border-r-2',
       i >= per && 'border-t-2',
     )
   return (
-    <div aria-hidden="true" className={cn('grid', per === 5 ? '-mx-5 grid-cols-5' : 'grid-cols-4', className)}>
+    <div aria-hidden="true" className={cn('grid', per === 5 ? '-mx-5 grid-cols-5' : 'grid-cols-4 max-[18rem]:-mx-5', className)}>
       {hidden > 0 && <span className={cn(bay(0), 'content-center! text-body font-semibold text-on-floor')}>+{hidden} คัน</span>}
       {shown.map((car, i) => (
-        <Parked key={car.id} car={car} onOpen={onOpen} className={bay(i + (hidden ? 1 : 0))} carClass="max-w-20" chipClass={per === 5 ? 'px-0.5' : 'px-1'} />
+        <Parked key={car.id} car={car} onOpen={onOpen} className={bay(i + (hidden ? 1 : 0))} carClass="max-w-20" chipClass={per === 5 ? 'px-0.5' : 'px-1 max-[18rem]:px-0.5'} />
       ))}
       {Array.from({ length: total - taken }, (_, i) => (
         <span key={i} className={bay(taken + i)}>

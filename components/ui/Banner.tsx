@@ -5,11 +5,10 @@ import { Icon, type IconName } from './Icon'
 // A message for a form or a section of the page.
 // danger is role="alert" (announced at once); the other tones are role="status".
 
-export type BannerTone = 'info' | 'success' | 'warning' | 'danger'
+export type BannerTone = 'info' | 'warning' | 'danger'
 
 const TONES: Record<BannerTone, { box: string; icon: IconName }> = {
   info: { box: 'bg-info-subtle text-info-text border-transparent', icon: 'info' },
-  success: { box: 'bg-success-subtle text-success-text border-transparent', icon: 'check-circle' },
   warning: { box: 'bg-warning-subtle text-warning-text border-transparent', icon: 'alert' },
   danger: { box: 'bg-danger-subtle text-danger-text border-danger', icon: 'alert' },
 }
@@ -22,20 +21,14 @@ export interface BannerProps {
   action?: ReactNode
   /** Short reference for server errors (createErrorRef), shown so it can be reported */
   errorRef?: string
-  className?: string
-  /** Lets a form move focus to its error summary (tabIndex -1) */
-  id?: string
-  tabIndex?: number
 }
 
-export function Banner({ tone = 'info', title, children, action, errorRef, className, id, tabIndex }: BannerProps) {
+export function Banner({ tone = 'info', title, children, action, errorRef }: BannerProps) {
   const { box, icon } = TONES[tone]
   return (
     <div
-      id={id}
-      tabIndex={tabIndex}
       role={tone === 'danger' ? 'alert' : 'status'}
-      className={cn('focus-ring flex items-start gap-3 rounded-md border p-3', box, className)}
+      className={cn('focus-ring flex items-start gap-3 rounded-md border p-3', box)}
     >
       <Icon name={icon} className="mt-0.5" />
       <div className="min-w-0 flex-1">

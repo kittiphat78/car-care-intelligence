@@ -10,20 +10,17 @@ export interface TextInputProps extends Omit<InputHTMLAttributes<HTMLInputElemen
   suffix?: ReactNode
   /** Extra classes for the <input> itself (text size, alignment) */
   inputClassName?: string
-  /** md = 48px; lg = 64px for plate and money fields */
-  size?: 'md' | 'lg'
 }
 
 export const TextInput = forwardRef<HTMLInputElement, TextInputProps>(function TextInput(
-  { invalid = false, prefix, suffix, className, inputClassName, disabled, size = 'md', ...rest },
+  { invalid = false, prefix, suffix, className, inputClassName, disabled, ...rest },
   ref,
 ) {
   return (
     <div
       data-state={invalid ? 'invalid' : undefined}
       className={cn(
-        'flex items-center gap-2 rounded-md border px-3 text-body-lg text-text',
-        size === 'md' ? 'min-h-12' : 'min-h-16',
+        'flex min-h-12 items-center gap-2 rounded-md border px-3 text-body-lg text-text',
         // The same ring as every other control, drawn around the whole box
         'has-[input:focus-visible]:outline-3 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-focus',
         // A second pixel inside the border: thicker, without moving the text

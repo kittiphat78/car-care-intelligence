@@ -396,7 +396,8 @@ export function IncomeEditor({ userId, email, day, onDay, aside, cars = null, ne
                   { value: 'paid', label: 'ชำระแล้ว' },
                   { value: 'unpaid', label: 'ค้างชำระ', icon: 'clock' },
                 ]}
-                className="*:whitespace-nowrap"
+                // With very large text the words need the room of the clock
+                className="*:whitespace-nowrap max-[13rem]:[&_svg]:hidden"
               />
             </FormField>
 
@@ -571,7 +572,7 @@ export function ExpenseEditor({ userId, email, day, onDay, aside }: EditorProps)
                 onChange={(v) => set('title', v ?? '')}
                 options={EXPENSE_PRESETS.map((p) => ({ value: p, label: p }))}
                 columns={3}
-                className="mb-1 md:grid-cols-5"
+                className="mb-1 max-[13rem]:grid-cols-2 md:grid-cols-5"
               />
               <TextInput
                 id="expense-title"
