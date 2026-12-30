@@ -9,11 +9,15 @@ import { GatePictureLater } from '@/components/shop/GatePictureLater'
 
 // screen-specifications.md §7 — an unexpected error on a page. Saved data is safe;
 // the reference (Next's digest) matches the server log entry.
-export default function Error({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
+export default function Error({ error, retry, reset }: { error: Error & { digest?: string }; retry: () => void; reset: () => void }) {
   useEffect(() => {
     console.error('Application Error:', error)
     reportError(error)
   }, [error])
+
+  // Asks the server for the page once more. Without a connection that would end on the
+  // browser's own "no internet" page, so then only what is already here is drawn again
+  const tryAgain = () => (navigator.onLine ? retry() : reset())
 
   return (
     <main id="main" className="grid min-h-dvh grid-cols-1">
@@ -28,7 +32,7 @@ export default function Error({ error, reset }: { error: Error & { digest?: stri
           )}
         </div>
         <div className="mt-4 grid grid-cols-1 gap-2">
-          <Button size="lg" leadingIcon="refresh" fullWidth onClick={() => reset()}>
+          <Button size="lg" leadingIcon="refresh" fullWidth onClick={tryAgain}>
             ลองอีกครั้ง
           </Button>
           <AppLink href="/" className={buttonClassName({ variant: 'secondary', size: 'lg', fullWidth: true })}>
