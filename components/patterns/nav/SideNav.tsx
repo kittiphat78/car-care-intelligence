@@ -5,83 +5,83 @@ import { usePathname, useSearchParams } from 'next/navigation'
 import { cn } from '@/lib/cn'
 import { pushOnPlainClick } from '@/lib/url-state'
 import { Icon } from '@/components/ui/Icon'
-import { Switch } from '@/components/ui/Switch'
-import { buttonClassName } from '@/components/ui/Button'
 import { useTheme } from '@/components/patterns/theme'
-import { NAV_ITEMS, badgeText, isActivePath, withLogoutParam } from './items'
-import { PendingDot } from './TabIcon'
+import { AppMark } from '@/components/shop/AppMark'
+import { MORE_ITEM, NAV_ITEMS, badgeCount, isActivePath, withLogoutParam, type NavItem } from './items'
+import { CountBadge, PendingDot } from './TabIcon'
 
-// component-specifications.md §2.10 — wide screens (≥ 1024px)
-
-const VERSION = process.env.NEXT_PUBLIC_APP_VERSION ?? ''
+// Computers and tablets on their side: icons over names from 1000px, icon and name on one
+// line from 1200px. Light and quiet, so the shop beside it is what you look at.
 
 export interface SideNavProps {
-  email: string
   badges?: Partial<Record<string, number>>
 }
 
-export function SideNav({ email, badges = {} }: SideNavProps) {
+const ROW =
+  'focus-ring [--focus-ring-offset:-3px] relative flex min-h-14 w-full flex-col items-center justify-center rounded-md text-caption transition-colors duration-150 xl:min-h-12 xl:flex-row xl:justify-start xl:gap-3 xl:px-3 xl:text-body xl:mouse:min-h-11'
+const rowClass = (active: boolean) => cn(ROW, active ? 'bg-primary-subtle font-semibold text-link' : 'text-text-secondary hover:bg-surface-2 hover:text-text')
+
+function NavRow({ item, pathname, count = 0 }: { item: NavItem; pathname: string; count?: number }) {
+  const active = isActivePath(pathname, item.href)
+  return (
+    <li>
+      <AppLink href={item.href} aria-current={active ? 'page' : undefined} className={rowClass(active)}>
+        <Icon name={item.icon} size="lg" />
+        <span>{item.label}</span>
+        <PendingDot className="absolute top-2 right-2 xl:static xl:ml-auto" />
+        <CountBadge count={count} className="absolute top-1 left-[calc(50%+6px)] xl:static" />
+      </AppLink>
+    </li>
+  )
+}
+
+export function SideNav({ badges = {} }: SideNavProps) {
   const pathname = usePathname()
   const searchParams = useSearchParams()
   const { theme, setTheme } = useTheme()
+  const other = theme === 'dark' ? 'light' : 'dark'
+  const adding = isActivePath(pathname, '/add')
 
   return (
-    <aside className="fixed inset-y-0 left-0 z-20 hidden w-(--size-sidebar) flex-col border-r glass-float lg:flex">
-      <div className="flex items-center gap-3 px-5 pt-6 pb-5">
-        <span aria-hidden="true" className="grid size-10 place-items-center rounded-md bg-linear-135 from-primary to-gradient-to text-on-primary shadow-[0_8px_20px_-10px_var(--color-action-primary)]">
-          <Icon name="car" size="lg" />
-        </span>
-        <span className="text-heading text-text">คาร์แคร์</span>
+    <aside className="fixed inset-y-0 left-0 z-20 hidden w-(--size-sidebar) flex-col gap-1 overflow-y-auto border-r border-border bg-side p-2 [scrollbar-width:none] lg:flex xl:py-3 xl:pr-4 xl:pl-3">
+      <div className="grid justify-items-center gap-1 pt-1 pb-2 xl:grid-cols-[auto_1fr] xl:items-center xl:justify-items-start xl:gap-3 xl:px-1 xl:pb-3">
+        <AppMark />
+        <span className="text-body font-semibold text-text xl:text-heading">ล้างขัด</span>
       </div>
 
-      <div className="px-4 pb-4">
-        <AppLink href="/add" className={buttonClassName({ size: 'lg', fullWidth: true })}>
-          <Icon name="plus" />
-          บันทึกรายการ
-        </AppLink>
-      </div>
+      <AppLink
+        href="/add"
+        aria-current={adding ? 'page' : undefined}
+        className={cn(
+          'press focus-ring mb-1 flex min-h-13 shrink-0 items-center justify-center gap-2 rounded-md bg-primary text-body font-semibold text-on-primary hover:bg-primary-hover xl:mb-2 xl:justify-start xl:px-3.5',
+          adding && 'ring-3 ring-primary-subtle',
+        )}
+      >
+        <Icon name="plus" />
+        <span className="max-xl:sr-only">บันทึกรายการ</span>
+      </AppLink>
 
-      <nav aria-label="เมนูหลัก" className="flex-1 overflow-y-auto px-3">
+      <nav aria-label="เมนูหลัก" className="flex grow flex-col gap-1">
         <ul className="grid grid-cols-1 gap-1">
-          {NAV_ITEMS.filter((item) => !item.isPrimary).map((item) => {
-            const active = isActivePath(pathname, item.href)
-            const count = badges[item.href] ?? 0
-            return (
-              <li key={item.href}>
-                <AppLink
-                  href={item.href}
-                  aria-current={active ? 'page' : undefined}
-                  className={cn(
-                    'focus-ring flex min-h-12 items-center gap-3 rounded-md px-3 text-body',
-                    active ? 'bg-primary-subtle font-semibold text-link' : 'text-text-secondary hover:bg-glass',
-                  )}
-                >
-                  <Icon name={item.icon} />
-                  <span className="flex-1">{item.label}</span>
-                  <PendingDot />
-                  {count > 0 && (
-                    <span className="grid h-6 min-w-6 place-items-center rounded-full bg-warning px-1.5 text-caption font-bold text-on-primary">
-                      <span aria-hidden="true">{badgeText(count)}</span>
-                      <span className="sr-only">{`${count} ราย`}</span>
-                    </span>
-                  )}
-                </AppLink>
-              </li>
-            )
-          })}
+          {NAV_ITEMS.filter((item) => !item.isPrimary).map((item) => (
+            <NavRow key={item.href} item={item} pathname={pathname} count={badgeCount(badges, item.href, pathname)} />
+          ))}
+        </ul>
+        <ul className="mt-auto grid grid-cols-1">
+          <NavRow item={MORE_ITEM} pathname={pathname} />
         </ul>
       </nav>
 
-      <div className="grid grid-cols-1 gap-2 border-t border-glass-border px-4 pt-3 pb-5">
-        <Switch label="ธีมมืด" checked={theme === 'dark'} onChange={(dark) => setTheme(dark ? 'dark' : 'light')} />
-        {email && <p className="truncate text-caption text-text-secondary">{email}</p>}
-        {/* A plain link: it only adds ?logout=1 here, in the browser (lib/url-state.ts) */}
-        <a href={withLogoutParam(pathname, searchParams.toString())} onClick={pushOnPlainClick} className={buttonClassName({ variant: 'danger-ghost', fullWidth: true })}>
-          <Icon name="logout" />
-          ออกจากระบบ
-        </a>
-        {VERSION && <p className="text-caption text-text-tertiary">เวอร์ชัน {VERSION}</p>}
-      </div>
+      {/* Named after what it changes to */}
+      <button type="button" onClick={() => setTheme(other)} className={rowClass(false)}>
+        <Icon name={other === 'dark' ? 'moon' : 'sun'} size="lg" />
+        {other === 'dark' ? 'ธีมมืด' : 'ธีมสว่าง'}
+      </button>
+      {/* A plain link: it only adds ?logout=1 here, in the browser (lib/url-state.ts) */}
+      <a href={withLogoutParam(pathname, searchParams.toString())} onClick={pushOnPlainClick} className={rowClass(false)}>
+        <Icon name="logout" size="lg" />
+        ออกจากระบบ
+      </a>
     </aside>
   )
 }

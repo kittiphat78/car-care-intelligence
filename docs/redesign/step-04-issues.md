@@ -49,7 +49,7 @@ Carry-over ที่กระทบ Step นี้: **S03-01** (ยังไม�
 
 ## S04-06 — ยังไม่มี visual mockup · Medium · `RESOLVED`
 
-> **อัปเดต 2026-10-14:** เจ้าของอนุมัติทางเลือก (a) จึงสร้าง style preview แบบ static ที่ `docs/redesign/preview/style-preview.html` ใช้ tokens ตรงตาม `design-tokens.md` และข้อมูลสมมติทั้งหมด (ไม่มีข้อมูลร้านจริง ไม่เชื่อมต่อ DB) มี 6 หน้า: ภาพรวม, ค้างชำระ, บันทึก, ประวัติ, เพิ่มเติม และระบบดีไซน์ ทั้ง 2 theme และเปลี่ยนเลย์เอาต์ตามขนาดจอจริง (bottom nav < 1024px และ sidebar ≥ 1024px) ได้ publish เป็น artifact แบบ private ที่ https://claude.ai/artifact/4eZJgAjzd6FH2JkcbPwCX1 เพื่อเปิดบนมือถือ, tablet และ PC
+> **อัปเดต 2026-10-14:** เจ้าของอนุมัติทางเลือก (a) จึงสร้าง style preview แบบ static ที่ `docs/redesign/preview/style-preview.html` (ลบแล้ว 2026-12-30 ดูได้ที่ tag `v2.4.1`) ใช้ tokens ตรงตาม `design-tokens.md` และข้อมูลสมมติทั้งหมด (ไม่มีข้อมูลร้านจริง ไม่เชื่อมต่อ DB) มี 6 หน้า: ภาพรวม, ค้างชำระ, บันทึก, ประวัติ, เพิ่มเติม และระบบดีไซน์ ทั้ง 2 theme และเปลี่ยนเลย์เอาต์ตามขนาดจอจริง (bottom nav < 1024px และ sidebar ≥ 1024px) ได้ publish เป็น artifact แบบ private ที่ https://claude.ai/artifact/4eZJgAjzd6FH2JkcbPwCX1 เพื่อเปิดบนมือถือ, tablet และ PC
 > **ตรวจแล้ว:** script parse ผ่าน (`node --check`) · **ยังไม่ได้ตรวจ:** การแสดงผลบนอุปกรณ์จริง และ axe/Lighthouse ของหน้า preview (S03-05) · โค้ดแอปไม่ถูกแก้
 > **ขั้นต่อไป:** เจ้าของรีวิวแล้วส่ง feedback และถ้ามีการแก้ ให้ปรับ tokens/สเปกก่อน แล้วจึง republish ที่ URL เดิม
 - **สถานะ:** Step 04 ส่งมอบเป็นสเปกข้อความ + tokens + wireframe ข้อความ **ไม่มีภาพ mockup หรือ prototype** และไม่ได้สร้างโดยอ้างว่ามี

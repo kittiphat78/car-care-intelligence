@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { LOGOUT_EMAIL, LOGOUT_PASSWORD } from './global-setup'
-import { expectAccessible, signIn, uniquePlate } from './helpers'
+import { expectAccessible, expectSaved, openHistoryRow, signIn, uniquePlate } from './helpers'
 
 // Critical user journeys (feature-inventory.md §7), each on a phone and a desktop.
 // Every test makes its own data (unique plates and customer names) on the local
@@ -15,10 +15,10 @@ async function addIncome(
 ) {
   await page.getByLabel(/^ป้ายทะเบียน/).fill(plate)
   await page.getByRole('radio', { name: 'รถเก๋ง' }).click()
-  await page.getByLabel(/^ราคา \(บาท\)/).fill(price)
+  await page.getByLabel('ราคา', { exact: true }).fill(price)
   if (unpaidFor) {
     await page.getByRole('radio', { name: 'ค้างชำระ' }).click()
-    await page.getByLabel(/^ลูกค้า \/ เต็นท์/).fill(unpaidFor)
+    await page.getByRole('combobox', { name: 'ลูกค้า' }).fill(unpaidFor)
   }
   await page.getByRole('button', { name: keepGoing ? 'บันทึกแล้วทำต่อ' : 'บันทึก', exact: true }).click()
 }
@@ -38,7 +38,7 @@ test('CUJ-1 · login, then the dashboard; both pages are accessible', async ({ p
   await expect(page.getByRole('button', { name: 'เข้าสู่ระบบ' })).toBeEnabled()
   await expectAccessible(page, info, 'login')
   await signIn(page)
-  await expect(page.getByRole('heading', { level: 1, name: 'ภาพรวมวันนี้' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: /^ภาพรวม .*\d/ })).toBeVisible()
   await expect(page.getByRole('region', { name: 'เงินสดสุทธิวันนี้' })).toContainText('฿')
   await expectAccessible(page, info, 'dashboard')
 })
@@ -47,6 +47,8 @@ test('CUJ-2 · record a paid wash and see it on the dashboard', async ({ page },
   const plate = uniquePlate(info, 'W')
   await signIn(page)
   await page.goto('/add')
+  // The buttons change colour when the page is ready; halfway there is not what a person reads
+  await expect(page.getByRole('button', { name: 'บันทึก', exact: true })).toBeEnabled()
   await expectAccessible(page, info, 'add')
   await addIncome(page, { plate, price: '150' })
   await expect(page).toHaveURL('/')
@@ -59,11 +61,14 @@ test('CUJ-3 · unpaid job for a lot → debts → bill → settle', async ({ pag
   await signIn(page)
   await page.goto('/add')
   await addIncome(page, { plate: uniquePlate(info, 'U'), price: '700', unpaidFor: customer })
-  await expect(page).toHaveURL('/')
+  await expectSaved(page)
 
   await page.goto('/debts')
   const card = page.getByRole('article', { name: customer })
   await expect(card).toContainText('฿700')
+  // The name opens the cars: under it on phones, with the buttons beside the names on desktop
+  await card.getByRole('button', { name: customer, exact: true }).click()
+  await expect(card.getByRole('button', { name: /ล้างรถ.*฿700/ })).toBeVisible()
   await expectAccessible(page, info, 'debts')
 
   const download = page.waitForEvent('download')
@@ -74,9 +79,9 @@ test('CUJ-3 · unpaid job for a lot → debts → bill → settle', async ({ pag
   await billToast.getByRole('button', { name: 'ปิดการแจ้งเตือน' }).click()
 
   await card.getByRole('button', { name: `เคลียร์ยอด ${customer}` }).click()
-  const dialog = page.getByRole('alertdialog', { name: `เคลียร์ยอด ${customer}?` })
+  const dialog = page.getByRole('alertdialog', { name: `เคลียร์ยอด ${customer}` })
   await expect(dialog).toContainText('1 คัน')
-  await dialog.getByRole('button', { name: 'เคลียร์ยอด', exact: true }).click()
+  await dialog.getByRole('button', { name: 'ยืนยันรับเงินแล้ว' }).click()
   await expect(toast(page, `เคลียร์ยอด ${customer} ฿700 แล้ว`)).toBeVisible()
   await expect(page.getByRole('article', { name: customer })).toHaveCount(0)
 })
@@ -86,7 +91,7 @@ test('CUJ-4 · record an expense with a shortcut', async ({ page }) => {
   await page.goto('/add?type=expense')
   await page.getByLabel(/^จำนวนเงินที่จ่าย/).fill('300')
   await page.getByRole('radio', { name: 'ค่าน้ำยา' }).click()
-  await page.getByRole('button', { name: 'บันทึกรายจ่าย' }).click()
+  await page.getByRole('button', { name: 'บันทึก', exact: true }).click()
   await expect(page).toHaveURL('/')
   await expect(toast(page, 'บันทึกรายจ่าย ค่าน้ำยา ฿300 แล้ว')).toBeVisible()
 })
@@ -102,8 +107,10 @@ test('CUJ-5 · record several cars in a row', async ({ page }, info) => {
   await expect(page.getByLabel(/^ป้ายทะเบียน/)).toHaveValue('')
   await expect(page.getByLabel(/^ป้ายทะเบียน/)).toBeFocused()
   await expect(page.getByRole('radio', { name: 'รถเก๋ง' })).toHaveAttribute('aria-checked', 'true')
+  // On a computer the list of the day beside the form has the car
+  if (info.project.name !== 'phone') await expect(page.getByRole('region', { name: 'รายการวันนี้' }).getByRole('button', { name: new RegExp(first) })).toBeVisible()
   await page.getByLabel(/^ป้ายทะเบียน/).fill(second)
-  await page.getByLabel(/^ราคา \(บาท\)/).fill('200')
+  await page.getByLabel('ราคา', { exact: true }).fill('200')
   await page.getByRole('button', { name: 'บันทึกแล้วทำต่อ' }).click()
   await expect(toast(page, second)).toBeVisible()
   await expect(page).toHaveURL(/\/add/)
@@ -114,22 +121,22 @@ test('CUJ-6 · find a record in history, change its price, then delete it', asyn
   await signIn(page)
   await page.goto('/add')
   await addIncome(page, { plate, price: '150' })
-  await expect(page).toHaveURL('/')
+  await expectSaved(page)
 
   await page.goto(`/history?q=${encodeURIComponent(plate)}`)
   await expectAccessible(page, info, 'history')
-  await page.getByRole('button', { name: new RegExp(plate) }).click()
-  const edit = page.getByRole('dialog', { name: 'แก้ไขรายรับ' })
-  await edit.getByLabel(/^ราคา \(บาท\)/).fill('250')
+  const edit = await openHistoryRow(page, new RegExp(plate))
+  await edit.getByLabel('ราคา', { exact: true }).fill('250')
   await edit.getByRole('button', { name: 'บันทึกการแก้ไข' }).click()
   await expect(toast(page, 'บันทึกการแก้ไขแล้ว')).toBeVisible()
-  await expect(page.getByRole('button', { name: new RegExp(`${plate}.*฿250`) })).toBeVisible()
+  // One button on phones, a row of the table on desktop
+  const changed = { name: new RegExp(`${plate}.*฿250`) }
+  await expect(page.getByRole('button', changed).or(page.getByRole('row', changed))).toBeVisible()
 
-  await page.getByRole('button', { name: new RegExp(plate) }).click()
-  await page.getByRole('dialog', { name: 'แก้ไขรายรับ' }).getByRole('button', { name: 'ลบ', exact: true }).click()
+  await (await openHistoryRow(page, new RegExp(plate))).getByRole('button', { name: 'ลบ', exact: true }).click()
   await page.getByRole('button', { name: 'ลบรายการ' }).click()
   await expect(toast(page, `ลบ ${plate} ฿250 แล้ว`)).toBeVisible()
-  await expect(page.getByText(`ไม่พบรายการที่ตรงกับ “${plate}”`)).toBeVisible()
+  await expect(page.getByRole('main').getByText(/^ไม่พบในปี/)).toBeVisible()
 })
 
 test('CUJ-7 · export the month to Excel', async ({ page }) => {
@@ -150,7 +157,7 @@ test('CUJ-8 · sign out, with a confirmation; /more is accessible', async ({ pag
   await page.goto('/more')
   await expectAccessible(page, info, 'more')
   await page.getByRole('main').getByRole('link', { name: 'ออกจากระบบ' }).click()
-  const dialog = page.getByRole('alertdialog', { name: 'ออกจากระบบ?' })
+  const dialog = page.getByRole('alertdialog', { name: 'ออกจากระบบใช่ไหม' })
   await expect(dialog.getByRole('button', { name: 'ยกเลิก' })).toBeFocused()
   await dialog.getByRole('button', { name: 'ออกจากระบบ' }).click()
   await expect(page).toHaveURL(/\/login$/)

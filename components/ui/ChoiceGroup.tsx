@@ -3,11 +3,12 @@
 import { useRef, type KeyboardEvent, type ReactNode } from 'react'
 import { cn } from '@/lib/cn'
 import { Icon, type IconName } from './Icon'
+import { SEGMENT_TRACK, segmentOption } from './segment'
 
-// component-specifications.md §1.4 — one radiogroup for job type, car type, brand,
-// payment status, expense shortcuts and filters (replaces 5 hand-made versions, TD-08).
-
-export type ChoiceTone = 'primary' | 'wash' | 'polish' | 'success' | 'warning' | 'danger'
+// One radiogroup for every "pick one of these" (replaces 5 hand-made versions, TD-08):
+// segment: two or three short options on one track (period, job, payment)
+// chip: buttons that wrap onto more lines (expense shortcuts, filters)
+// tile: a wide button with a small picture and two lines of text (the Excel files)
 
 export interface ChoiceOption<V extends string> {
   value: V
@@ -15,68 +16,40 @@ export interface ChoiceOption<V extends string> {
   /** Second line, tile variant only */
   description?: ReactNode
   icon?: IconName
+  /** A small picture left of the text, tile variant only */
+  picture?: ReactNode
   disabled?: boolean
-  /** Overrides the group's tone for this option (e.g. ล้างรถ = wash, ขัดสี = polish) */
-  tone?: ChoiceTone
 }
 
-// Selected = subtle background + 2px border in the tone colour + ✓ (never colour alone)
-const SELECTED: Record<ChoiceTone, string> = {
-  primary: 'aria-checked:bg-primary-subtle aria-checked:border-primary aria-checked:text-link',
-  wash: 'aria-checked:bg-wash-subtle aria-checked:border-wash aria-checked:text-wash',
-  polish: 'aria-checked:bg-polish-subtle aria-checked:border-polish aria-checked:text-polish',
-  success: 'aria-checked:bg-success-subtle aria-checked:border-success aria-checked:text-success-text',
-  warning: 'aria-checked:bg-warning-subtle aria-checked:border-warning aria-checked:text-warning-text',
-  danger: 'aria-checked:bg-danger-subtle aria-checked:border-danger aria-checked:text-danger-text',
-}
-
-// Tile with an icon: the icon sits in a rounded square of the tone (ADR-28), left of the text,
-// so the tile is no taller than before
-const ICON_TILE: Record<ChoiceTone, string> = {
-  primary: 'bg-primary-subtle text-link',
-  wash: 'bg-wash-subtle text-wash',
-  polish: 'bg-polish-subtle text-polish',
-  success: 'bg-success-subtle text-success-text',
-  warning: 'bg-warning-subtle text-warning-text',
-  danger: 'bg-danger-subtle text-danger-text',
-}
-
-const GRID_COLUMNS: Record<number, string> = {
-  2: 'grid grid-cols-2',
-  3: 'grid grid-cols-3',
-  4: 'grid grid-cols-2 md:grid-cols-4',
-}
+const GRID_COLUMNS = { 1: 'grid grid-cols-1', 3: 'grid grid-cols-3' } as const
 
 export interface ChoiceGroupProps<V extends string> {
   /** Accessible name of the group; use labelledBy when a visible label exists */
   label?: string
   labelledBy?: string
-  describedBy?: string
   options: ReadonlyArray<ChoiceOption<V>>
   value: V | null
   onChange: (value: V | null) => void
-  variant?: 'chip' | 'tile'
-  tone?: ChoiceTone
-  /** Pressing the selected option again clears it (car type, brand) */
+  variant?: 'chip' | 'tile' | 'segment'
+  /** Pressing the selected option again clears it (car type) */
   clearable?: boolean
+  /** Without the ✓: for chips that must not move when one is chosen (the thick edge and bold text stay) */
+  tick?: boolean
   /** Grid with N columns instead of wrapping */
-  columns?: 2 | 3 | 4
-  invalid?: boolean
+  columns?: keyof typeof GRID_COLUMNS
   className?: string
 }
 
 export function ChoiceGroup<V extends string>({
   label,
   labelledBy,
-  describedBy,
   options,
   value,
   onChange,
   variant = 'chip',
-  tone = 'primary',
   clearable = false,
+  tick = true,
   columns,
-  invalid = false,
   className,
 }: ChoiceGroupProps<V>) {
   const refs = useRef<Array<HTMLButtonElement | null>>([])
@@ -104,13 +77,11 @@ export function ChoiceGroup<V extends string>({
       role="radiogroup"
       aria-label={labelledBy ? undefined : label}
       aria-labelledby={labelledBy}
-      aria-describedby={describedBy}
-      aria-invalid={invalid || undefined}
-      className={cn(columns ? GRID_COLUMNS[columns] : 'flex flex-wrap', 'gap-2', className)}
+      className={cn(variant === 'segment' ? SEGMENT_TRACK : cn(columns ? GRID_COLUMNS[columns] : 'flex flex-wrap', 'gap-2'), className)}
     >
       {options.map((option, index) => {
         const checked = option.value === value
-        const iconTile = variant === 'tile' && !!option.icon
+        const tile = variant === 'tile'
         return (
           <button
             key={option.value}
@@ -125,33 +96,30 @@ export function ChoiceGroup<V extends string>({
             data-state={checked ? 'selected' : undefined}
             onClick={() => onChange(checked && clearable ? null : option.value)}
             onKeyDown={(e) => onKeyDown(e, index)}
-            className={cn(
-              'press focus-ring inline-flex items-center justify-center rounded-md border bg-surface text-text',
-              'hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50',
-              'aria-checked:border-2 aria-checked:font-semibold',
-              invalid && !value ? 'border-2 border-danger-text' : 'border-border-strong',
-              variant === 'chip'
-                ? 'min-h-11 gap-1.5 px-3.5 text-body font-medium'
-                : iconTile
-                  ? 'min-h-18 justify-start gap-2.5 p-2 px-3 text-left text-body font-medium'
-                  : 'min-h-18 flex-col gap-0.5 p-2 text-body font-medium',
-              SELECTED[option.tone ?? tone],
-            )}
+            className={
+              variant === 'segment'
+                ? segmentOption(checked)
+                : cn(
+                    'press focus-ring inline-flex items-center rounded-md border border-border-strong bg-surface text-text',
+                    'hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50',
+                    // Selected = light green, a 2px edge and a ✓ (never colour alone)
+                    'aria-checked:border-primary aria-checked:bg-primary-subtle aria-checked:text-link',
+                    // The thick edge of a tile is drawn inside, so its picture stays where it is
+                    tile
+                      ? 'min-h-20 flex-wrap gap-x-3.5 gap-y-1 px-3.5 py-2.5 text-left text-body-lg aria-checked:inset-ring aria-checked:inset-ring-primary'
+                      : 'min-h-12 justify-center gap-1.5 px-3.5 text-body aria-checked:border-2 aria-checked:font-semibold mouse:min-h-11',
+                  )
+            }
           >
-            {iconTile && (
-              <span aria-hidden="true" className={cn('grid size-10 shrink-0 place-items-center rounded-md', ICON_TILE[option.tone ?? tone])}>
-                <Icon name={option.icon!} size="lg" />
-              </span>
-            )}
-            <span className={cn('grid min-w-0', iconTile ? 'justify-items-start' : 'justify-items-center')}>
-              <span className="inline-flex items-center gap-1.5">
-                {checked && <Icon name="check" size="sm" data-testid="choice-check" />}
-                {option.icon && !iconTile && <Icon name={option.icon} size="md" />}
+            {tile && <span className="shrink-0">{option.picture}</span>}
+            {/* Beside a picture the text takes what is left; with large text it goes below */}
+            <span className={cn('grid min-w-0', tile ? 'flex-[1_1_8rem] justify-items-start' : 'justify-items-center')}>
+              <span className={cn('inline-flex items-center gap-1.5', tile && 'font-semibold')}>
+                {checked && tick && variant !== 'segment' && <Icon name="check" size="sm" data-testid="choice-check" />}
+                {option.icon && <Icon name={option.icon} size="md" />}
                 <span>{option.label}</span>
               </span>
-              {variant === 'tile' && option.description && (
-                <span className="text-caption font-normal text-text-tertiary">{option.description}</span>
-              )}
+              {tile && option.description && <span className={cn('text-body font-normal text-balance', !checked && 'text-text-secondary')}>{option.description}</span>}
             </span>
           </button>
         )

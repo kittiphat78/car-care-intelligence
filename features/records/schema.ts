@@ -21,22 +21,22 @@ const text = (max: number, tooLong: string, required?: string) =>
   z.string({ error: required ?? tooLong }).check(z.trim(), ...(required ? [z.minLength(1, required)] : []), z.maxLength(max, tooLong))
 
 export const incomeSchema = z.object({
-  type: z.enum(['wash', 'polish'], { error: 'กรุณาเลือกประเภทงาน' }),
-  plate: text(20, 'ป้ายทะเบียนยาวเกินไป', 'กรุณากรอกป้ายทะเบียน'),
-  price: wholeBaht('กรุณากรอกราคา', 0, 'ราคาต้องมากกว่าหรือเท่ากับ 0'),
+  type: z.enum(['wash', 'polish'], { error: 'เลือกงาน' }),
+  plate: text(20, 'ป้ายทะเบียนยาวเกินไป', 'ใส่ป้ายทะเบียน'),
+  price: wholeBaht('ใส่ราคา', 0, 'ราคาติดลบไม่ได้'),
   customerName: text(50, 'ชื่อลูกค้ายาวเกินไป'),
   note: text(200, 'หมายเหตุยาวเกินไป'),
-  paymentStatus: z.enum(['paid', 'unpaid'], { error: 'กรุณาเลือกสถานะการชำระ' }),
+  paymentStatus: z.enum(['paid', 'unpaid'], { error: 'เลือก ชำระแล้ว หรือ ค้างชำระ' }),
 })
 
 /** New income also needs a car type (old records may have none, so editing does not) */
 export const newIncomeSchema = z.extend(incomeSchema, {
-  carType: z.string({ error: 'กรุณาเลือกประเภทรถ' }).check(z.minLength(1, 'กรุณาเลือกประเภทรถ')),
+  carType: z.string({ error: 'เลือกประเภทรถ' }).check(z.minLength(1, 'เลือกประเภทรถ')),
 })
 
 export const expenseSchema = z.object({
-  title: text(100, 'รายการยาวเกินไป', 'กรุณาระบุรายการจ่าย'),
-  amount: wholeBaht('กรุณากรอกจำนวนเงิน', 1, 'จำนวนเงินต้องมากกว่า 0'),
+  title: text(100, 'รายการยาวเกินไป', 'เลือกหรือพิมพ์รายการ'),
+  amount: wholeBaht('ใส่จำนวนเงิน', 1, 'จำนวนเงินต้องมากกว่า 0'),
   note: text(200, 'หมายเหตุยาวเกินไป'),
 })
 

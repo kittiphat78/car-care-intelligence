@@ -27,6 +27,9 @@ export const RECENT_MS = 3000
 
 const entries = new Map<string, Entry>()
 let requests = 0
+/** When keys were last forgotten (Date.now()), by the prefix they were forgotten with */
+const forgotten = new Map<string, number>()
+const forgetListeners = new Set<() => void>()
 
 /** What is kept for `key`, if anything */
 export function peek<T>(key: string): T | undefined {
@@ -93,7 +96,7 @@ export const SERVER_FRESH_MS = 5000
  * fresh answer (no second request when the page opens) only if it was taken a moment ago.
  */
 export function seed<T>(key: string, value: T, takenAt: number): void {
-  if (typeof window === 'undefined') return
+  if (typeof window === 'undefined' || outdated(key, takenAt)) return
   const entry = entries.get(key)
   if (entry?.value !== undefined) return
   const fresh = Math.abs(Date.now() - takenAt) < SERVER_FRESH_MS
@@ -108,6 +111,32 @@ export function put<T>(key: string, value: T): void {
 /** Forget the keys starting with `prefix`, or everything (sign-out). Answers still on their way are not kept. */
 export function forget(prefix = ''): void {
   for (const key of [...entries.keys()]) if (key.startsWith(prefix)) entries.delete(key)
+  if (typeof window === 'undefined') return
+  forgotten.set(prefix, Date.now())
+  for (const listener of [...forgetListeners]) listener()
+}
+
+/** Called after each forget(): the menu's pages can be made ready again (IdlePrefetch) */
+export function onForget(listener: () => void): () => void {
+  forgetListeners.add(listener)
+  return () => {
+    forgetListeners.delete(listener)
+  }
+}
+
+/** `key` was forgotten after `takenAt` (Date.now()): a copy from then lacks a change made here */
+export function outdated(key: string, takenAt: number): boolean {
+  for (const [prefix, at] of forgotten) if (key.startsWith(prefix) && takenAt < at) return true
+  return false
+}
+
+/**
+ * What came with a page, or null if something it is made from was changed here since. A page
+ * loaded ahead or visited before a save opens from the browser's copy, and must not show the
+ * list as it was before that save, not even for the moment the fresh copy takes.
+ */
+export function upToDate<T>(key: string, initial: ServerData<T> | null): ServerData<T> | null {
+  return initial && !outdated(key, initial.takenAt) ? initial : null
 }
 
 /** A Result worth keeping */

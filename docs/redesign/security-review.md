@@ -84,7 +84,7 @@ production deps: High 4 / Moderate 5 · ประเมินว่าถึง�
 | `tmp` | High | exceljs | ไม่ [I] · ใช้เฉพาะ API อ่านไฟล์บน Node · แอปไม่อ่าน Excel |
 | `ws` | High | supabase-js → realtime-js | ไม่ [I] · เบราว์เซอร์ใช้ WebSocket ของตัวเอง · ฝั่ง server ไม่เปิด realtime |
 | `source-map-js` | High | next → postcss | ไม่ [I] · ใช้ตอน build ไม่รับ input จากภายนอก |
-| `dompurify` | Moderate | jspdf | ไม่ [I] · ใช้ใน `jsPDF.html()` ซึ่งแอปไม่เรียก (`lib/generateBill.ts` วาดข้อความเอง) [V] |
+| `dompurify` | Moderate | jspdf | ไม่ [I] · ใช้ใน `jsPDF.html()` ซึ่งแอปไม่เรียก (`lib/bill/` วาดข้อความเอง) [V] |
 | `fflate` | Moderate | jspdf | ไม่ [I] · ช่องโหว่อยู่ใน `unzipSync` แอปไม่แตก zip |
 | `uuid` | Moderate | exceljs | ไม่ [I] · ช่องโหว่เมื่อส่ง `buf` เอง |
 | `baseline-browser-mapping` | Moderate | next | ไม่ [I] · ใช้ตอน build |

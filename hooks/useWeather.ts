@@ -1,8 +1,13 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { bangkokParts } from '@/lib/time/bangkok'
 
+/** The drawing for the sky now (names of components/ui/Icon) */
+export type SkyIcon = 'sun' | 'moon' | 'cloud' | 'rain'
+type WeatherGroup = 'clear' | 'cloudy' | 'fog' | 'drizzle' | 'rain' | 'heavyrain' | 'snow' | 'storm'
+
 export interface WeatherData {
-  icon: string
+  /** Missing in a copy this tab kept before the icons were drawn */
+  sky?: SkyIcon
   condition: string
   temp: number
   feelsLike: number
@@ -10,165 +15,63 @@ export interface WeatherData {
   windSpeed: number
   prob: number
   aqi: number
-  aqiStatus: { label: string; colorClass: string }
+  aqiStatus: { label: string }
   message: string
-  bgClass: string
-  textClass: string
-  badgeClass: string
   lastUpdated: string  // เวลาอัปเดตล่าสุด
 }
 
 // ── WMO Weather Code Mapping ──
 // อ้างอิง: https://open-meteo.com/en/docs#weathervariables
-function mapWeatherCode(code: number, isNight: boolean): { icon: string; condition: string; group: 'clear' | 'cloudy' | 'fog' | 'drizzle' | 'rain' | 'heavyrain' | 'snow' | 'storm' } {
-  if (code <= 0) return { icon: isNight ? '🌙' : '☀️', condition: isNight ? 'ท้องฟ้าแจ่มใส' : 'แดดจัด', group: 'clear' }
-  if (code <= 1) return { icon: isNight ? '🌙' : '☀️', condition: isNight ? 'ฟ้าโปร่ง' : 'แดดจ้า', group: 'clear' }
-  if (code <= 2) return { icon: isNight ? '☁️' : '⛅', condition: 'มีเมฆบางส่วน', group: 'cloudy' }
-  if (code <= 3) return { icon: '☁️', condition: 'เมฆเต็มท้องฟ้า', group: 'cloudy' }
-  if (code <= 48) return { icon: '🌫️', condition: 'หมอกลง', group: 'fog' }
-  if (code <= 57) return { icon: '🌦️', condition: 'ฝนปรอยๆ', group: 'drizzle' }
-  if (code <= 65) return { icon: '🌧️', condition: 'ฝนตก', group: 'rain' }
-  if (code <= 67) return { icon: '🌧️', condition: 'ฝนเย็นจัด', group: 'rain' }
-  if (code <= 77) return { icon: '❄️', condition: 'หิมะ', group: 'snow' }
-  if (code <= 82) return { icon: '🌧️', condition: 'ฝนตกหนัก', group: 'heavyrain' }
-  if (code <= 86) return { icon: '❄️', condition: 'พายุหิมะ', group: 'snow' }
-  return { icon: '⛈️', condition: 'พายุฝนฟ้าคะนอง', group: 'storm' }
+function mapWeatherCode(code: number, isNight: boolean): { condition: string; group: WeatherGroup } {
+  if (code <= 0) return { condition: isNight ? 'ท้องฟ้าแจ่มใส' : 'แดดจัด', group: 'clear' }
+  if (code <= 1) return { condition: isNight ? 'ฟ้าโปร่ง' : 'แดดจ้า', group: 'clear' }
+  if (code <= 2) return { condition: 'มีเมฆบางส่วน', group: 'cloudy' }
+  if (code <= 3) return { condition: 'เมฆเต็มท้องฟ้า', group: 'cloudy' }
+  if (code <= 48) return { condition: 'หมอกลง', group: 'fog' }
+  if (code <= 57) return { condition: 'ฝนปรอยๆ', group: 'drizzle' }
+  if (code <= 65) return { condition: 'ฝนตก', group: 'rain' }
+  if (code <= 67) return { condition: 'ฝนเย็นจัด', group: 'rain' }
+  if (code <= 77) return { condition: 'หิมะ', group: 'snow' }
+  if (code <= 82) return { condition: 'ฝนตกหนัก', group: 'heavyrain' }
+  if (code <= 86) return { condition: 'พายุหิมะ', group: 'snow' }
+  return { condition: 'พายุฝนฟ้าคะนอง', group: 'storm' }
 }
 
-// ── สีพื้นหลังตามกลุ่มสภาพอากาศ + กลางวัน/กลางคืน ──
-function getWeatherTheme(group: string, isNight: boolean) {
-  // 🌙 ธีมกลางคืน — โทนเข้ม ดูพรีเมียม
-  if (isNight) {
-    switch (group) {
-      case 'clear':
-        return {
-          bgClass: 'from-[#1E1B4B] to-[#312E81] border-[#4338CA]',
-          textClass: 'text-[#E0E7FF]',
-          badgeClass: 'bg-[#3730A3]/50 text-[#C7D2FE]',
-        }
-      case 'cloudy':
-        return {
-          bgClass: 'from-[#1E293B] to-[#334155] border-[#475569]',
-          textClass: 'text-[#CBD5E1]',
-          badgeClass: 'bg-[#475569]/50 text-[#E2E8F0]',
-        }
-      case 'fog':
-        return {
-          bgClass: 'from-[#1E293B] to-[#374151] border-[#4B5563]',
-          textClass: 'text-[#E5E7EB]',
-          badgeClass: 'bg-[#4B5563]/50 text-[#F3F4F6]',
-        }
-      case 'drizzle':
-        return {
-          bgClass: 'from-[#0C4A6E] to-[#164E63] border-[#155E75]',
-          textClass: 'text-[#BAE6FD]',
-          badgeClass: 'bg-[#155E75]/50 text-[#E0F2FE]',
-        }
-      case 'rain':
-      case 'heavyrain':
-        return {
-          bgClass: 'from-[#1E293B] to-[#0F172A] border-[#334155]',
-          textClass: 'text-[#E2E8F0]',
-          badgeClass: 'bg-[#334155]/50 text-[#F1F5F9]',
-        }
-      case 'storm':
-        return {
-          bgClass: 'from-[#2E1065] to-[#1E1B4B] border-[#5B21B6]',
-          textClass: 'text-[#EDE9FE]',
-          badgeClass: 'bg-[#4C1D95]/50 text-[#F5F3FF]',
-        }
-      default:
-        return {
-          bgClass: 'from-[#1E293B] to-[#334155] border-[#475569]',
-          textClass: 'text-[#CBD5E1]',
-          badgeClass: 'bg-[#475569]/50 text-[#E2E8F0]',
-        }
-    }
-  }
-
-  // ☀️ ธีมกลางวัน
-  switch (group) {
-    case 'clear':
-      return {
-        bgClass: 'from-[#FFF7ED] to-[#FFEDD5] border-[#FED7AA]',
-        textClass: 'text-[#C2410C]',
-        badgeClass: 'bg-[#FED7AA] text-[#C2410C]',
-      }
-    case 'cloudy':
-      return {
-        bgClass: 'from-[#F8FAFC] to-[#F1F5F9] border-[#CBD5E1]',
-        textClass: 'text-[#475569]',
-        badgeClass: 'bg-[#E2E8F0] text-[#475569]',
-      }
-    case 'fog':
-      return {
-        bgClass: 'from-[#F8FAFC] to-[#E2E8F0] border-[#94A3B8]',
-        textClass: 'text-[#475569]',
-        badgeClass: 'bg-[#CBD5E1] text-[#334155]',
-      }
-    case 'drizzle':
-      return {
-        bgClass: 'from-[#F0F9FF] to-[#E0F2FE] border-[#7DD3FC]',
-        textClass: 'text-[#0369A1]',
-        badgeClass: 'bg-[#BAE6FD] text-[#0284C7]',
-      }
-    case 'rain':
-      return {
-        bgClass: 'from-[#E0E7FF] to-[#C7D2FE] border-[#A5B4FC]',
-        textClass: 'text-[#3730A3]',
-        badgeClass: 'bg-[#C7D2FE] text-[#4338CA]',
-      }
-    case 'heavyrain':
-      return {
-        bgClass: 'from-[#DBEAFE] to-[#BFDBFE] border-[#93C5FD]',
-        textClass: 'text-[#1E40AF]',
-        badgeClass: 'bg-[#BFDBFE] text-[#1D4ED8]',
-      }
-    case 'storm':
-      return {
-        bgClass: 'from-[#F5F3FF] to-[#EDE9FE] border-[#C4B5FD]',
-        textClass: 'text-[#5B21B6]',
-        badgeClass: 'bg-[#DDD6FE] text-[#6D28D9]',
-      }
-    default:
-      return {
-        bgClass: 'from-[#F0F9FF] to-[#E0F2FE] border-[#BAE6FD]',
-        textClass: 'text-[#0369A1]',
-        badgeClass: 'bg-[#BAE6FD] text-[#0284C7]',
-      }
-  }
+function skyIcon(group: WeatherGroup, isNight: boolean): SkyIcon {
+  if (group === 'clear') return isNight ? 'moon' : 'sun'
+  return group === 'cloudy' || group === 'fog' || group === 'snow' ? 'cloud' : 'rain'
 }
 
 // ── สร้างข้อความแนะนำสำหรับร้านล้างรถ ──
-function buildWeatherMessage(group: string, prob: number, probTom: number, temp: number, humidity: number): string {
+function buildWeatherMessage(group: WeatherGroup, prob: number, probTom: number, temp: number, humidity: number): string {
   const hour = bangkokParts().hour
   if (hour >= 20 || hour < 6) {
-    if (probTom > 50) return `⚠️ พรุ่งนี้ฝนตก ${probTom}% รีบเก็บอุปกรณ์เข้าที่ร่ม!`
-    return 'พักผ่อนให้เต็มที่ พรุ่งนี้ลุยใหม่ครับ 💪'
+    if (probTom > 50) return `พรุ่งนี้โอกาสฝน ${probTom}% เก็บอุปกรณ์เข้าที่ร่มไว้ก่อน`
+    return `พรุ่งนี้โอกาสฝน ${probTom}%`
   }
 
   switch (group) {
     case 'clear':
-      if (temp >= 38) return `🔥 แดดจัด ${temp}°C แนะนำลูกค้าเคลือบเงากัน UV เลย!`
-      if (prob > 50) return `⚠️ ตอนนี้ฟ้าเปิด แต่เดี๋ยวฝนจะตก ${prob}% รีบล้างรีบเช็ด!`
-      if (probTom > 50) return `วันนี้ลุยเต็มที่! (พรุ่งนี้มีแววฝน ${probTom}%)`
-      return '☀️ ฟ้าโปร่ง ลูกค้าเยอะแน่ เตรียมคนและน้ำยาให้พร้อม!'
+      if (temp >= 38) return `แดดจัด ${temp}°C แนะนำลูกค้าเคลือบเงากัน UV ได้`
+      if (prob > 50) return `ตอนนี้ฟ้าเปิด แต่วันนี้โอกาสฝน ${prob}% ล้างเสร็จแล้วรีบเช็ด`
+      if (probTom > 50) return `วันนี้ฟ้าโปร่ง พรุ่งนี้โอกาสฝน ${probTom}%`
+      return 'ฟ้าโปร่ง ลูกค้าน่าจะเยอะ เตรียมคนและน้ำยาไว้'
     case 'cloudy':
-      if (prob > 50) return `⚠️ ครึ้มฟ้าครึ้มฝน โอกาสตก ${prob}% เตรียมผ้าใบคลุมรถ!`
-      return '☁️ อากาศครึ้ม ไม่ร้อน ช่างทำงานสบาย'
+      if (prob > 50) return `ฟ้าครึ้ม โอกาสฝน ${prob}% เตรียมผ้าใบคลุมรถไว้`
+      return 'ฟ้าครึ้ม ไม่ร้อน ช่างทำงานสบาย'
     case 'fog':
-      return '🌫️ หมอกลง ทัศนวิสัยต่ำ ระวังรถเข้าออกลานจอด'
+      return 'หมอกลง มองเห็นไม่ไกล ระวังรถเข้าออกลาน'
     case 'drizzle':
-      return '🌧️ ฝนปรอยๆ ถือโอกาสเช็คสต๊อกน้ำยาและอุปกรณ์'
+      return 'ฝนปรอยๆ ใช้เวลานี้เช็กน้ำยาและอุปกรณ์ได้'
     case 'rain':
-      if (humidity > 85) return `💧 ความชื้นสูง ${humidity}% รถแห้งช้า ต้องเช็ดซ้ำให้ดี`
-      return '🌧️ ฝนตก ให้ลูกน้องพักหรือจัดร้านได้เลย'
+      if (humidity > 85) return `ความชื้น ${humidity}% รถแห้งช้า ต้องเช็ดซ้ำ`
+      return 'ฝนตก ให้ลูกน้องพักหรือจัดร้านก่อน'
     case 'heavyrain':
-      return '🚨 ฝนตกหนัก! ระวังน้ำท่วมลาน เก็บอุปกรณ์ให้พ้นน้ำ!'
+      return 'ฝนตกหนัก ระวังน้ำท่วมลาน เก็บอุปกรณ์ให้พ้นน้ำ'
     case 'storm':
-      return '⛈️ พายุเข้า! งดงานกลางแจ้ง ระวังฟ้าผ่า!'
+      return 'พายุเข้า งดงานกลางแจ้ง ระวังฟ้าผ่า'
     default:
-      return 'กำลังวิเคราะห์อากาศ...'
+      return 'กำลังโหลดข้อมูลอากาศ'
   }
 }
 
@@ -248,11 +151,11 @@ export function useWeather() {
     const lat = process.env.NEXT_PUBLIC_WEATHER_LAT || '19.91'
     const lon = process.env.NEXT_PUBLIC_WEATHER_LON || '99.84'
 
-    let icon = '☁️'; let condition = 'กำลังอัปเดต...'; let temp = 0; let feelsLike = 0;
+    let condition = ''; let temp = 0; let feelsLike = 0;
     let humidity = 0; let windSpeed = 0; let prob = 0; let probTom = 0;
     let aqiValue = 0;
-    let weatherGroup: string = 'cloudy';
-    let aqiStatus = { label: 'รอข้อมูล', colorClass: 'bg-gray-100 text-gray-500 border-gray-300' };
+    let weatherGroup: WeatherGroup = 'cloudy';
+    let aqiStatus = { label: 'รอข้อมูล' };
     let fetchSuccess = false;
 
     const weatherReq = fetch(
@@ -290,7 +193,6 @@ export function useWeather() {
       probTom = data.daily?.precipitation_probability_max?.[1] ?? 0;
 
       const mapped = mapWeatherCode(currentCode, isNight);
-      icon = mapped.icon;
       condition = mapped.condition;
       weatherGroup = mapped.group;
       fetchSuccess = true;
@@ -314,32 +216,31 @@ export function useWeather() {
     retryCountRef.current = 0
 
     if (aqiValue > AQI_HAZARDOUS) {
-      aqiStatus = { label: 'วิกฤต', colorClass: 'bg-[#4C0519] text-white border-[#881337]' };
+      aqiStatus = { label: 'วิกฤต' };
     } else if (aqiValue > AQI_VERY_UNHEALTHY) {
-      aqiStatus = { label: 'อันตรายมาก', colorClass: 'bg-purple-100 text-purple-800 border-purple-300' };
+      aqiStatus = { label: 'อันตรายมาก' };
     } else if (aqiValue > AQI_UNHEALTHY) {
-      aqiStatus = { label: 'อันตราย', colorClass: 'bg-red-100 text-red-700 border-red-300' };
+      aqiStatus = { label: 'อันตราย' };
     } else if (aqiValue > AQI_SENSITIVE) {
-      aqiStatus = { label: 'เริ่มมีผลกระทบ', colorClass: 'bg-orange-100 text-orange-700 border-orange-300' };
+      aqiStatus = { label: 'เริ่มมีผลกระทบ' };
     } else if (aqiValue > AQI_MODERATE) {
-      aqiStatus = { label: 'ปานกลาง', colorClass: 'bg-yellow-100 text-yellow-800 border-yellow-300' };
+      aqiStatus = { label: 'ปานกลาง' };
     } else if (aqiValue > 0) {
-      aqiStatus = { label: 'ดี', colorClass: 'bg-green-100 text-green-700 border-green-300' };
+      aqiStatus = { label: 'ดี' };
     }
 
     let message = buildWeatherMessage(weatherGroup, prob, probTom, temp, humidity);
-    const theme = getWeatherTheme(weatherGroup, isNight);
 
     if (aqiValue > AQI_VERY_UNHEALTHY) {
-      message += ' 🚨 ฝุ่นม่วง (200+) ช่างต้องใส่ N95 ครับ!'
+      message += ' ฝุ่นเกิน 200 ช่างต้องใส่หน้ากาก N95'
     } else if (aqiValue > AQI_UNHEALTHY) {
-      message += ' 😷 ฝุ่นเริ่มแดง ใส่หน้ากากอนามัยด้วยนะครับ'
+      message += ' ฝุ่นเกิน 150 ใส่หน้ากากด้วย'
     }
 
     const weatherData: WeatherData = {
-      icon, condition, temp, feelsLike, humidity, windSpeed,
+      sky: skyIcon(weatherGroup, isNight),
+      condition, temp, feelsLike, humidity, windSpeed,
       prob, aqi: aqiValue, aqiStatus, message,
-      ...theme,
       lastUpdated: formatUpdateTime(new Date()),
     }
 

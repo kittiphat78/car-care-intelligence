@@ -1,6 +1,6 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test'
 import { localSupabase } from './global-setup'
-import { expectAccessible, signIn } from './helpers'
+import { expectAccessible, expectSaved, signIn } from './helpers'
 
 // Customer directory v2.2.0 (docs/features/customer-directory.md §10), on a phone and a
 // desktop. Test data follows the spec: names "ทดสอบ …", numbers 080-000-000x. Each
@@ -42,8 +42,25 @@ async function removeRecords(plate: string) {
   expect(r.ok, 'clean up test records').toBe(true)
 }
 
-/** The list row (phone: card, desktop: table row) of one customer */
-const rowOf = (page: Page, name: string) => page.locator('li, tr').filter({ has: page.getByRole('link', { name: new RegExp(`^${name}`) }) })
+const isPhone = (info: TestInfo) => info.project.name === 'phone'
+
+/** A name in the list: on a phone it opens the customer's page, on a desktop it shows them beside the list */
+const nameIn = (page: Page, info: TestInfo, name: string) =>
+  page.getByRole('list', { name: 'รายชื่อลูกค้า' }).getByRole(isPhone(info) ? 'link' : 'button', { name, exact: true })
+
+const rowOf = (page: Page, info: TestInfo, name: string) =>
+  page
+    .getByRole('list', { name: 'รายชื่อลูกค้า' })
+    .getByRole('listitem')
+    .filter({ has: page.getByRole(isPhone(info) ? 'link' : 'button', { name, exact: true }) })
+
+/** The customer shown: their page on a phone, the card beside the names on a desktop */
+const shownOf = (page: Page, info: TestInfo, name: string) => (isPhone(info) ? page.getByRole('main') : page.getByRole('region', { name, exact: true }))
+
+async function expectShown(page: Page, info: TestInfo, name: string) {
+  await expect(page.getByRole('heading', { level: isPhone(info) ? 1 : 2, name, exact: true })).toBeVisible()
+  await expect(page).toHaveURL(isPhone(info) ? /\/customers\/[0-9a-f-]{36}$/ : /\/customers\?(.*&)?who=[0-9a-f-]{36}(&|$)/)
+}
 
 test('customer directory: add 2 numbers and 2 vehicles, find, call, edit, delete', async ({ page }, info) => {
   const { prefix, name, plate1, plate2, n } = testData(info)
@@ -58,13 +75,8 @@ test('customer directory: add 2 numbers and 2 vehicles, find, call, edit, delete
 
   await signIn(page)
 
-  // The way in: the card on /more (phones) or the side menu (desktop), Q-1
-  if (info.project.name === 'phone') {
-    await page.goto('/more')
-    await page.getByRole('link', { name: /^ลูกค้า/ }).click()
-  } else {
-    await page.getByRole('navigation', { name: 'เมนูหลัก' }).getByRole('link', { name: 'ลูกค้า' }).click()
-  }
+  // The way in: the bottom bar (phones) or the side menu (desktop)
+  await page.getByRole('navigation', { name: 'เมนูหลัก' }).getByRole('link', { name: 'ลูกค้า' }).click()
   await expect(page).toHaveURL('/customers')
   await expect(page.getByRole('heading', { level: 1, name: 'ลูกค้า' })).toBeVisible()
   // From here on: errors of the customer pages only (not of the dashboard left behind)
@@ -80,71 +92,80 @@ test('customer directory: add 2 numbers and 2 vehicles, find, call, edit, delete
   const search = page.getByRole('searchbox', { name: 'ค้นหาชื่อ เบอร์ หรือทะเบียน' })
   await search.fill(name)
   await expect(page.getByText(`ไม่พบ “${name}”`)).toBeVisible()
-  await page.getByRole('button', { name: `เพิ่มลูกค้าใหม่ชื่อ ${name}` }).click()
+  await page.getByRole('button', { name: 'เพิ่มเป็นลูกค้าใหม่' }).click()
   const form = page.getByRole('dialog', { name: 'เพิ่มลูกค้า' })
   await expect(form).toBeVisible()
   await expect(form.getByRole('textbox', { name: /ชื่อลูกค้า/ })).toHaveValue(name)
 
   // 2 numbers and 2 vehicles (AC-01-1)
-  await form.getByRole('textbox', { name: 'เบอร์', exact: true }).fill('080-000-0001')
-  await form.getByRole('button', { name: 'เพิ่มเบอร์' }).click()
+  await form.getByRole('textbox', { name: 'เบอร์โทร', exact: true }).fill('080-000-0001')
+  await form.getByRole('button', { name: 'เพิ่มอีกเบอร์' }).click()
   await form.getByRole('textbox', { name: 'เบอร์ 2' }).fill('080-000-0002')
-  await form.getByRole('textbox', { name: 'ชื่อเรียกเบอร์ (ไม่บังคับ)' }).first().fill('เจ้าของ')
-  await form.getByRole('textbox', { name: 'ทะเบียน' }).fill(plate1)
+  await form.getByRole('textbox', { name: 'ชื่อเรียกเบอร์' }).first().fill('เจ้าของ')
+  await form.getByRole('textbox', { name: 'ทะเบียนรถ' }).fill(plate1)
+  await form.getByRole('button', { name: /^ประเภทรถ ยี่ห้อ รุ่น และสี/ }).click()
   await form.getByRole('radio', { name: 'รถกระบะ' }).click()
   await form.getByLabel('ยี่ห้อ').selectOption('toyota')
   await form.getByRole('textbox', { name: 'รุ่น' }).fill('Hilux Revo')
   await form.getByRole('textbox', { name: 'สี' }).fill('ขาว')
-  await form.getByRole('button', { name: 'เพิ่มรถ' }).click()
-  await form.getByRole('textbox', { name: 'ทะเบียน' }).nth(1).fill(plate2)
+  await form.getByRole('button', { name: 'เพิ่มอีกคัน' }).click()
+  await form.getByRole('textbox', { name: 'คันที่ 2' }).fill(plate2)
   await expectAccessible(page, info, 'customer form')
-  await form.getByRole('button', { name: 'บันทึก', exact: true }).click()
+  await form.getByRole('button', { name: 'บันทึกลูกค้า' }).click()
 
-  // The new customer's page
-  await expect(page).toHaveURL(/\/customers\/[0-9a-f-]{36}$/)
+  // The new customer's page, or the card beside the names
   await expect(toast(page, `เพิ่มลูกค้า ${name} แล้ว`)).toBeVisible()
-  await expect(page.getByRole('heading', { level: 1, name })).toBeVisible()
-  await expect(page.getByRole('link', { name: `โทร 080-000-0001 ${name}` })).toHaveAttribute('href', 'tel:0800000001')
-  await expect(page.getByRole('link', { name: `โทร 080-000-0002 ${name}` })).toHaveAttribute('href', 'tel:0800000002')
-  await expect(page.getByText(plate1, { exact: true })).toBeVisible()
-  await expect(page.getByText('รถกระบะ · TOYOTA Hilux Revo · ขาว')).toBeVisible()
+  await expectShown(page, info, name)
+  const shown = shownOf(page, info, name)
+  await expect(shown.getByRole('link', { name: `โทร 080-000-0001 ${name}` })).toHaveAttribute('href', 'tel:0800000001')
+  await expect(shown.getByRole('link', { name: `โทร 080-000-0002 ${name}` })).toHaveAttribute('href', 'tel:0800000002')
+  await expect(shown.getByText(plate1, { exact: true })).toBeVisible()
+  await expect(shown.getByText(/TOYOTA Hilux Revo ขาว$/)).toBeVisible()
   await expectAccessible(page, info, 'customer page')
 
-  // Back to the list: the search is still there (AC-02-4)
-  await page.getByRole('main').getByRole('link', { name: 'ลูกค้า', exact: true }).click()
-  await expect(page).toHaveURL(/\/customers\?q=/)
-  await expect(search).toHaveValue(name)
+  if (isPhone(info)) {
+    // Back to the list: the search is still there (AC-02-4)
+    await page.getByRole('main').getByRole('link', { name: 'กลับรายชื่อลูกค้า' }).click()
+    await expect(page).toHaveURL(/\/customers\?q=/)
+    await expect(search).toHaveValue(name)
+  } else {
+    // The names never left; everybody is in the list again
+    await expect(search).toHaveValue('')
+    await expect(nameIn(page, info, name)).toHaveAttribute('aria-pressed', 'true')
+  }
 
   // Find by name, part of a number, part of a plate (AC-02-1..3)
   for (const [query, match] of [
-    [name.slice(0, -2), 'ตรงกับ: ชื่อ'],
-    ['000-0002', 'ตรงกับ: เบอร์ 080-000-0002'],
-    [`${plate1.slice(0, 2)}${n.slice(0, 3)}`, `ตรงกับ: ทะเบียน ${plate1}`],
+    [name.slice(0, -2), name],
+    ['000-0002', 'ตรงกับเบอร์ 080-000-0002'],
+    [`${plate1.slice(0, 2)}${n.slice(0, 3)}`, `ตรงกับทะเบียน ${plate1}`],
   ]) {
     await search.fill(query)
-    await expect(rowOf(page, name).getByText(match)).toBeVisible()
+    await expect(rowOf(page, info, name).getByText(match)).toBeVisible()
   }
-  // Brand and model of the first vehicle are on the list (M013)
-  await expect(rowOf(page, name).getByText(/TOYOTA Hilux Revo/)).toBeVisible()
-  // The call button dials the main number (AC-03-1)
-  await expect(rowOf(page, name).getByRole('link', { name: `โทร 080-000-0001 ${name}` })).toHaveAttribute('href', 'tel:0800000001')
+  // The call button dials the main number (AC-03-1), except when another one was searched for.
+  // On a tablet the names are too narrow for it: the card beside them, checked above, has it
+  const narrow = !isPhone(info) && page.viewportSize()!.width < 1200
+  if (narrow) await expect(shown.getByRole('link', { name: `โทร 080-000-0001 ${name}` })).toBeVisible()
+  else await expect(rowOf(page, info, name).getByRole('link', { name: `โทร 080-000-0001 ${name}` })).toHaveAttribute('href', 'tel:0800000001')
 
   // Edit: new name, one vehicle less (AC-06-1); the dialog is in the URL (AC-06-3)
-  await rowOf(page, name).getByRole('link', { name: new RegExp(`^${name}`) }).click()
+  await nameIn(page, info, name).click()
+  await expectShown(page, info, name)
   await page.getByRole('button', { name: 'แก้ไข', exact: true }).click()
-  await expect(page).toHaveURL(/\?edit=customer%3A|\?edit=customer:/)
+  await expect(page).toHaveURL(/[?&]edit=customer(%3A|:)/)
   const edit = page.getByRole('dialog', { name: 'แก้ไขลูกค้า' })
   await edit.getByRole('textbox', { name: /ชื่อลูกค้า/ }).fill(`${name} แก้`)
   await edit.getByRole('button', { name: 'ลบคันที่ 2' }).click()
-  await edit.getByRole('button', { name: 'บันทึก', exact: true }).click()
+  await edit.getByRole('button', { name: 'บันทึกลูกค้า' }).click()
   await expect(toast(page, 'บันทึกการแก้ไขแล้ว')).toBeVisible()
-  await expect(page.getByRole('heading', { level: 1, name: `${name} แก้` })).toBeVisible()
+  await expect(page.getByRole('heading', { level: isPhone(info) ? 1 : 2, name: `${name} แก้`, exact: true })).toBeVisible()
   await expect(page.getByText(plate2)).toHaveCount(0)
 
   // Delete after a confirmation that says what goes and what stays (AC-07-1, AC-07-2)
   await page.getByRole('button', { name: 'ลบลูกค้า' }).click()
-  const confirm = page.getByRole('alertdialog', { name: `ลบ ${name} แก้?` })
-  await expect(confirm).toContainText('เบอร์ 2 เบอร์ · รถ 1 คัน จะถูกลบด้วย')
+  const confirm = page.getByRole('alertdialog', { name: `ลบ ${name} แก้ ใช่ไหม` })
+  await expect(confirm).toContainText('เบอร์ 2 เบอร์ และรถ 1 คัน จะถูกลบด้วย')
   await expect(confirm).toContainText('ประวัติการล้างรถไม่ถูกลบ')
   await expect(confirm.getByRole('button', { name: 'ยกเลิก' })).toBeFocused()
   await confirm.getByRole('button', { name: 'ลบลูกค้า' }).click()
@@ -166,12 +187,12 @@ test('a full plate of another customer moves only when asked (AC-08-1, AC-08-2)'
     await page.getByRole('button', { name: 'เพิ่มลูกค้า' }).first().click()
     const form = page.getByRole('dialog', { name: 'เพิ่มลูกค้า' })
     await form.getByRole('textbox', { name: /ชื่อลูกค้า/ }).fill(customerName)
-    await form.getByRole('textbox', { name: 'ทะเบียน' }).fill(plate)
+    await form.getByRole('textbox', { name: 'ทะเบียนรถ' }).fill(plate)
     return form
   }
 
-  await (await add(`${name} B`, plate1)).getByRole('button', { name: 'บันทึก', exact: true }).click()
-  await expect(page.getByRole('heading', { level: 1, name: `${name} B` })).toBeVisible()
+  await (await add(`${name} B`, plate1)).getByRole('button', { name: 'บันทึกลูกค้า' }).click()
+  await expectShown(page, info, `${name} B`)
   await page.goto('/customers')
 
   // The same plate typed differently, with a province (M012 plate_core)
@@ -179,22 +200,62 @@ test('a full plate of another customer moves only when asked (AC-08-1, AC-08-2)'
   await expect(form.getByText(`ทะเบียนนี้อยู่กับ ${name} B`)).toBeVisible()
   await form.getByRole('button', { name: 'ย้ายรถมาที่ลูกค้านี้' }).click()
   await expect(form.getByText(`จะย้ายรถคันนี้จาก ${name} B`)).toBeVisible()
-  await form.getByRole('button', { name: 'บันทึก', exact: true }).click()
-  await expect(page.getByRole('heading', { level: 1, name: `${name} A` })).toBeVisible()
+  await form.getByRole('button', { name: 'บันทึกลูกค้า' }).click()
+  await expectShown(page, info, `${name} A`)
 
   // B no longer has it
   await page.goto('/customers')
   await page.getByRole('searchbox').fill(`${name} B`)
-  await rowOf(page, `${name} B`).getByRole('link', { name: new RegExp(`^${name} B`) }).click()
-  await expect(page.getByText('ยังไม่มีรถ')).toBeVisible()
+  await nameIn(page, info, `${name} B`).click()
+  await expect(shownOf(page, info, `${name} B`).getByText('ยังไม่มีรถ').first()).toBeVisible()
 
   // B has no number either: "เพิ่มเบอร์" opens the edit form, ready to type the number
   await page.getByRole('button', { name: 'เพิ่มเบอร์' }).click()
   const edit = page.getByRole('dialog', { name: 'แก้ไขลูกค้า' })
-  await expect(edit.getByRole('textbox', { name: 'เบอร์', exact: true })).toBeFocused()
+  await expect(edit.getByRole('textbox', { name: 'เบอร์โทร', exact: true })).toBeFocused()
   await page.keyboard.type('080-000-0003')
-  await edit.getByRole('button', { name: 'บันทึก', exact: true }).click()
-  await expect(page.getByRole('link', { name: `โทร 080-000-0003 ${name} B` })).toHaveAttribute('href', 'tel:0800000003')
+  await edit.getByRole('button', { name: 'บันทึกลูกค้า' }).click()
+  await expect(shownOf(page, info, `${name} B`).getByRole('link', { name: `โทร 080-000-0003 ${name} B` })).toHaveAttribute('href', 'tel:0800000003')
+  await removeLeftovers(prefix)
+})
+
+test('one customer after another with the keyboard, beside the names', async ({ page }, info) => {
+  test.skip(isPhone(info), 'wide layout only')
+  const { prefix, name } = testData(info)
+  await removeLeftovers(prefix)
+  const { url, serviceKey } = localSupabase()
+  const insert = await fetch(`${url}/rest/v1/customers`, {
+    method: 'POST',
+    headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(['ก', 'ข', 'ค'].map((x) => ({ name: `${name} ${x}` }))),
+  })
+  expect(insert.ok, 'add test customers').toBe(true)
+
+  await signIn(page, '/customers')
+  await page.getByRole('searchbox').fill(name)
+  await nameIn(page, info, `${name} ก`).click()
+  await nameIn(page, info, `${name} ก`).focus() // Safari leaves the focus where it was after a click
+  await page.keyboard.press('ArrowDown')
+  await expect(nameIn(page, info, `${name} ข`)).toBeFocused()
+  await expect(shownOf(page, info, `${name} ข`)).toBeVisible()
+  await page.keyboard.press('ArrowDown')
+  await expect(shownOf(page, info, `${name} ค`)).toBeVisible()
+  // Enter goes on in the card, Escape comes back to the name
+  await page.keyboard.press('Enter')
+  await expect(shownOf(page, info, `${name} ค`)).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(nameIn(page, info, `${name} ค`)).toBeFocused()
+  // The one shown is in the address, and stands there again after a reload
+  await expect(page).toHaveURL(/who=/)
+  await page.reload()
+  await expect(shownOf(page, info, `${name} ค`)).toBeVisible()
+
+  // Deleting one goes on with the next name
+  await page.getByRole('button', { name: 'ลบลูกค้า' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'ลบลูกค้า' }).click()
+  await expect(toast(page, `ลบ ${name} ค แล้ว`)).toBeVisible()
+  await expect(nameIn(page, info, `${name} ค`)).toHaveCount(0)
+  await expect(page.getByRole('region', { name: new RegExp(`^${name} [กข]$`) })).toBeVisible()
   await removeLeftovers(prefix)
 })
 
@@ -209,27 +270,30 @@ test('/add names the customer of a plate; the debts card calls them (US-11, US-1
   await page.getByRole('button', { name: 'เพิ่มลูกค้า' }).first().click()
   const form = page.getByRole('dialog', { name: 'เพิ่มลูกค้า' })
   await form.getByRole('textbox', { name: /ชื่อลูกค้า/ }).fill(name)
-  await form.getByRole('textbox', { name: 'เบอร์', exact: true }).fill('080-000-0001')
-  await form.getByRole('textbox', { name: 'ทะเบียน' }).fill(plate)
-  await form.getByRole('button', { name: 'บันทึก', exact: true }).click()
-  await expect(page.getByRole('heading', { level: 1, name })).toBeVisible()
+  await form.getByRole('textbox', { name: 'เบอร์โทร', exact: true }).fill('080-000-0001')
+  await form.getByRole('textbox', { name: 'ทะเบียนรถ' }).fill(plate)
+  await form.getByRole('button', { name: 'บันทึกลูกค้า' }).click()
+  await expectShown(page, info, name)
 
   // /add: the plate (typed another way) names the customer; nothing is filled until asked
   await page.goto('/add')
   await page.getByLabel(/^ป้ายทะเบียน/).fill(plate.replace(' ', '-'))
-  await expect(page.getByText(`ลูกค้า: ${name}`)).toBeVisible()
-  await expect(page.getByLabel(/^ลูกค้า \/ เต็นท์/)).toHaveCount(0)
-  await page.getByRole('button', { name: `ใช้ชื่อนี้ ${name}` }).click()
-  await expect(page.getByLabel(/^ลูกค้า \/ เต็นท์/)).toHaveValue(name)
+  const use = page.getByRole('button', { name: `ใช้ชื่อ ${name}` })
+  await expect(use).toBeVisible()
+  await expect(page.getByRole('combobox', { name: 'ลูกค้า' })).toHaveValue('')
+  await use.click()
+  await expect(page.getByRole('combobox', { name: 'ลูกค้า' })).toHaveValue(name)
   await page.getByRole('radio', { name: 'รถเก๋ง' }).click()
-  await page.getByLabel(/^ราคา \(บาท\)/).fill('150')
+  await page.getByLabel('ราคา', { exact: true }).fill('150')
   await page.getByRole('radio', { name: 'ค้างชำระ' }).click()
   await page.getByRole('button', { name: 'บันทึก', exact: true }).click()
-  await expect(page).toHaveURL('/')
+  await expectSaved(page)
 
   // /debts: the card calls the customer's main number
   await page.goto('/debts')
   const card = page.getByRole('article', { name })
+  // On desktop the buttons stand beside the names, for the chosen customer
+  await card.getByRole('button', { name, exact: true }).click()
   await expect(card.getByRole('link', { name: `โทร 080-000-0001 ${name}` })).toHaveAttribute('href', 'tel:0800000001')
   await expectAccessible(page, info, 'debts with call buttons')
 
@@ -238,7 +302,7 @@ test('/add names the customer of a plate; the debts card calls them (US-11, US-1
   await removeLeftovers(prefix)
 })
 
-test('"บันทึกเป็นลูกค้า" after saving a job keeps the name and plate (US-13)', async ({ page }, info) => {
+test('"เพิ่มเป็นลูกค้าใหม่" after saving a job keeps the name and plate (US-13)', async ({ page }, info) => {
   const { prefix, name, n } = testData(info)
   const plate = `${info.project.name === 'phone' ? 'ฮญ' : 'ฮฐ'} ${n}`
   // Records keep plates without spaces (QA DEF-04)
@@ -249,18 +313,17 @@ test('"บันทึกเป็นลูกค้า" after saving a job keep
 
   await page.getByLabel(/^ป้ายทะเบียน/).fill(plate)
   await page.getByRole('radio', { name: 'รถเก๋ง' }).click()
-  await page.getByLabel(/^ราคา \(บาท\)/).fill('120')
-  await page.getByRole('button', { name: 'เพิ่มชื่อลูกค้า' }).click()
-  await page.getByLabel(/^ลูกค้า \/ เต็นท์/).fill(name)
+  await page.getByLabel('ราคา', { exact: true }).fill('120')
+  await page.getByRole('combobox', { name: 'ลูกค้า' }).fill(name)
   await page.getByRole('button', { name: 'บันทึกแล้วทำต่อ' }).click()
-  const toast = page.getByRole('status').filter({ hasText: `บันทึก ${saved} ฿120 แล้ว` })
-  await toast.getByRole('button', { name: 'บันทึกเป็นลูกค้า' }).click()
+  const toast = page.getByRole('status').filter({ hasText: `บันทึก ${plate} ฿120 แล้ว` })
+  await toast.getByRole('button', { name: 'เพิ่มเป็นลูกค้าใหม่' }).click()
 
   const form = page.getByRole('dialog', { name: 'เพิ่มลูกค้า' })
   await expect(form.getByRole('textbox', { name: /ชื่อลูกค้า/ })).toHaveValue(name)
-  await expect(form.getByRole('textbox', { name: 'ทะเบียน' })).toHaveValue(saved)
-  await form.getByRole('textbox', { name: 'เบอร์', exact: true }).fill('080-000-0002')
-  await form.getByRole('button', { name: 'บันทึก', exact: true }).click()
+  await expect(form.getByRole('textbox', { name: 'ทะเบียนรถ' })).toHaveValue(saved)
+  await form.getByRole('textbox', { name: 'เบอร์โทร', exact: true }).fill('080-000-0002')
+  await form.getByRole('button', { name: 'บันทึกลูกค้า' }).click()
   await expect(page.getByRole('status').filter({ hasText: `เพิ่มลูกค้า ${name} แล้ว` })).toBeVisible()
   await expect(form).toHaveCount(0)
   await expect(page).toHaveURL(/\/add/)
@@ -292,18 +355,18 @@ test('the customer page sums up the jobs of their cars; a job opens for editing 
   await page.getByRole('button', { name: 'เพิ่มลูกค้า' }).first().click()
   const form = page.getByRole('dialog', { name: 'เพิ่มลูกค้า' })
   await form.getByRole('textbox', { name: /ชื่อลูกค้า/ }).fill(name)
-  await form.getByRole('textbox', { name: 'ทะเบียน' }).fill(plate)
-  await form.getByRole('button', { name: 'บันทึก', exact: true }).click()
+  await form.getByRole('textbox', { name: 'ทะเบียนรถ' }).fill(plate)
+  await form.getByRole('button', { name: 'บันทึกลูกค้า' }).click()
 
   const history = page.getByRole('region', { name: 'ประวัติการมาใช้บริการ' })
   await expect(history).toContainText('2 ครั้ง')
   await expect(history).toContainText('฿300')
-  await expect(history).toContainText('฿200 (1 รายการ)')
+  await expect(history).toContainText('ค้างชำระ 1 คัน฿200')
   await expect(history).toContainText('รวม 1 รายการที่ทะเบียนตรงแค่ตัวเลข')
   await expectAccessible(page, info, 'customer page with history')
 
   await history.getByRole('button', { name: new RegExp(`^${n}`) }).click()
-  const edit = page.getByRole('dialog', { name: 'แก้ไขรายรับ' })
+  const edit = page.getByRole('dialog', { name: /^แก้ไขรายรับ/ })
   await expect(edit).toBeVisible()
   await edit.getByRole('button', { name: 'ปิด' }).click()
   await expect(edit).toHaveCount(0)

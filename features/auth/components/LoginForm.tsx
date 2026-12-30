@@ -8,6 +8,7 @@ import { Button, IconButton } from '@/components/ui/Button'
 import { Checkbox } from '@/components/ui/Checkbox'
 import { TextInput } from '@/components/ui/TextInput'
 import { FormField, describedBy } from '@/components/patterns/FormField'
+import { rememberDoors } from '@/components/shop/doors'
 import { useOnline } from '@/components/patterns/StatusBar'
 import { useHydrated } from '@/lib/use-hydrated'
 import { SIGN_IN_MESSAGES, signIn, type SignInFailure } from '../api'
@@ -19,9 +20,9 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 export function checkLogin(email: string, password: string): { email?: string; password?: string } {
   const errors: { email?: string; password?: string } = {}
-  if (!email.trim()) errors.email = 'กรุณากรอกอีเมล'
+  if (!email.trim()) errors.email = 'ใส่อีเมล'
   else if (!EMAIL.test(email.trim())) errors.email = 'รูปแบบอีเมลไม่ถูกต้อง'
-  if (!password) errors.password = 'กรุณากรอกรหัสผ่าน'
+  if (!password) errors.password = 'ใส่รหัสผ่าน'
   return errors
 }
 
@@ -44,6 +45,9 @@ export function LoginForm() {
   const [errors, setErrors] = useState<{ email?: string; password?: string }>({})
   const [failure, setFailure] = useState<SignInFailure | null>(null)
   const [busy, setBusy] = useState(false)
+
+  // The shop above is closed: its doors roll up on the first page after signing in
+  useEffect(() => rememberDoors(true), [])
 
   // The email saved on this device (same key as v1)
   useEffect(() => {
@@ -96,10 +100,10 @@ export function LoginForm() {
   }
 
   return (
-    <form method="post" noValidate onSubmit={onSubmit} aria-busy={busy || undefined} className="grid grid-cols-1 gap-5">
+    <form method="post" noValidate onSubmit={onSubmit} aria-busy={busy || undefined} className="grid grid-cols-1 gap-4">
       {failure && (
         <Banner tone="danger" title={SIGN_IN_MESSAGES[failure]}>
-          {failure === 'invalid' ? 'ตรวจอีเมลและรหัสผ่านแล้วลองใหม่' : undefined}
+          {failure === 'invalid' ? 'ตรวจแล้วลองอีกครั้ง' : undefined}
         </Banner>
       )}
 
@@ -143,11 +147,9 @@ export function LoginForm() {
 
       <Checkbox label="จดจำอีเมล" checked={remember} onChange={setRemember} />
 
-      <Button type="submit" size="lg" fullWidth disabled={!online || !ready} isLoading={busy} loadingText="กำลังเข้าสู่ระบบ…">
-        {online ? 'เข้าสู่ระบบ' : 'ไม่มีอินเทอร์เน็ต'}
+      <Button type="submit" size="lg" fullWidth disabled={!online || !ready} isLoading={busy} loadingText="กำลังเข้าสู่ระบบ">
+        {online ? 'เข้าสู่ระบบ' : 'รอเชื่อมต่อ'}
       </Button>
-
-      <p className="text-center text-caption text-text-tertiary">ลืมรหัสผ่าน? ติดต่อผู้ดูแลร้านเพื่อตั้งรหัสผ่านใหม่</p>
     </form>
   )
 }

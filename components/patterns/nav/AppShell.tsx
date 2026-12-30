@@ -4,18 +4,18 @@ import { BottomNav } from './BottomNav'
 import { IdlePrefetch } from './IdlePrefetch'
 import { SideNav } from './SideNav'
 
-// screen-specifications.md §0 — frame of every signed-in page: skip link, status bar,
-// BottomNav (< 1024px) or SideNav (≥ 1024px), and <main id="main">.
+// Frame of every signed-in page: skip link, status bar, BottomNav (< 1000px) or SideNav
+// (≥ 1000px), and <main id="main">. A page fills main from edge to edge: its PageHeader draws
+// the shop across the whole width and its PageBody keeps the content inside the margins.
 
 export interface AppShellProps {
   children: ReactNode
-  email: string
   /** Dialogs opened by URL (?logout=1 …); passed in because they belong to features */
   dialogs?: ReactNode
   badges?: Partial<Record<string, number>>
 }
 
-export function AppShell({ children, email, dialogs, badges }: AppShellProps) {
+export function AppShell({ children, dialogs, badges }: AppShellProps) {
   return (
     <>
       <a
@@ -25,18 +25,17 @@ export function AppShell({ children, email, dialogs, badges }: AppShellProps) {
         ข้ามไปเนื้อหา
       </a>
       {/* overflow-x-clip: nothing wider than the screen can make the whole page slide sideways */}
-      <div className="min-h-dvh overflow-x-clip text-text lg:pl-(--size-sidebar)">
+      <div className="flex min-h-dvh flex-col overflow-x-clip text-text lg:pl-(--size-sidebar)">
+        {/* iPhone: the page goes up behind the clock; keep green there so it can be read */}
+        <div aria-hidden="true" className="sticky top-0 z-30 h-[env(safe-area-inset-top,0px)] bg-wall md:bg-shop-roof" />
         <StatusBar />
-        <main
-          id="main"
-          tabIndex={-1}
-          className="mx-auto w-full max-w-(--size-content-max) px-(--page-gutter) pb-[calc(var(--size-nav-bottom)+1rem)] outline-none lg:pb-8"
-        >
+        {/* A page marked data-fill is as tall as the window has room for */}
+        <main id="main" tabIndex={-1} className="flex-1 pb-(--size-nav-bottom) outline-none has-[[data-fill]]:grid has-[[data-fill]]:grid-cols-1 lg:pb-0">
           {children}
         </main>
       </div>
       <Suspense fallback={null}>
-        <SideNav email={email} badges={badges} />
+        <SideNav badges={badges} />
       </Suspense>
       <BottomNav badges={badges} />
       <IdlePrefetch />

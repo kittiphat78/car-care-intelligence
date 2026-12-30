@@ -1,58 +1,59 @@
 'use client'
 
-import { memo, useCallback, useDeferredValue, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useCallback, useDeferredValue, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { usePathname, useSearchParams } from 'next/navigation'
 import { keptPeriod, loadHistoryPeriod, type PeriodData } from '../shared'
-import { historyKey, seed, type ServerData } from '@/lib/data-store'
+import { historyKey, seed, upToDate, type ServerData } from '@/lib/data-store'
 import { useOutbox, useReloadWhenSent, withOutboxExpenses, withOutboxIncome, type OutboxSnapshot } from '@/features/records/outbox'
-import { pushUrl, replaceUrl } from '@/lib/url-state'
+import { liveUrlWith, pushUrl, replaceUrl } from '@/lib/url-state'
+import { guardLeaving } from '@/lib/leave-guard'
 import { cn } from '@/lib/cn'
 import { useKeepEarlyTyping } from '@/lib/use-early-typing'
-import { bangkokParts, formatBangkok } from '@/lib/time/bangkok'
+import { useMediaQuery } from '@/lib/use-media-query'
+import { bangkokParts } from '@/lib/time/bangkok'
 import { toUserMessage } from '@/lib/errors'
 import { reportAppError } from '@/lib/observability'
-import type { Result } from '@/lib/result'
-import { Badge } from '@/components/ui/Badge'
-import { Banner } from '@/components/ui/Banner'
 import { Button } from '@/components/ui/Button'
-import { Card } from '@/components/ui/Card'
-import { ChoiceGroup } from '@/components/ui/ChoiceGroup'
-import { Skeleton, SkeletonGroup, SkeletonRow } from '@/components/ui/Skeleton'
+import { formatBaht } from '@/components/ui/CountUp'
+import { SkeletonGroup, SkeletonRow } from '@/components/ui/Skeleton'
 import { Tabs, tabId, tabPanelId } from '@/components/ui/Tabs'
-import { TextInput } from '@/components/ui/TextInput'
-import { EmptyState } from '@/components/patterns/EmptyState'
-import { FormField, describedBy } from '@/components/patterns/FormField'
-import { MonthYearPicker, SearchField, thaiDate } from '@/components/patterns/fields'
+import { ErrorState } from '@/components/patterns/EmptyState'
+import { dayName } from '@/features/dashboard/logic'
 import { EditRecordDialog } from '@/features/records/components/EditRecordDialog'
-import { ExpenseRow, IncomeRow } from '@/features/records/components/RecordRow'
+import { DiscardQuestion } from '@/features/records/components/edit/EditParts'
+import type { EditTarget } from '@/features/records/editor'
 import { useEditParam } from '@/features/records/useEditParam'
-import { DEFAULT_CUSTOMER_NAME, type Expense, type Record as AppRecord } from '@/types'
-import { useMediaQuery, TABLE_SCREEN } from '@/lib/use-media-query'
+import type { Expense, Record as AppRecord } from '@/types'
 import {
   activeFilterCount,
-  dateRangeError,
-  expenseSummary,
+  customerShares,
   filterExpenses,
   filterIncome,
   filtersQuery,
   groupByDay,
-  incomeSummary,
   filterParams,
-  firstRows,
   groupsTotal,
+  movedTo,
+  panelFilterCount,
   parseFilters,
-  periodDays,
-  periodLabel,
-  ROWS_STEP,
+  periodChoices,
   type DayGroup,
   type HistoryFilters,
+  type PeriodView,
 } from '../logic'
 import { ExportDialog } from './ExportDialog'
+import { HistoryFrame } from './HistoryFrame'
+import { ExportButton, FilterPanel, SearchTools } from './HistoryTools'
+import { MonthSelect } from './MonthSelect'
+import { PeriodPane } from './PeriodPane'
+import { PeriodTotal } from './PeriodTotal'
+import { RecordDetail } from './RecordDetail'
+import { BESIDE, Elsewhere, NothingFound, RecordList } from './RecordList'
 
 // screen-specifications.md §5 — /history. Everything that changes the view is in the URL,
-// changed in the browser only (lib/url-state.ts) so a filter or tab shows at once.
+// changed in the browser only (lib/url-state.ts) so a filter or tab shows at once. This file
+// keeps the data and the choices; HistoryFrame draws the page and says what goes where.
 
-const baht = (n: number) => `฿${n.toLocaleString('en-US')}`
 const SEARCH_DELAY_MS = 250
 const EARLIEST_YEAR = 2023
 
@@ -78,19 +79,20 @@ export function HistoryScreen({ initial = null }: { initial?: ServerData<PeriodD
   const searchParams = useSearchParams()
   const filterKey = filterParams(searchParams)
   const filters = useMemo(() => parseFilters(new URLSearchParams(filterKey)), [filterKey])
-  const thisYear = bangkokParts().year
-  const years = useMemo(() => Array.from({ length: thisYear - EARLIEST_YEAR + 1 }, (_, i) => thisYear - i), [thisYear])
+  const view: PeriodView = searchParams.get('view') === 'cust' ? 'cust' : 'cal'
+  const now = bangkokParts()
 
   // ── URL ──
   const setFilters = useCallback(
     (patch: Partial<HistoryFilters>) => {
-      const next = { ...filters, ...patch }
+      // One day is chosen among the rows of the moment: anything else that changes shows them all
+      const next = { ...filters, ...patch, day: patch.day ?? '' }
       const params = new URLSearchParams(filtersQuery(next))
-      // Keep dialogs that are open (edit/export), read from the address as it is now: the
+      // Keep the view and dialogs that are open (edit/export), read from the address as it is now: the
       // search is written after a typing pause, and a dialog opened in that pause is not in
       // the params of the last render (it closed again on slow phones, lib/url-state.ts)
       const live = new URLSearchParams(window.location.search)
-      for (const key of ['edit', 'export']) {
+      for (const key of ['view', 'edit', 'export']) {
         const value = live.get(key)
         if (value !== null) params.set(key, value)
       }
@@ -99,6 +101,26 @@ export function HistoryScreen({ initial = null }: { initial?: ServerData<PeriodD
     },
     [filters, pathname],
   )
+  const setView = useCallback((next: PeriodView) => replaceUrl(liveUrlWith({ view: next === 'cust' ? next : null })), [])
+  // A row changed in the card beside the list and not saved yet: ask before it is closed
+  const unsaved = useRef(false)
+  const [leaving, setLeaving] = useState<{ go: () => void } | null>(null)
+  const setUnsaved = useCallback((dirty: boolean) => {
+    unsaved.current = dirty
+  }, [])
+  const leave = useCallback((go: () => void) => {
+    if (unsaved.current) setLeaving({ go })
+    else go()
+  }, [])
+  useEffect(
+    () =>
+      guardLeaving((go) => {
+        if (unsaved.current) setLeaving({ go })
+        return unsaved.current
+      }),
+    [],
+  )
+  const goTo = (period: Pick<HistoryFilters, 'year' | 'month'>) => leave(() => setFilters(movedTo(filters, period)))
 
   // Search: type freely, update the URL after a short pause (UF-HIST-01)
   const [query, setQuery] = useState(filters.q)
@@ -123,8 +145,10 @@ export function HistoryScreen({ initial = null }: { initial?: ServerData<PeriodD
   // after (lib/data-store.ts)
   const [shown, setShown] = useState<PeriodData | null>(() => {
     // Opened from the server: the month it loaded, kept for the next visit (3e, ADR-31)
-    const fromServer = initial && initial.value.year === filters.year && initial.value.month === filters.month ? initial.value : null
-    if (fromServer && fromServer.records.ok && fromServer.expenses.ok) seed(historyKey(fromServer.year, fromServer.month), fromServer, initial!.takenAt)
+    const key = historyKey(filters.year, filters.month)
+    const came = initial && historyKey(initial.value.year, initial.value.month) === key ? upToDate(key, initial) : null
+    const fromServer = came?.value ?? null
+    if (came && came.value.records.ok && came.value.expenses.ok) seed(key, came.value, came.takenAt)
     return keptPeriod(filters.year, filters.month) ?? keptPeriod(filters.year, 0) ?? fromServer
   })
   const [year, setYear] = useState<PeriodData | null>(() => keptPeriod(filters.year, 0) ?? null)
@@ -201,12 +225,17 @@ export function HistoryScreen({ initial = null }: { initial?: ServerData<PeriodD
     }
   }
 
-  const filterCount = activeFilterCount(filters)
-  const clearFilters = () => {
-    setQuery('')
-    lastPushed.current = ''
-    setFilters({ q: '', from: '', to: '', job: 'all' })
+  const search = (q: string) => {
+    setQuery(q)
+    lastPushed.current = q
   }
+  const clearSearch = () => {
+    search('')
+    setFilters({ q: '' })
+  }
+  const clearPanel = () => setFilters({ from: '', to: '', job: 'all' })
+  const panelId = useId()
+  const [panelOpen, setPanelOpen] = useState(panelFilterCount(filters) > 0)
 
   // ── The list ──
   // A month of rows (a year with "ทั้งปี") is the slow part of a tap: the tab, the filters
@@ -217,511 +246,237 @@ export function HistoryScreen({ initial = null }: { initial?: ServerData<PeriodD
   const listData = useDeferredValue(current, null)
   const listStale = !loading && (listFilters !== filters || listData !== current)
   const listRecords = useMemo(() => (listData?.records.ok ? listData.records.data : []), [listData])
-  const incomeGroups = useMemo(() => groupByDay(filterIncome(listRecords, listFilters)), [listRecords, listFilters])
-  const expenseGroups = useMemo(
-    () => groupByDay(filterExpenses(listData?.expenses.ok ? listData.expenses.data : [], listFilters)),
-    [listData, listFilters],
+  const income = listFilters.tab === 'income'
+  const found: ReadonlyArray<DayGroup<AppRecord | Expense>> = useMemo(
+    () => (income ? groupByDay(filterIncome(listRecords, listFilters)) : groupByDay(filterExpenses(listData?.expenses.ok ? listData.expenses.data : [], listFilters))),
+    [income, listRecords, listData, listFilters],
   )
-  const listFiltered = activeFilterCount(listFilters) > 0
-  const found = useMemo(() => groupsTotal<AppRecord | Expense>(listFilters.tab === 'income' ? incomeGroups : expenseGroups), [listFilters.tab, incomeGroups, expenseGroups])
+  // The day chosen in the calendar; the calendar itself keeps showing the others
+  const groups = useMemo(() => (listFilters.day ? found.filter((g) => g.day === listFilters.day) : found), [found, listFilters.day])
+  const counted = useMemo(() => groupsTotal(groups), [groups])
+  // What the search would find in the rest of the year; not known until the year is here
+  const elsewhere = useMemo(() => {
+    if (!listFilters.q || listFilters.month === 0) return null
+    const all = income ? fullYear?.records : fullYear?.expenses
+    if (!all?.ok) return null
+    const wide = { ...listFilters, month: 0 }
+    const count = income ? filterIncome(all.data as AppRecord[], wide).length : filterExpenses(all.data as Expense[], wide).length
+    return count - groupsTotal(found).count
+  }, [income, listFilters, fullYear, found])
   // The list starts again from the top for other filters (a new key), not when a row is saved
   const listKey = JSON.stringify(listFilters)
-  // Handlers that keep their identity, so the memoised list skips the urgent render
-  const latest = useRef({ clear: clearFilters, open: edit.open })
+
+  // Whose cars the income of the whole period came from, whatever is searched for
+  const customers = useMemo(() => (current?.records.ok ? customerShares(records, filters.month) : null), [current, records, filters.month])
+  const latestDated = useMemo(() => {
+    if (yearView?.year !== now.year) return 0
+    const newest = [yearView.records, yearView.expenses].map((side) => (side.ok && side.data[0] ? bangkokParts(side.data[0].created_at).month : 0))
+    return Math.max(...newest)
+  }, [yearView, now.year])
+
+  // ── One row ──
+  // Beside the list where there is room, in the edit sheet on phones. Kept by id: a deleted
+  // row, or one of another tab or month, closes by itself
+  const beside = useMediaQuery(BESIDE)
+  const [picked, setPicked] = useState<{ kind: EditTarget['kind']; id: string; byKey: boolean } | null>(null)
+  const pickedRow = useMemo((): EditTarget | null => {
+    if (!picked || picked.kind !== filters.tab) return null
+    if (picked.kind === 'income') {
+      const row = records.find((r) => r.id === picked.id)
+      return row ? { kind: 'income', row } : null
+    }
+    const row = expenses.find((e) => e.id === picked.id)
+    return row ? { kind: 'expense', row } : null
+  }, [picked, filters.tab, records, expenses])
+  const opener = useRef<HTMLElement | null>(null)
+  const closeRow = useCallback(
+    () =>
+      leave(() => {
+        setPicked(null)
+        if (opener.current?.isConnected) opener.current.focus({ preventScroll: true })
+        opener.current = null
+      }),
+    [leave],
+  )
+  const openRow = (id: string) => {
+    if (!beside) return edit.open(filters.tab, id)
+    const from = document.activeElement
+    const byKey = !!from?.matches(':focus-visible')
+    leave(() => {
+      if (pickedRow?.row.id === id) return setPicked(null)
+      opener.current = from instanceof HTMLElement ? from : null
+      setPicked({ kind: filters.tab, id, byKey })
+    })
+  }
+  // A handler that keeps its identity, so the memoised list skips the urgent render
+  const latestOpen = useRef(openRow)
   useEffect(() => {
-    latest.current = { clear: clearFilters, open: edit.open }
+    latestOpen.current = openRow
   })
-  const clearFromList = useCallback(() => latest.current.clear(), [])
-  const openIncome = useCallback((id: string) => latest.current.open('income', id), [])
-  const openExpense = useCallback((id: string) => latest.current.open('expense', id), [])
-  const now = bangkokParts()
-  const exportDefault = { year: filters.year, month: filters.month === 0 ? (filters.year === now.year ? now.month : 12) : filters.month }
+  const openFromList = useCallback((id: string) => latestOpen.current(id), [])
+  // Not under the edit sheet, which opens here only for an edit that failed ("แก้อีกครั้ง") or a link
+  const rowOpen = beside && pickedRow !== null && !edit.target
+  useEffect(() => {
+    if (!rowOpen) return
+    const onKey = (e: KeyboardEvent) => {
+      // Escape in the search empties it, in a dialog it closes the dialog
+      const inSearch = e.target instanceof HTMLInputElement && !e.target.closest('[data-edit-card]')
+      if (e.key !== 'Escape' || e.defaultPrevented || inSearch || document.querySelector('dialog[open]')) return
+      // Used up: or the same press would close the question it may open
+      e.preventDefault()
+      closeRow()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [rowOpen, closeRow])
 
-  // grid-cols-1 = minmax(0, 1fr): nothing inside (e.g. an Android <select>, which is as
-  // wide as its longest option) can make the column wider than the screen
-  return (
-    <div ref={rootRef} className="grid grid-cols-1 gap-4 pb-4">
-      {/* Export sits by the title (it was under the summary, pushing the list down on phones,
-          Phase A M4); on wider screens it follows the period picker */}
-      <header className="flex flex-wrap items-end gap-3 pt-6">
-        <h1 className="mr-auto text-title text-text">ประวัติ</h1>
-        <Button variant="secondary" leadingIcon="download" onClick={() => toggleExport(true)} className="sm:order-last">
-          ส่งออก Excel
-        </Button>
-        <div className="w-full sm:w-auto sm:min-w-72">
-          <MonthYearPicker
-            id="history-period"
-            label="ช่วงเวลา"
-            month={filters.month}
-            year={filters.year}
-            years={years}
-            allowWholeYear
-            onChange={({ month, year }) => setFilters({ month, year })}
-          />
-        </div>
-      </header>
+  const months = periodChoices(now, EARLIEST_YEAR, filters, latestDated)
+  const ready = !loading && listData !== null
+  const panelCount = panelFilterCount(filters)
+  const narrowed = activeFilterCount(listFilters) > 0
 
-      <Tabs
-        idBase="history"
-        label="ประเภทรายการ"
-        value={filters.tab}
-        onChange={(tab) => setFilters({ tab, job: 'all' })}
-        tabs={[
-          { value: 'income', label: 'รายรับ' },
-          { value: 'expense', label: 'รายจ่าย' },
-        ]}
-      />
-
-      <section id={tabPanelId('history', filters.tab)} role="tabpanel" aria-labelledby={tabId('history', filters.tab)} className="grid grid-cols-1 gap-4">
-        <PeriodSummary filters={filters} records={current?.records} expenses={current?.expenses} />
-
-        <FilterPanel filters={filters} query={query} onQuery={setQuery} onChange={setFilters} count={filterCount} onClear={clearFilters} />
-
-        {failed && (
-          <Banner tone="danger" title="โหลดประวัติไม่สำเร็จ" action={<Button variant="ghost" onClick={reload}>ลองอีกครั้ง</Button>}>
-            {toUserMessage(failed.error)}
-          </Banner>
-        )}
-
-        {/* How much the search and filters found: the summary above stays the whole period's (QA DEF-08) */}
-        {!loading && !failed && listFiltered && found.count > 0 && (
-          <p role="status" className="text-body text-text-secondary tabular-nums">
-            พบ {found.count} รายการ · รวม <span className={cn('font-bold', listFilters.tab === 'income' ? 'text-income' : 'text-expense')}>{baht(found.total)}</span>
-          </p>
-        )}
-
-        {loading || listData === null ? (
-          <Card>
-            <SkeletonGroup>
-              {Array.from({ length: 6 }, (_, i) => (
-                <SkeletonRow key={i} />
-              ))}
-            </SkeletonGroup>
-          </Card>
-        ) : failed ? null : (
-          // inert while it catches up: a tap on a row of the other tab must not open it
-          <div aria-busy={listStale || undefined} inert={listStale || undefined} className={cn('transition-opacity duration-150', listStale && 'opacity-60')}>
-            {listFilters.tab === 'income' ? (
-              <RecordList
-                key={listKey}
-                groups={incomeGroups}
-                kind="income"
-                empty={listRecords.length === 0 || incomeGroups.length === 0}
-                filtered={listFiltered}
-                filters={listFilters}
-                onClear={clearFromList}
-                onOpen={openIncome}
-              />
-            ) : (
-              <RecordList
-                key={listKey}
-                groups={expenseGroups}
-                kind="expense"
-                empty={expenseGroups.length === 0}
-                filtered={listFiltered}
-                filters={listFilters}
-                onClear={clearFromList}
-                onOpen={openExpense}
-              />
+  let list
+  if (failed) list = <ErrorState title="โหลดประวัติไม่สำเร็จ" message={toUserMessage(failed.error)} onRetry={reload} className="py-10" />
+  else if (!ready)
+    list = (
+      <SkeletonGroup label="กำลังโหลดประวัติ" className="divide-y divide-border px-(--page-gutter) md:px-5">
+        {Array.from({ length: 6 }, (_, i) => (
+          <SkeletonRow key={i} />
+        ))}
+      </SkeletonGroup>
+    )
+  else
+    list = (
+      <>
+        {/* How much the search and the filters found: the total above stays the whole period's
+            (QA DEF-08). Read aloud when it changes */}
+        <div className="flex flex-wrap items-center justify-between gap-x-3 px-(--page-gutter) md:px-5">
+          <div aria-live="polite">
+            {groups.length > 0 && narrowed && (
+              <p className="py-2 text-body font-semibold text-text">
+                พบ {counted.count.toLocaleString('en-US')} รายการ รวม {formatBaht(income ? counted.total : -counted.total)}
+              </p>
             )}
+            {listFilters.day && <span className="sr-only">แสดงเฉพาะ {dayName(listFilters.day)}</span>}
+          </div>
+          {groups.length > 0 && panelFilterCount(listFilters) > 0 && (
+            <Button variant="ghost" leadingIcon="x" onClick={clearPanel} className="-mr-3 ml-auto">
+              ล้างตัวกรอง
+            </Button>
+          )}
+        </div>
+        {groups.length > 0 && !!elsewhere && (
+          <div className="px-(--page-gutter) pb-3 md:px-5">
+            <Elsewhere year={listFilters.year} count={elsewhere} onYear={() => goTo({ year: filters.year, month: 0 })} />
           </div>
         )}
-      </section>
-
-      <EditRecordDialog target={edit.target} onClose={edit.close} onChanged={reload} />
-      <ExportDialog
-        open={exportOpen}
-        onClose={() => toggleExport(false)}
-        defaultMonth={exportDefault}
-        years={years}
-        loaded={fullYear?.records.ok && fullYear.expenses.ok ? { year: fullYear.year, records: fullYear.records.data, expenses: fullYear.expenses.data } : null}
-      />
-    </div>
-  )
-}
-
-// ── PeriodSummary (component-specifications.md §3.6) ────────────────────────
-
-function PeriodSummary({
-  filters,
-  records,
-  expenses,
-}: {
-  filters: HistoryFilters
-  records?: Result<AppRecord[]>
-  expenses?: Result<Expense[]>
-}) {
-  const id = useId()
-  const side = filters.tab === 'income' ? records : expenses
-  return (
-    <Card as="section" aria-labelledby={id}>
-      <div className="grid grid-cols-1 gap-3">
-        <h2 id={id} className="text-label text-text-secondary">
-          {filters.tab === 'income' ? 'รายรับรวม' : 'รายจ่ายรวม'} {periodLabel(filters)}
-        </h2>
-        {!side ? (
-          // Line for line the size of what comes, so the list below does not jump (CLS, P2)
-          <SkeletonGroup className="grid grid-cols-1 gap-3">
-            <div className="text-title-lg">
-              <Skeleton className="h-[1lh] w-48" />
-            </div>
-            {filters.tab === 'income' ? (
-              <div className={STATS}>
-                <StatSkeleton />
-                <StatSkeleton />
-              </div>
-            ) : (
-              <div className="text-caption">
-                <Skeleton className="h-[1lh] w-20" />
-              </div>
-            )}
-          </SkeletonGroup>
-        ) : !side.ok ? (
-          <p className="text-body text-text-secondary">—</p>
-        ) : filters.tab === 'income' && records?.ok ? (
-          (() => {
-            const s = incomeSummary(records.data, filters.month)
-            return (
-              <>
-                {/* The period's income as a gradient figure, like cash today on the home page (ADR-28) */}
-                <p className="w-fit text-title-lg text-gradient tabular-nums">{baht(s.total)}</p>
-                <dl className={STATS}>
-                  <Stat label="ล้างรถ" value={`${s.washCount} คัน`} sub={baht(s.washTotal)} tone="text-wash" />
-                  <Stat label="ขัดสี" value={`${s.polishCount} คัน`} sub={baht(s.polishTotal)} tone="text-polish" />
-                  {s.unpaidTotal > 0 && <Stat label="ยังค้างชำระ" value={baht(s.unpaidTotal)} tone="text-unpaid" />}
-                </dl>
-              </>
-            )
-          })()
-        ) : expenses?.ok ? (
-          (() => {
-            const s = expenseSummary(expenses.data, filters.month)
-            return (
-              <>
-                <p className="text-title-lg text-expense tabular-nums">{baht(s.total)}</p>
-                <p className="text-caption text-text-secondary">{s.count} รายการ</p>
-              </>
-            )
-          })()
-        ) : null}
-      </div>
-    </Card>
-  )
-}
-
-// Wash, polish and unpaid on one row (unpaid sat alone on a second row on phones, Phase A
-// L5); each box needs ~6rem, so they wrap only on very narrow screens or with large text
-const STATS = 'grid grid-cols-[repeat(auto-fit,minmax(min(100%,6rem),1fr))] gap-2'
-
-function StatSkeleton() {
-  return (
-    <div className="grid rounded-md border glass px-3 py-2">
-      <div className="text-caption">
-        <Skeleton className="h-[1lh] w-10" />
-      </div>
-      <div className="text-body">
-        <Skeleton className="h-[1lh] w-14" />
-      </div>
-      <div className="text-caption">
-        <Skeleton className="h-[1lh] w-16" />
-      </div>
-    </div>
-  )
-}
-
-function Stat({ label, value, sub, tone }: { label: string; value: string; sub?: string; tone: string }) {
-  return (
-    <div className="rounded-md border glass px-3 py-2">
-      <dt className="text-caption text-text-secondary">{label}</dt>
-      <dd className={cn('text-body font-bold tabular-nums', tone)}>{value}</dd>
-      {sub && <dd className="text-caption text-text-secondary tabular-nums">{sub}</dd>}
-    </div>
-  )
-}
-
-// ── FilterPanel (§3.7) ───────────────────────────────────────────────────────
-
-function FilterPanel({
-  filters,
-  query,
-  onQuery,
-  onChange,
-  count,
-  onClear,
-}: {
-  filters: HistoryFilters
-  query: string
-  onQuery: (q: string) => void
-  onChange: (patch: Partial<HistoryFilters>) => void
-  count: number
-  onClear: () => void
-}) {
-  const [open, setOpen] = useState(!!(filters.from || filters.to || (filters.job !== 'all' && filters.tab === 'income')))
-  const panelId = useId()
-  // Only days of the period shown can be found; the end not before the start (QA DEF-10)
-  const period = periodDays(filters)
-  const rangeError = dateRangeError(filters.from, filters.to)
-  return (
-    <div className="grid grid-cols-1 gap-3">
-      <div className="flex gap-2">
-        <div className="min-w-0 flex-1">
-          <SearchField
-            id="history-search"
-            label={filters.tab === 'income' ? 'ค้นหาทะเบียน ลูกค้า หรือหมายเหตุ' : 'ค้นหารายการจ่าย'}
-            placeholder={filters.tab === 'income' ? 'ทะเบียน / ลูกค้า' : 'ค้นหารายการ'}
-            value={query}
-            onChange={onQuery}
-          />
-        </div>
-        <Button variant="secondary" leadingIcon="calendar" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen((v) => !v)} className="lg:hidden">
-          ตัวกรอง{count > 0 ? ` (${count})` : ''}
-        </Button>
-      </div>
-      <div id={panelId} className={cn('grid-cols-1 gap-3 lg:grid lg:grid-cols-[1fr_1fr_auto] lg:items-end', open ? 'grid' : 'hidden')}>
-        <div className="grid grid-cols-2 gap-2 lg:col-span-2">
-          {/* The box shows the date the browser's way (often mm/dd/yyyy in ค.ศ.); the hint
-              says it in Thai (QA DEF-07) */}
-          <FormField id="history-from" label="ตั้งแต่วันที่" hint={filters.from ? thaiDate(filters.from) : undefined}>
-            <TextInput
-              id="history-from"
-              type="date"
-              min={period.first}
-              max={filters.to && !rangeError ? filters.to : period.last}
-              value={filters.from}
-              onChange={(e) => onChange({ from: e.target.value })}
-              aria-describedby={describedBy('history-from', { hint: filters.from })}
-            />
-          </FormField>
-          <FormField id="history-to" label="ถึงวันที่" hint={filters.to ? thaiDate(filters.to) : undefined} error={rangeError}>
-            <TextInput
-              id="history-to"
-              type="date"
-              min={filters.from && !rangeError ? filters.from : period.first}
-              max={period.last}
-              value={filters.to}
-              onChange={(e) => onChange({ to: e.target.value })}
-              invalid={!!rangeError}
-              aria-describedby={describedBy('history-to', { hint: filters.to, error: rangeError })}
-            />
-          </FormField>
-        </div>
-        {filters.tab === 'income' && (
-          <ChoiceGroup
-            label="ประเภทงาน"
-            value={filters.job}
-            onChange={(v) => onChange({ job: v ?? 'all' })}
-            options={[
-              { value: 'all', label: 'ทั้งหมด' },
-              { value: 'wash', label: 'ล้างรถ', tone: 'wash' },
-              { value: 'polish', label: 'ขัดสี', tone: 'polish' },
-            ]}
-          />
-        )}
-        {count > 0 && (
-          <Button variant="ghost" leadingIcon="x" onClick={onClear} className="justify-self-start">
-            ล้างตัวกรอง
+        {groups.length > 0 && listFilters.day && (
+          <Button variant="ghost" onClick={() => setFilters({ day: '' })} className="w-full md:mr-2 md:w-auto md:self-end">
+            ดูทั้งเดือน
           </Button>
         )}
-      </div>
-    </div>
-  )
-}
-
-// ── List: day groups (phones/tablets) or a table (wide screens) ─────────────
-
-const RecordList = memo(function RecordList({
-  groups,
-  kind,
-  empty,
-  filtered,
-  filters,
-  onClear,
-  onOpen,
-}: {
-  groups: DayGroup<AppRecord>[] | DayGroup<Expense>[]
-  kind: 'income' | 'expense'
-  empty: boolean
-  filtered: boolean
-  filters: HistoryFilters
-  onClear: () => void
-  onOpen: (id: string) => void
-}) {
-  const wide = useMediaQuery(TABLE_SCREEN)
-  const [limit, setLimit] = useState(ROWS_STEP)
-  if (empty || groups.length === 0) {
-    return (
-      <Card>
-        {filtered ? (
-          <EmptyState
-            icon="search"
-            title={filters.q ? `ไม่พบรายการที่ตรงกับ “${filters.q}”` : 'ไม่พบรายการที่ตรงกับตัวกรอง'}
-            action={
-              <Button variant="secondary" onClick={onClear}>
-                ล้างตัวกรอง
-              </Button>
-            }
-          />
-        ) : (
-          <EmptyState icon="history" title={`ไม่มี${kind === 'income' ? 'รายรับ' : 'รายจ่าย'}ใน${periodLabel(filters).startsWith('ปี') ? '' : 'เดือน '}${periodLabel(filters)}`} />
-        )}
-      </Card>
-    )
-  }
-
-  // A step of whole days at a time (QA DEF-14)
-  const { shown, hidden } = firstRows<AppRecord | Expense>(groups, limit)
-  const more =
-    hidden > 0 ? (
-      <Button variant="secondary" fullWidth onClick={() => setLimit((n) => n + ROWS_STEP)}>
-        แสดงเพิ่ม (เหลืออีก {hidden} รายการ)
-      </Button>
-    ) : null
-
-  // One layout only: rendering both and hiding one doubled the work of every row
-  // (optimization-log O-04)
-  if (wide)
-    return (
-      <div className="grid grid-cols-1 gap-4">
-        <DataTable groups={shown as typeof groups} kind={kind} onOpen={onOpen} />
-        {more}
-      </div>
-    )
-
-  return (
-    <div className="grid grid-cols-1 gap-4">
-      {(shown as typeof groups).map((g) => (
-        <section key={g.day} aria-label={g.label}>
-          <DayGroupHeader group={g} kind={kind} />
-          <Card className="p-2!">
-            <ul className="grid grid-cols-1 divide-y divide-border">
-              {(g.items as Array<AppRecord | Expense>).map((row) => (
-                <li key={row.id}>
-                  {kind === 'income' ? (
-                    <IncomeRow record={row as AppRecord} showAudit onOpen={(r) => onOpen(r.id)} />
-                  ) : (
-                    <ExpenseRow expense={row as Expense} showAudit onOpen={(e) => onOpen(e.id)} />
-                  )}
-                </li>
-              ))}
-            </ul>
-          </Card>
-        </section>
-      ))}
-      {more}
-    </div>
-  )
-})
-
-function DayGroupHeader({ group, kind }: { group: DayGroup<AppRecord> | DayGroup<Expense>; kind: 'income' | 'expense' }) {
-  return (
-    // The solid colour of floating glass, rounded with a light edge (ADR-28). Not blurred: a month
-    // has ~14 of these, and blurring them all added ~20 ms of blocking time to the page (G-06)
-    <h2 className="sticky top-0 z-10 -mx-2 mb-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 rounded-md border border-glass-border bg-glass-float-solid px-2 py-2">
-      <span className="text-body font-semibold text-text">{group.label}</span>
-      <span className="flex items-baseline gap-2">
-        {kind === 'income' && (
-          <span className="text-caption text-text-secondary">
-            ล้างรถ {group.washCount} · ขัดสี {group.polishCount}
-          </span>
-        )}
-        <span className={cn('text-body font-bold tabular-nums', kind === 'income' ? 'text-income' : 'text-expense')}>{baht(group.total)}</span>
-      </span>
-    </h2>
-  )
-}
-
-const time = (at: string) => formatBangkok(at, { hour: '2-digit', minute: '2-digit', hour12: false })
-const by = (email?: string) => email?.split('@')[0] ?? '—'
-
-/** component-specifications.md §2.12 — wide screens only */
-function DataTable({ groups, kind, onOpen }: { groups: DayGroup<AppRecord>[] | DayGroup<Expense>[]; kind: 'income' | 'expense'; onOpen: (id: string) => void }) {
-  const th = 'sticky top-0 bg-surface-2 px-3 py-2 text-left text-caption font-medium text-text-secondary'
-  const td = 'px-3 py-3 align-middle'
-  // overflow-x-auto, not hidden: with large text the columns can be wider than the card.
-  // It scrolls sideways instead of cutting off the edit buttons, and tabbing to one
-  // scrolls it into view (accessibility-guidelines 1.4.10 allows this for DataTable)
-  return (
-    <Card className="overflow-x-auto p-0!">
-      <table className="w-full text-body">
-        <caption className="sr-only">{kind === 'income' ? 'รายการรายรับ' : 'รายการรายจ่าย'}</caption>
-        <thead>
-          {kind === 'income' ? (
-            <tr>
-              <th scope="col" className={th}>วันที่</th>
-              <th scope="col" className={th}>เวลา</th>
-              <th scope="col" className={th}>ทะเบียน</th>
-              <th scope="col" className={th}>ประเภท</th>
-              <th scope="col" className={th}>ลูกค้า</th>
-              <th scope="col" className={th}>สถานะ</th>
-              <th scope="col" className={cn(th, 'text-right')}>ราคา</th>
-              <th scope="col" className={th}>ผู้บันทึก</th>
-              <th scope="col" className={th}><span className="sr-only">แก้ไข</span></th>
-            </tr>
+        {/* inert while it catches up: a tap on a row of the other tab must not open it */}
+        <div
+          key={listKey}
+          data-history-list=""
+          aria-busy={listStale || undefined}
+          inert={listStale || undefined}
+          className={cn('transition-opacity duration-150 md:relative md:min-h-0 md:flex-1 md:scroll-pt-12 md:overflow-auto md:overscroll-contain md:rounded-b-xl md:[scrollbar-width:thin]', listStale && 'opacity-60')}
+        >
+          {groups.length > 0 ? (
+            <RecordList kind={listFilters.tab} groups={groups as DayGroup<AppRecord>[] | DayGroup<Expense>[]} chosen={rowOpen ? pickedRow.row.id : null} onOpen={openFromList} />
           ) : (
-            <tr>
-              <th scope="col" className={th}>วันที่</th>
-              <th scope="col" className={th}>เวลา</th>
-              <th scope="col" className={th}>รายการ</th>
-              <th scope="col" className={th}>หมายเหตุ</th>
-              <th scope="col" className={cn(th, 'text-right')}>จำนวน</th>
-              <th scope="col" className={th}>ผู้บันทึก</th>
-              <th scope="col" className={th}><span className="sr-only">แก้ไข</span></th>
-            </tr>
+            <NothingFound
+              filters={listFilters}
+              filtered={panelFilterCount(listFilters) > 0}
+              elsewhere={elsewhere}
+              onYear={() => goTo({ year: filters.year, month: 0 })}
+              onClearSearch={clearSearch}
+              onClear={clearPanel}
+            />
           )}
-        </thead>
-        <tbody>
-          {groups.map((g) =>
-            (g.items as Array<AppRecord | Expense>).map((row, i) => {
-              const date = i === 0 ? g.label.split(' · ')[0] : ''
-              if (kind === 'income') {
-                const r = row as AppRecord
-                return (
-                  <tr key={r.id} className="h-13 border-t border-border hover:bg-surface-2">
-                    <td className={cn(td, 'whitespace-nowrap text-text-secondary')}>{date}</td>
-                    <td className={cn(td, 'text-text-secondary tabular-nums')}>{time(r.created_at)}</td>
-                    <td className={cn(td, 'font-semibold text-text')}>{r.plate}</td>
-                    <td className={td}>
-                      <Badge tone={r.type === 'polish' ? 'polish' : 'wash'}>{r.type === 'polish' ? 'ขัดสี' : 'ล้างรถ'}</Badge>
-                    </td>
-                    {/* Named the way the rows on phones name it, not "—" (QA DEF-15) */}
-                    <td className={cn(td, 'text-text-secondary')}>{r.customer_name || DEFAULT_CUSTOMER_NAME}</td>
-                    <td className={td}>
-                      {r.payment_status === 'unpaid' ? (
-                        <Badge tone="warning" icon="clock">ค้างชำระ</Badge>
-                      ) : (
-                        <Badge tone="success">ชำระแล้ว</Badge>
-                      )}
-                    </td>
-                    <td className={cn(td, 'text-right font-bold tabular-nums', r.payment_status === 'unpaid' ? 'text-unpaid' : 'text-text')}>{baht(r.price)}</td>
-                    <td className={cn(td, 'text-caption text-text-tertiary')}>{by(r.created_by_email)}</td>
-                    <td className={cn(td, 'text-right')}>
-                      <Button variant="ghost" size="sm" leadingIcon="pencil" onClick={() => onOpen(r.id)} aria-label={`แก้ไข ${r.plate} ${baht(r.price)}`}>
-                        แก้ไข
-                      </Button>
-                    </td>
-                  </tr>
-                )
-              }
-              const e = row as Expense
-              return (
-                <tr key={e.id} className="h-13 border-t border-border hover:bg-surface-2">
-                  <td className={cn(td, 'whitespace-nowrap text-text-secondary')}>{date}</td>
-                  <td className={cn(td, 'text-text-secondary tabular-nums')}>{time(e.created_at)}</td>
-                  <td className={cn(td, 'font-semibold text-text')}>{e.title}</td>
-                  <td className={cn(td, 'text-text-secondary')}>{e.note || '—'}</td>
-                  <td className={cn(td, 'text-right font-bold text-expense tabular-nums')}>−{baht(e.amount)}</td>
-                  <td className={cn(td, 'text-caption text-text-tertiary')}>{by(e.created_by_email)}</td>
-                  <td className={cn(td, 'text-right')}>
-                    <Button variant="ghost" size="sm" leadingIcon="pencil" onClick={() => onOpen(e.id)} aria-label={`แก้ไข ${e.title} ${baht(e.amount)}`}>
-                      แก้ไข
-                    </Button>
-                  </td>
-                </tr>
-              )
-            }),
-          )}
-        </tbody>
-      </table>
-    </Card>
+        </div>
+      </>
+    )
+
+  return (
+    <HistoryFrame
+      rootRef={rootRef}
+      alone={!!failed}
+      month={<MonthSelect value={filters} choices={months} onChange={goTo} />}
+      total={<PeriodTotal on="wall" filters={filters} records={current?.records} expenses={current?.expenses} />}
+      tools={
+        <SearchTools
+          income={filters.tab === 'income'}
+          query={query}
+          onQuery={setQuery}
+          count={panelCount}
+          open={panelOpen}
+          onToggle={() => setPanelOpen((v) => !v)}
+          panelId={panelId}
+          onExport={() => toggleExport(true)}
+        />
+      }
+      head={
+        <>
+          <div className="flex flex-wrap items-center gap-2 md:gap-x-4">
+            <PeriodTotal on="card" filters={filters} records={current?.records} expenses={current?.expenses} />
+            <Tabs
+              idBase="history"
+              label="ประเภทรายการ"
+              value={filters.tab}
+              onChange={(tab) => leave(() => setFilters({ tab, job: 'all' }))}
+              tabs={[
+                { value: 'income', label: 'รายรับ' },
+                { value: 'expense', label: 'รายจ่าย' },
+              ]}
+              className="flex-1 whitespace-nowrap max-md:[&>*]:px-1 lg:min-w-58 lg:flex-none"
+            />
+            <ExportButton onClick={() => toggleExport(true)} className="px-3! md:hidden" />
+          </div>
+          <FilterPanel id={panelId} filters={filters} open={panelOpen} onChange={setFilters} />
+        </>
+      }
+      side={
+        <PeriodPane
+          filters={filters}
+          view={view}
+          onView={setView}
+          days={ready ? found : null}
+          customers={customers}
+          quiet={filters.q !== '' || (ready && found.length === 0)}
+          onDay={(day) => setFilters({ day })}
+          onMonth={(month) => goTo({ year: filters.year, month })}
+          detail={rowOpen && <RecordDetail target={pickedRow} focus={picked?.byKey ?? false} onDirty={setUnsaved} onClose={closeRow} onChanged={reload} />}
+        />
+      }
+      list={
+        <section id={tabPanelId('history', filters.tab)} role="tabpanel" aria-labelledby={tabId('history', filters.tab)} className="md:absolute md:inset-0 md:flex md:flex-col">
+          {list}
+        </section>
+      }
+      after={
+        <>
+          <EditRecordDialog target={edit.target} onClose={edit.close} onChanged={reload} />
+          <DiscardQuestion
+            open={leaving !== null}
+            onKeep={() => setLeaving(null)}
+            onDiscard={() => {
+              unsaved.current = false
+              setLeaving(null)
+              // Once the question is gone: the page behind it cannot take the focus before
+              requestAnimationFrame(() => leaving?.go())
+            }}
+          />
+          <ExportDialog
+            open={exportOpen}
+            onClose={() => toggleExport(false)}
+            period={filters}
+            choices={months}
+            loaded={fullYear?.records.ok && fullYear.expenses.ok ? { year: fullYear.year, records: fullYear.records.data, expenses: fullYear.expenses.data } : null}
+          />
+        </>
+      }
+    />
   )
 }

@@ -3,7 +3,7 @@ import { Suspense } from 'react'
 import { CustomerDetailScreen } from '@/features/customers/components/CustomerDetailScreen'
 
 // The title stays generic: a customer's name would end up in the browser history
-export const metadata: Metadata = { title: 'ลูกค้า · คาร์แคร์' }
+export const metadata: Metadata = { title: 'ลูกค้า' }
 
 export default async function CustomerPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params

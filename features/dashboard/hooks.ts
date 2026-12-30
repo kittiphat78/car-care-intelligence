@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { reportAppError } from '@/lib/observability'
-import { DASHBOARD_KEY, load as loadShared, peek, seed, type ServerData } from '@/lib/data-store'
+import { DASHBOARD_KEY, load as loadShared, peek, seed, upToDate, type ServerData } from '@/lib/data-store'
 import { bangkokToday } from '@/lib/time/bangkok'
 import { loadUnpaidShared } from '@/features/debts/shared'
 import { loadDashboard, type DashboardData } from './api'
@@ -66,9 +66,10 @@ export function useDashboardData(initial: ServerData<ServerDashboard> | null = n
   // Opened from the server: its figures, kept for the next visit (3e). The server's copy
   // has no request start in this page's clock: 0 counts every row still on its way.
   const [kept] = useState(() => {
-    if (initial && initial.value.day === bangkokToday()) {
-      const fromServer: KeptDashboard = { ...initial.value, loadedAt: new Date(initial.takenAt), startedAt: 0 }
-      seed(DASHBOARD_KEY, fromServer, initial.takenAt)
+    const came = upToDate(DASHBOARD_KEY, initial)
+    if (came && came.value.day === bangkokToday()) {
+      const fromServer: KeptDashboard = { ...came.value, loadedAt: new Date(came.takenAt), startedAt: 0 }
+      seed(DASHBOARD_KEY, fromServer, came.takenAt)
       return keptForToday() ?? fromServer
     }
     return keptForToday()

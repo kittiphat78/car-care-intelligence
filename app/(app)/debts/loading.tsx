@@ -1,13 +1,11 @@
-import { RouteLoading, SkeletonCard } from '@/components/patterns/RouteLoading'
+import { DebtsFrame, DebtsSkeleton, SortSkeleton } from '@/features/debts/components/DebtsFrame'
+import { WallTotal } from '@/features/debts/components/WallTotal'
 
+// The page itself with plain blocks where the customers go, so nothing moves when they arrive
 export default function DebtsLoading() {
   return (
-    <RouteLoading title="ค้างชำระ" label="กำลังโหลดรายการค้างชำระ…">
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <SkeletonCard className="h-64" />
-        <SkeletonCard className="h-64" />
-        <SkeletonCard className="h-64" />
-      </div>
-    </RouteLoading>
+    <DebtsFrame loading total={<WallTotal totals={undefined} />} sort={<SortSkeleton />}>
+      <DebtsSkeleton />
+    </DebtsFrame>
   )
 }

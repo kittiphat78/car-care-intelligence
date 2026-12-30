@@ -1,7 +1,7 @@
 import { forwardRef, type InputHTMLAttributes, type ReactNode } from 'react'
 import { cn } from '@/lib/cn'
 
-// component-specifications.md §1.3 — 48px, 18px text (no iOS zoom), label from FormField.
+// 48px high with 17px text (no iOS zoom), label from FormField.
 // Prefix/suffix sit inside the border (฿, search icon, clear button).
 
 export interface TextInputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'prefix' | 'size'> {
@@ -10,30 +10,26 @@ export interface TextInputProps extends Omit<InputHTMLAttributes<HTMLInputElemen
   suffix?: ReactNode
   /** Extra classes for the <input> itself (text size, alignment) */
   inputClassName?: string
-  /** md = 48px; lg = 64px for plate and money fields */
-  size?: 'md' | 'lg'
 }
 
 export const TextInput = forwardRef<HTMLInputElement, TextInputProps>(function TextInput(
-  { invalid = false, prefix, suffix, className, inputClassName, disabled, size = 'md', ...rest },
+  { invalid = false, prefix, suffix, className, inputClassName, disabled, ...rest },
   ref,
 ) {
   return (
     <div
       data-state={invalid ? 'invalid' : undefined}
       className={cn(
-        'flex items-center gap-2 rounded-md border text-body-lg text-text',
-        size === 'md' ? 'min-h-12' : 'min-h-16',
-        // Focus: one blue 2px border with a soft halo hugging it (style preview), not a
-        // second ring with a gap, which read as two boxes on top of each other
-        'focus-within:border-2 focus-within:border-primary focus-within:px-[15px] focus-within:ring-3 focus-within:ring-primary-subtle',
-        // 2px border when invalid, with 1px less padding so the text does not move
-        invalid ? 'border-2 border-danger-text px-[15px]' : 'border-border-strong px-4',
+        'flex min-h-12 items-center gap-2 rounded-md border px-3 text-body-lg text-text',
+        // The same ring as every other control, drawn around the whole box
+        'has-[input:focus-visible]:outline-3 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-focus',
+        // A second pixel inside the border: thicker, without moving the text
+        invalid ? 'border-danger inset-ring inset-ring-danger' : 'border-border-strong',
         disabled ? 'bg-surface-2 opacity-70' : 'bg-surface',
         className,
       )}
     >
-      {prefix && <span className="shrink-0 text-text-tertiary">{prefix}</span>}
+      {prefix && <span className="shrink-0 text-text-secondary">{prefix}</span>}
       <input
         ref={ref}
         // size=1: no built-in 20-character minimum width, so the box can be as narrow

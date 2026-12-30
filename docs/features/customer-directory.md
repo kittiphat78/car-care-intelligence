@@ -204,6 +204,8 @@ create trigger customers_audit before insert or update on public.customers
 
 ## 6. หน้าจอ
 
+> ภาพด้านล่างคือแบบร่างของ v2.2.0 · หน้าตาปัจจุบัน (ADR-32) อยู่ที่ [`screen-specifications.md`](../redesign/screen-specifications.md) §6A–6C · พฤติกรรมและเหตุผลใน §6.7 ยังใช้อยู่ เว้นแต่: ยี่ห้อเป็นช่องพิมพ์ที่มีรายการให้เลือก (`Combobox`) · ลูกค้าอยู่บนเมนูล่างแล้ว ไม่ต้องผ่านเพิ่มเติม · ตั้งแต่ 700px รายละเอียดอยู่ข้างรายชื่อ
+
 ### 6.1 `/customers` (มือถือ 360)
 
 ```

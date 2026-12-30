@@ -22,12 +22,12 @@ export function normalizePhone(input: string): string {
 
 /** Why a (normalised) number cannot be saved, in Thai; null when it is fine */
 export function phoneProblem(number: string): string | null {
-  if (number === '') return 'กรุณากรอกเบอร์โทร'
+  if (number === '') return 'ใส่เบอร์โทร'
   if (!/^\d+$/.test(number)) return 'เบอร์โทรใส่ได้เฉพาะตัวเลข'
   if (!number.startsWith('0')) return 'เบอร์โทรต้องขึ้นต้นด้วย 0'
   if (PHONE_PATTERN.test(number)) return null
   if (/^0[689]/.test(number)) return 'เบอร์มือถือต้องมี 10 หลัก เช่น 081-234-5678'
-  if (/^0[2-57]/.test(number)) return 'เบอร์บ้าน/ร้านต้องมี 9 หลัก เช่น 053-123-456'
+  if (/^0[2-57]/.test(number)) return 'เบอร์บ้านหรือร้านต้องมี 9 หลัก เช่น 053-123-456'
   return 'เบอร์โทรไม่ถูกต้อง เช่น 081-234-5678'
 }
 
@@ -101,15 +101,9 @@ export function vehicleMake(v: Pick<CustomerVehicle, 'brand' | 'model'>): string
   return [brandName(v.brand), v.model].filter(Boolean).join(' ')
 }
 
-/** "รถกระบะ · TOYOTA Vios · ขาว" */
+/** "รถกระบะ TOYOTA Vios ขาว" */
 export function vehicleDetails(v: Pick<CustomerVehicle, 'car_type' | 'brand' | 'model' | 'color'>): string {
-  return [carTypeName(v.car_type), vehicleMake(v), v.color].filter(Boolean).join(' · ')
-}
-
-/** The first vehicle ("1กข 1234", "TOYOTA Vios") and how many more ("+2 คัน") */
-export function vehicleSummary(customer: Pick<Customer, 'customer_vehicles'>): { first: string | null; make: string; more: number } {
-  const vehicles = sortedVehicles(customer)
-  return { first: vehicles[0]?.plate ?? null, make: vehicles[0] ? vehicleMake(vehicles[0]) : '', more: Math.max(0, vehicles.length - 1) }
+  return [carTypeName(v.car_type), vehicleMake(v), v.color].filter(Boolean).join(' ')
 }
 
 // ── Search ───────────────────────────────────────────────────────────────────
@@ -187,6 +181,20 @@ export function searchCustomers(customers: readonly Customer[], query: string): 
   }
 
   return results.sort((a, b) => b.score - a.score || byName(a.customer, b.customer)).map(({ customer, match }) => ({ customer, match }))
+}
+
+/** The number a search is about: the one that matched, else the main one */
+export function phoneFor(customer: Customer, match: SearchMatch | null): CustomerPhone | null {
+  const found = match?.field === 'phone' ? sortedPhones(customer).find((p) => formatPhone(p.number) === match.value) : undefined
+  return found ?? primaryPhone(customer)
+}
+
+/** The cars as they were entered, but the one a search matched first */
+export function vehiclesFor(customer: Customer, match: SearchMatch | null): CustomerVehicle[] {
+  const vehicles = sortedVehicles(customer)
+  if (match?.field !== 'plate') return vehicles
+  const isFound = (v: CustomerVehicle) => v.plate === match.value
+  return [...vehicles.filter(isFound), ...vehicles.filter((v) => !isFound(v))]
 }
 
 // ── Duplicates across customers (warnings and the "move" offer) ──────────────

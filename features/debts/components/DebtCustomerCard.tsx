@@ -1,126 +1,186 @@
 'use client'
 
-import { useId, useState, type ReactNode } from 'react'
-import { cn } from '@/lib/cn'
-import { formatBangkok } from '@/lib/time/bangkok'
-import { Badge } from '@/components/ui/Badge'
+import { useId, useMemo, type KeyboardEvent } from 'react'
 import { Button } from '@/components/ui/Button'
-import { Card } from '@/components/ui/Card'
+import { CountUp } from '@/components/ui/CountUp'
 import { Icon } from '@/components/ui/Icon'
+import { DebtContact } from '@/features/customers/components/DebtContact'
+import { formatPhone, matchDebtGroup, primaryPhone } from '@/features/customers/logic'
+import type { Customer } from '@/features/customers/types'
+import { cn } from '@/lib/cn'
+import { useHydrated } from '@/lib/use-hydrated'
 import type { Record as AppRecord } from '@/types'
-import { daysOwed, type DebtGroup } from '../logic'
+import { UNNAMED_KEY, debtLabel, type DebtGroup } from '../logic'
+import { DebtCars } from './DebtCars'
+import { CUSTOMER, DETAIL } from './DebtsFrame'
 
-// component-specifications.md §3.8
+// One customer who owes: the name with how much and for how long, what to do about it (the
+// bill first), and the cars. On phones and upright tablets a tap on the name unfolds the cars.
+// From 1000px the name is a line of the list, and the rest stands beside the list for the one
+// customer who is `shown` there.
 
-const FIRST_ROWS = 5
 const baht = (n: number) => `฿${n.toLocaleString('en-US')}`
 
-function DebtRow({ record, today, onOpen }: { record: AppRecord; today: string; onOpen: (r: AppRecord) => void }) {
-  const days = daysOwed(record.created_at, today)
-  const note = record.services?.[2]
-  const date = formatBangkok(record.created_at, { day: 'numeric', month: 'short' })
+/** From 14 days on bold and orange, with a clock */
+function Age({ group }: { group: DebtGroup }) {
+  const text = group.oldestDays === 0 ? 'ค้างวันนี้' : `ค้าง ${group.oldestDays} วัน`
+  if (!group.urgent) return <span>{text}</span>
   return (
-    <button
-      type="button"
-      onClick={() => onOpen(record)}
-      className="focus-ring flex w-full items-center gap-3 rounded-md px-2 py-2.5 text-left hover:bg-glass"
-    >
-      <span className="grid grid-cols-1 min-w-0 flex-1">
-        <span className="text-body font-semibold break-words text-text">{record.plate}</span>
-        <span className="truncate text-caption text-text-tertiary">
-          {date} · {days === 0 ? 'ค้างวันนี้' : <><span className="sr-only">ค้าง </span>{days} วัน</>}{note ? ` · ${note}` : ''}
-        </span>
-      </span>
-      <span className="shrink-0 text-body font-bold text-unpaid tabular-nums">{baht(record.price)}</span>
-      <span className="sr-only">แตะเพื่อแก้ไข</span>
-    </button>
+    <span className="inline-flex items-center gap-1 font-semibold text-unpaid">
+      <Icon name="clock" size="sm" />
+      {text}
+    </span>
   )
 }
 
 export interface DebtCustomerCardProps {
   group: DebtGroup
-  today: string
+  /** Its cars are unfolded under the name (below 1000px) */
+  open: boolean
+  /** It stands beside the names (from 1000px) */
+  shown: boolean
+  /** The screen has the names and the bill beside each other */
+  beside: boolean
   online: boolean
   billing: boolean
+  /** The customer directory; null while it loads or when it failed */
+  customers: readonly Customer[] | null
+  /** The directory is still on its way */
+  findingCustomers?: boolean
+  onPick: (g: DebtGroup, name: HTMLElement) => void
+  /** Up or down from this name to the next one, where the names are a list */
+  onStep: (from: HTMLElement, step: 1 | -1) => void
   onBill: (g: DebtGroup) => void
   onSettle: (g: DebtGroup) => void
   onOpenRow: (r: AppRecord) => void
-  /** How to reach the customer (call button from the customer directory), above the actions */
-  contact?: ReactNode
+  onAddCustomer: (g: DebtGroup) => void
 }
 
-export function DebtCustomerCard({ group, today, online, billing, onBill, onSettle, onOpenRow, contact }: DebtCustomerCardProps) {
+export function DebtCustomerCard({
+  group,
+  open,
+  shown,
+  beside,
+  online,
+  billing,
+  customers,
+  findingCustomers = false,
+  onPick,
+  onStep,
+  onBill,
+  onSettle,
+  onOpenRow,
+  onAddCustomer,
+}: DebtCustomerCardProps) {
   const id = useId()
-  const [expanded, setExpanded] = useState(false)
-  const rows = expanded ? group.items : group.items.slice(0, FIRST_ROWS)
-  const hidden = group.items.length - FIRST_ROWS
+  const carsId = `${id}-cars`
+  const label = debtLabel(group)
+  const unnamed = group.key === UNNAMED_KEY
+  const matches = useMemo(() => (customers ? matchDebtGroup(customers, { name: unnamed ? null : group.name, plates: group.plates }) : null), [customers, unnamed, group.name, group.plates])
+  const phone = matches?.length === 1 ? primaryPhone(matches[0]) : null
+  const unfolded = beside ? shown : open
 
-  return (
-    <Card as="article" aria-labelledby={id} className="grid grid-cols-1 content-start gap-3">
-      {/* The name is never cut (who to chase); when name and total do not fit side by side
-          (280px, large text) the total moves under the name */}
-      <header className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
-        {/* The icon in a tile of the unpaid tone, as on the home shortcuts (ADR-28) */}
-        <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-md bg-warning-subtle text-warning-text">
-          <Icon name="clock" />
-        </span>
-        <div className="min-w-[min(100%,10rem)] flex-1">
-          <h2 id={id} className="text-heading break-words text-text">
-            {group.name}
-          </h2>
-          <div className="mt-1 flex flex-wrap items-center gap-2">
-            <span className="text-caption text-text-secondary">{group.items.length} คัน</span>
-            <Badge tone={group.urgent ? 'danger' : 'warning'} icon="clock">
-              {group.urgent ? 'เร่งด่วน · ' : ''}
-              {group.oldestDays === 0 ? 'ค้างวันนี้' : `ค้างนานสุด ${group.oldestDays} วัน`}
-            </Badge>
-          </div>
-        </div>
-        <p className="shrink-0 text-title text-unpaid tabular-nums">{baht(group.total)}</p>
-      </header>
+  function onKeyDown(e: KeyboardEvent<HTMLButtonElement>) {
+    if (!beside || (e.key !== 'ArrowDown' && e.key !== 'ArrowUp')) return
+    e.preventDefault()
+    onStep(e.currentTarget, e.key === 'ArrowDown' ? 1 : -1)
+  }
 
-      <ul className="-mx-2 grid grid-cols-1 divide-y divide-border border-y border-border">
-        {rows.map((r) => (
-          <li key={r.id}>
-            <DebtRow record={r} today={today} onOpen={onOpenRow} />
-          </li>
-        ))}
-      </ul>
-      {hidden > 0 && (
-        <Button variant="ghost" size="sm" onClick={() => setExpanded((v) => !v)} aria-expanded={expanded} className="justify-self-start">
-          {expanded ? 'แสดงน้อยลง' : `ดูอีก ${hidden} คัน`}
-        </Button>
-      )}
-
-      {contact}
-
-      <div className={cn('grid grid-cols-2 gap-3')}>
-        <Button
-          variant="secondary"
-          leadingIcon="file"
-          isLoading={billing}
-          loadingText="กำลังสร้าง…"
-          onClick={() => onBill(group)}
-          aria-label={`สร้างบิล ${group.name}`}
-        >
-          สร้างบิล
-        </Button>
-        <Button
-          variant="success"
-          leadingIcon="check-circle"
-          disabled={!online}
-          onClick={() => onSettle(group)}
-          aria-label={`เคลียร์ยอด ${group.name}`}
-          aria-describedby={online ? undefined : `${id}-offline`}
-        >
-          เคลียร์ยอด
-        </Button>
-      </div>
+  const actions = (
+    <div key="actions" className="flex flex-wrap gap-2 px-(--page-gutter) pb-4 md:px-5 lg:order-1 lg:pb-5 pc-short:pb-4">
+      <Button
+        leadingIcon="receipt"
+        isLoading={billing}
+        loadingText="กำลังสร้างบิล"
+        onClick={() => onBill(group)}
+        aria-label={`สร้างบิล ${label}`}
+        className="grow-99 basis-28 px-2! md:max-w-70 md:basis-40"
+      >
+        สร้างบิล
+      </Button>
+      <Button
+        variant="secondary"
+        disabled={!online}
+        onClick={() => onSettle(group)}
+        aria-label={`เคลียร์ยอด ${label}`}
+        aria-describedby={online ? undefined : `${id}-offline`}
+        className="grow basis-24 px-2! whitespace-nowrap md:grow-0 md:basis-auto md:px-4!"
+      >
+        เคลียร์ยอด
+      </Button>
+      <DebtContact
+        name={unnamed ? null : group.name}
+        matches={matches}
+        loading={findingCustomers}
+        onAdd={() => onAddCustomer(group)}
+        // The unnamed cars may get a button only when the directory is here: on its own line on
+        // phones, so it never pushes "เคลียร์ยอด" away from under a finger (QA DEF-03)
+        className={cn('grow px-2! whitespace-nowrap md:grow-0 md:basis-auto md:px-4!', unnamed ? 'max-md:basis-full' : 'basis-24')}
+      />
       {!online && (
-        <p id={`${id}-offline`} className="text-caption text-text-tertiary">
+        <p id={`${id}-offline`} className="order-last basis-full text-caption text-text-secondary">
           เคลียร์ยอดต้องเชื่อมต่ออินเทอร์เน็ต
         </p>
       )}
-    </Card>
+    </div>
+  )
+  // On phones the one who is `shown` beside the names is not on the screen; the server cannot know
+  const hydrated = useHydrated()
+  const cars = (open || (shown && (beside || !hydrated))) && (
+    <DebtCars
+      key="cars"
+      id={carsId}
+      cars={group.items}
+      onOpen={onOpenRow}
+      className={cn('max-lg:mb-4 motion-safe:max-lg:animate-fade-in lg:order-2 lg:min-h-0', !open && 'max-lg:hidden')}
+    />
+  )
+
+  return (
+    <article aria-labelledby={id} className={CUSTOMER}>
+      <div
+        className={cn(
+          'relative flex flex-wrap items-baseline gap-x-2 gap-y-1 py-3 pr-11 pl-(--page-gutter) hover:bg-surface-2 md:rounded-xl md:pl-5 lg:min-h-19 lg:rounded-none lg:py-3.5 lg:pr-5',
+          shown && 'lg:bg-primary-subtle!',
+        )}
+      >
+        {/* The name is never cut (who to chase). With large text the amount moves under it */}
+        <h2 id={id} className="min-w-[min(100%,8rem)] flex-1 text-subheading wrap-anywhere text-text">
+          <button
+            type="button"
+            data-debt-name={group.key}
+            aria-expanded={unfolded}
+            aria-controls={unfolded ? carsId : undefined}
+            onClick={(e) => onPick(group, e.currentTarget)}
+            onKeyDown={onKeyDown}
+            // The whole head is the button; the focus ring goes around all of it
+            className="block text-left outline-none after:absolute after:inset-0 focus-visible:after:outline-3 focus-visible:after:-outline-offset-3 focus-visible:after:outline-focus"
+          >
+            {label}
+          </button>
+        </h2>{' '}
+        <p className="ml-auto shrink-0 text-heading text-text tabular-nums lg:text-subheading">{baht(group.total)}</p>{' '}
+        <p className="flex basis-full flex-wrap gap-x-4 text-body text-text-secondary">
+          <Age group={group} /> <span>{group.items.length} คัน</span>
+        </p>
+        <Icon name="chevron-down" className={cn('absolute top-3.5 right-4 transition-transform duration-200 lg:hidden', open && 'rotate-180')} />
+      </div>
+
+      <div className={cn('flex flex-col', DETAIL, !shown && 'lg:hidden')}>
+        {shown && (
+          <div className="flex shrink-0 items-start justify-between gap-4 px-5 pt-5 pb-3 max-lg:hidden pc-short:pt-4">
+            <div className="min-w-0">
+              <p className="text-heading wrap-anywhere text-text">{label}</p>
+              <p className="mt-1 flex flex-wrap gap-x-4 text-body text-text-secondary">
+                <Age group={group} /> <span>{group.items.length} คัน</span> {phone && <span className="tabular-nums">{formatPhone(phone.number)}</span>}
+              </p>
+            </div>
+            <CountUp value={group.total} className="shrink-0 text-total text-unpaid" />
+          </div>
+        )}
+        {/* Beside the names the buttons stand above the cars; the keyboard goes the same way */}
+        {beside ? [actions, cars] : [cars, actions]}
+      </div>
+    </article>
   )
 }

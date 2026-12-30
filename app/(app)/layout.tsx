@@ -24,7 +24,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const unpaidCustomers = await countUnpaidCustomers()
   return (
     <AppShell
-      email={email}
       badges={{ '/debts': unpaidCustomers }}
       dialogs={
         <Suspense fallback={null}>

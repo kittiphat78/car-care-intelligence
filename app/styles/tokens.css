@@ -1,263 +1,415 @@
-/* Design tokens — source of truth: docs/redesign/design-tokens.md
+/* Design tokens of ล้างขัด.
+ *
+ * The look is a drawn car wash: dark green wall, striped awning, concrete floor, cars
+ * parked in the yard. Green is the shop and the main button. Orange means unpaid, red is
+ * kept for errors and deleting, everything else is neutral. No gradients, glass or glows.
  *
  * Every token lives in `@theme static`, i.e. in Tailwind's `theme` layer, and is always
- * emitted. Colours are written as their final value (hex, or rgb() with alpha for the glass
- * tokens); design-tokens.md §3 lists each one with its contrast, and app/styles/__tests__/
- * tokens.test.ts checks them on every change. One flat list, with no var() chains between
- * tokens, means a token can never resolve to nothing: if an override below fails to apply,
- * the dark default still holds.
+ * emitted. Colours are written as their final value. One flat list, with no var() chains
+ * between tokens, means a token can never resolve to nothing. tokens.test.ts checks the
+ * contrast of every pair used on screen: 7:1 for main text and figures, 4.5:1 for the rest.
  *
- * The dark theme is the default; [data-theme="light"] and the breakpoint blocks override
+ * The light theme is the default; [data-theme="dark"] and the breakpoint blocks override
  * the same names. Utilities read the variable at run time (bg-surface →
  * var(--color-surface)), so switching theme needs no rebuild.
  */
 
 @theme static {
-  /* ── Surface, text, border, action (§3.1) — dark ── */
-  --color-bg: #0A0F1E;
-  --color-surface: #151C30;
-  --color-surface-2: #1C2540;
-  --color-surface-inverse: #F1F5F9;
-  --color-overlay: rgb(0 0 0 / 0.6);
-  --color-text: #F1F5F9;
-  --color-text-secondary: #C3CCDB;
-  --color-text-tertiary: #A3AFC4;
-  --color-text-inverse: #0A0F1E;
-  --color-border: #26324B;
-  --color-border-strong: #7184A3;
-  --color-action-primary: #2563EB;
-  --color-action-primary-hover: #1D4ED8;
+  /* ── Page, text, lines, main button ── */
+  --color-bg: #FFFFFF;                  /* the page on phones */
+  --color-page: #ECEEE8;                /* the page behind white cards, from 700px */
+  --color-surface: #FFFFFF;             /* cards, sheets, fields */
+  --color-surface-2: #F0F4F1;           /* quiet fill: hover, notes */
+  --color-surface-inverse: #17211B;     /* toasts */
+  --color-track: #E3EAE5;               /* behind a segmented control or a share bar */
+  --color-on-track: #46524B;
+  --color-thumb: #FFFFFF;               /* the chosen part of a segmented control */
+  --color-on-thumb: #17211B;
+  --color-overlay: rgb(0 0 0 / 0.55);
+  --color-text: #17211B;
+  --color-text-secondary: #46524B;
+  --color-text-tertiary: #5F6B64;
+  --color-text-inverse: #FFFFFF;
+  --color-border: #E0E6E1;
+  --color-border-strong: #7D8A82;
+  --color-action-primary: #14402F;
+  --color-action-primary-hover: #1C5540;
   --color-on-action-primary: #FFFFFF;
-  --color-action-primary-subtle: #1C2B57;
-  --color-text-link: #93C5FD;
-  --color-focus-ring: #93C5FD;
+  --color-action-primary-subtle: #DCEBE1;
+  --color-text-link: #14402F;
+  --color-focus-ring: #17211B;
 
-  /* ── Status & domain (§3.2) — dark ── */
-  --color-success: #047857;
-  --color-success-subtle: #0E2E24;
-  --color-success-text: #4ADE9B;
-  --color-danger: #C62828;
-  --color-danger-subtle: #3A1517;
-  --color-danger-text: #FF8A8A;
-  --color-warning: #B45309;
-  --color-warning-subtle: #3A2610;
-  --color-warning-text: #FBBF4D;
-  --color-info-subtle: #1C2B57;
-  --color-info-text: #93C5FD;
-  --color-income: #4ADE9B;
-  --color-expense: #FF8A8A;
-  --color-unpaid: #FBBF4D;
-  --color-job-wash: #4FC3F7;
-  --color-job-wash-subtle: #0E2A3A;
-  --color-job-polish: #C4A8FF;
-  --color-job-polish-subtle: #26193F;
-  --color-env-banner: #B45309;                /* amber-700 */
+  /* ── Status ── */
+  --color-danger: #A3180F;
+  --color-danger-subtle: #FBEDEB;
+  --color-danger-text: #A3180F;
+  --color-warning-subtle: #FCF0E4;
+  --color-warning-text: #8A3400;
+  --color-info-subtle: #F0F4F1;
+  --color-info-text: #17211B;
+  --color-unpaid: #983A00;
+  --color-count: #B04600;               /* number of customers who owe, on the menu */
+  --color-on-count: #FFFFFF;
+  /* Washing and polishing are told apart by icon and word, never by colour */
+  --color-job: #14402F;
+  --color-job-subtle: #DCEBE1;
+  --color-notice: #FFDF8A;              /* no internet */
+  --color-on-notice: #1D1C1A;
+  --color-env-banner: #FFFAF0;          /* test system */
+  --color-on-env-banner: #1D1C1A;
 
-  /* ── Glass (ADR-28, docs/design-system/car-care-glass/APP.md) ──
-   * glow-*: two soft lights fixed behind the page · glass: translucent card (no blur) ·
-   * glass-float: bars, menus, dialogs and toasts, the only parts with backdrop blur ·
-   * glass-float-solid: the same without blur (no support, or reduced transparency) */
-  --color-glow-a: rgb(37 99 235 / 0.28);
-  --color-glow-b: rgb(124 58 237 / 0.24);
-  --color-glass: rgb(255 255 255 / 0.06);
-  --color-glass-border: rgb(255 255 255 / 0.1);
-  --color-glass-float: rgb(15 22 41 / 0.72);
-  --color-glass-float-solid: #121A2E;
-  --color-gradient-from: #60A5FA;
-  --color-gradient-to: #C084FC;
-  --color-action-primary-edge: #60A5FA;
-  --color-live: #22C55E;
+  /* ── The shop: wall, awning, sign, yard, cars, plates ── */
+  --color-wall: #14402F;
+  --color-wall-deep: #0D2E21;
+  --color-on-wall: #FFFFFF;
+  --color-on-wall-2: #CFE0D5;
+  --color-wall-line: #8FB3A0;
+  --color-on-wall-danger: #FFB3A8;      /* what is wrong with the field above, on the wall */
+  --color-on-wall-due: #FFC08A;         /* what is still owed, on the wall */
+  --color-awning-light: #FFFAF0;
+  --color-awning-dark: #2F7A58;
+  --color-eave: #DCD7C9;
+  --color-sign: #FFFAF0;
+  --color-on-sign: #1D1C1A;
+  --color-on-sign-2: #46423A;
+  --color-floor: #D6D2C7;
+  --color-floor-shade: #BDB8AA;
+  --color-floor-line: #FFFFFF;
+  --color-on-floor: #1D1C1A;
+  --color-on-floor-2: #3A372F;
+  --color-prop: #A19B8C;
+  --color-car: #14402F;
+  --color-car-due: #BD5000;
+  --color-car-shade: #B3AD9E;
+  --color-car-glass: #F3EFE4;
+  --color-car-lamp: #FFDF8A;
+  --color-plate: #FFFFFF;
+  --color-on-plate: #17211B;
+  --color-plate-edge: #CFDAD2;
+  --color-road: #D9D5CA;
+  --color-pave: #BFB9A8;
+  --color-kerb: #FFFAF0;
+  --color-kerb-2: #2F7A58;
+  /* The same in both themes: the app icon, and cream buttons on the green wall */
+  --color-sign-green: #14402F;
+  --color-cream: #FFFAF0;
+  --color-on-cream: #14402F;
+  /* A small picture of a printed page: white paper in both themes */
+  --color-sheet: #FFFFFF;
+  --color-sheet-ink: #17211B;
+  --color-sheet-soft: #87948C;
+  --color-sheet-line: #D0D7D1;
+  --color-sheet-bar: #B5CCBD;
 
-  /* ── Typography (§4) — rem so system font scaling works; letter-spacing 0 for Thai ── */
-  --font-sans: var(--font-noto-thai), "Noto Sans Thai", system-ui, sans-serif;
-  --text-display: 2.5rem;
-  --text-display--line-height: 3rem;
+  /* ── Side menu and the page under the awning, from 700px ── */
+  --color-side: #FBFAF6;
+  --color-under: #D3D7CE;
+  --color-shop-roof: #0D2E21;
+  --color-shop-field: #1C4A37;
+  --color-front-light: #FFFAF0;
+  --color-front-light-2: #E7DDC6;
+  --color-front-dark: #2F7A58;
+  --color-front-dark-2: #226145;
+
+  /* ── The street the shop stands on: ภาพรวม from 700px, and the picture in the weather box ── */
+  --color-air: #DDE8DB;
+  --color-air-wet: #C9D0C8;
+  --color-cloud: #A5AFA6;
+  --color-rain: #66726A;
+  --color-sun: #F3C14F;
+  --color-far-1: #CBDACA;
+  --color-far-2: #B7CCB9;
+  --color-far-3: #A3BBA7;
+  --color-shop-wall: #1B5640;
+  --color-shop-in: #0A2219;
+  --color-shop-in-2: #061711;
+  --color-tank: #C4C9C2;
+  --color-tank-2: #A0A89F;
+  --color-trunk: #6D6656;
+  --color-tyre: #1C211E;
+  --color-tyre-line: #4D5550;
+  --color-post: #8A3400;                /* the sign by the road: what is owed */
+  --color-on-post: #FFFAF0;
+  --color-plate-ring: #8D8778;          /* edge of the small plates under parked cars */
+
+  /* ── Income of the month, on phones, and the bars of the charts ── */
+  --color-month: #DFEBE2;
+  --color-on-month-2: #4C5A52;
+  --color-month-line: #BFD3C6;
+  --color-month-track: #C9DCCF;
+  --color-month-bar: #6F9F87;
+  --color-bar: #B5CCBD;                 /* every bar but the chosen one */
+  /* ── Days of the calendar in ประวัติ: the more came in, the greener ── */
+  --color-heat-1: #EEF4EF;
+  --color-heat-2: #D3E4D8;
+  --color-heat-3: #B2CFBD;
+
+  /* ── Placeholder blocks on coloured parts of ภาพรวม ── */
+  --color-sk-sign: #E7DDC6;
+  --color-sk-owe: #F0D5BB;
+  --color-sk-post: #A6521F;
+  --color-sk-air: #C3D3C4;
+
+  /* ── Type — rem so the phone's text size works; letter-spacing 0 for Thai ──
+   * 13 labels · 15 text · 17 main text and fields · 20 headings and amounts · 28 / 36 / 44 figures */
+  --font-sans: var(--font-plex-thai), "IBM Plex Sans Thai Looped", "Noto Sans Thai Looped", system-ui, sans-serif;
+  --text-display: 2.75rem;
+  --text-display--line-height: 3.25rem;
   --text-display--letter-spacing: 0;
-  --text-display--font-weight: 700;
-  --text-display-lg: 3rem;
-  --text-display-lg--line-height: 3.5rem;
-  --text-display-lg--letter-spacing: 0;
-  --text-display-lg--font-weight: 700;
+  --text-display--font-weight: 600;
+  --text-total: 2.25rem;                /* the sum at the top of a white card */
+  --text-total--line-height: 2.75rem;
+  --text-total--letter-spacing: 0;
+  --text-total--font-weight: 600;
   --text-title-lg: 1.75rem;
   --text-title-lg--line-height: 2.25rem;
   --text-title-lg--letter-spacing: 0;
-  --text-title-lg--font-weight: 700;
+  --text-title-lg--font-weight: 600;
   --text-title: 1.5rem;
   --text-title--line-height: 2rem;
   --text-title--letter-spacing: 0;
-  --text-title--font-weight: 700;
+  --text-title--font-weight: 600;
   --text-heading: 1.25rem;
   --text-heading--line-height: 1.75rem;
   --text-heading--letter-spacing: 0;
   --text-heading--font-weight: 600;
-  --text-subheading: 1.125rem;
-  --text-subheading--line-height: 1.75rem;
+  --text-subheading: 1.0625rem;
+  --text-subheading--line-height: 1.5rem;
   --text-subheading--letter-spacing: 0;
   --text-subheading--font-weight: 600;
-  --text-body-lg: 1.125rem;
-  --text-body-lg--line-height: 1.75rem;
+  --text-body-lg: 1.0625rem;
+  --text-body-lg--line-height: 1.5rem;
   --text-body-lg--letter-spacing: 0;
-  --text-body: 1rem;
-  --text-body--line-height: 1.625rem;
+  --text-body: 0.9375rem;
+  --text-body--line-height: 1.40625rem;
   --text-body--letter-spacing: 0;
-  --text-label: 1rem;
-  --text-label--line-height: 1.5rem;
+  --text-label: 0.9375rem;
+  --text-label--line-height: 1.40625rem;
   --text-label--letter-spacing: 0;
-  --text-label--font-weight: 500;
-  --text-caption: 0.875rem;
-  --text-caption--line-height: 1.375rem;
+  --text-label--font-weight: 400;
+  --text-caption: 0.8125rem;
+  --text-caption--line-height: 1.1875rem;
   --text-caption--letter-spacing: 0;
-  --text-plate: 1.5rem;
-  --text-plate--line-height: 2rem;
-  --text-plate--letter-spacing: 0;
-  --text-plate--font-weight: 700;
-  --text-money-input: 1.75rem;
-  --text-money-input--line-height: 2.25rem;
+  /* 13px too, for the names in the bottom bar and the plates under parked cars: five or four
+   * stand side by side on a phone, so with large text they grow only as far as they fit */
+  --text-fit: min(0.8125rem, max(13px, 4.2vw));
+  --text-fit--line-height: min(1.1875rem, max(19px, 6.2vw));
+  --text-fit--letter-spacing: 0;
+  /* The plate, or the amount, a record starts with. With large text it stops where a whole
+   * plate still fits in the box of a phone */
+  --text-entry: min(2.5rem, max(40px, 16vw));
+  --text-entry--line-height: min(3.25rem, max(52px, 20.8vw));
+  --text-entry--letter-spacing: 0;
+  --text-entry--font-weight: 700;
+  --text-money-input: 1.5rem;
+  --text-money-input--line-height: 2rem;
   --text-money-input--letter-spacing: 0;
-  --text-money-input--font-weight: 700;
+  --text-money-input--font-weight: 600;
 
-  /* ── Radius (§7) ── */
-  --radius-sm: 10px;
-  --radius-md: 14px;
-  --radius-lg: 20px;
-  --radius-xl: 24px;
+  /* ── Radius: plates and small tiles 6, controls 10, sheets 12, cards 14 ── */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+  --radius-xl: 14px;
   --radius-full: 9999px;
 
-  /* ── Elevation (§8) — soft, wide shadows for the glass look; dark adds a faint top light ── */
-  --shadow-elevation-1: inset 0 1px 0 rgb(255 255 255 / 0.04), 0 10px 30px -16px rgb(0 0 0 / 0.7);
-  --shadow-elevation-2: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 16px 36px -14px rgb(0 0 0 / 0.75);
-  --shadow-elevation-3: 0 24px 56px -18px rgb(0 0 0 / 0.8);
+  /* ── Shadow — neutral, only for things that lie on top of something ── */
+  --shadow-elevation-1: 0 1px 2px rgb(20 24 20 / 0.1), 0 6px 16px rgb(20 24 20 / 0.08);
+  --shadow-elevation-2: 0 1px 2px rgb(20 24 20 / 0.12), 0 8px 20px rgb(20 24 20 / 0.12);
+  --shadow-elevation-3: 0 2px 6px rgb(20 24 20 / 0.12), 0 16px 40px rgb(20 24 20 / 0.2);
 
-  /* Backdrop blur of the floating glass parts only (ADR-28): ≤ 12px for low-end phones */
-  --blur-float: 12px;
-
-  /* ── Motion (§10) ── */
-  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
-  --ease-exit: cubic-bezier(0.3, 0, 1, 1);
+  /* ── Motion — starts fast, slows into place. Nothing moves by itself ── */
+  --ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
   --duration-instant: 80ms;
   --duration-fast: 150ms;
   --duration-base: 220ms;
   --duration-slow: 320ms;
 
-  /* ── Breakpoints (§12): md = 600px, lg = 1024px instead of Tailwind's 768/1024 ── */
-  --breakpoint-md: 600px;
-  --breakpoint-lg: 1024px;
-  --breakpoint-wide: 1440px;
+  /* ── Breakpoints: 640px · tablet held upright 700 · tablet on its side and notebooks 1000
+   * (side menu as icons) · 1200 (side menu with names) · 1340 and 1500 larger notebooks and
+   * desktops. In rem: with larger text set in the browser a notebook moves to the layout of a
+   * smaller screen, instead of squeezing big words into narrow columns ── */
+  --breakpoint-sm: 40rem;
+  --breakpoint-md: 43.75rem;
+  --breakpoint-lg: 62.5rem;
+  --breakpoint-xl: 75rem;
+  --breakpoint-2xl: 83.75rem;
+  --breakpoint-3xl: 93.75rem;
 
-  /* ── Spacing (§5) — Tailwind's own 4px scale covers --space-*; these are the semantic ones ── */
-  --page-gutter: 16px;
-  --card-padding: 16px;
-  --field-gap: 20px;
-  --target-gap: 8px;
+  /* ── Spacing — Tailwind's own 4px scale covers the rest; this one is the edge of the page ── */
+  --page-gutter: 20px;
 
-  /* ── Size (§6) ── */
-  --size-target-min: 44px;
-  --size-control-md: 48px;
-  --size-control-lg: 56px;
-  --size-icon-sm: 16px;
-  --size-icon-md: 20px;
-  --size-icon-lg: 24px;
-  /* 4rem, not 64px: grows with the text size; BottomNav keeps it equal to its real height */
+  /* ── Size ──
+   * 4rem, not 64px: grows with the text size; BottomNav keeps it equal to its real height */
   --size-nav-bottom: calc(4rem + env(safe-area-inset-bottom, 0px));
-  --size-sidebar: 240px;
-  --size-content-max: 720px;
-  --size-dialog-max: 480px;
+  --size-sidebar: 6.25rem;
+  --size-content-max: 45rem;
 
-  /* ── Border & focus (§9) ── */
-  --border-width: 1px;
-  --border-width-strong: 2px;
+  /* ── Focus ── */
   --focus-ring-offset: 2px;
 
-  /* ── Z-index (§11) ── */
-  --z-base: 0;
-  --z-sticky: 10;
-  --z-nav: 20;
-  --z-status: 30;
-  --z-overlay: 40;
-  --z-dialog: 50;
-  --z-toast: 60;
+  /* ── Placeholder block while loading; each surface sets its own (see Skeleton) ── */
+  --sk: #E3EAE5;
 }
 
-/* ── Medium / Expanded (§5, §6) ── */
-@media (min-width: 600px) {
+@media (min-width: 43.75rem) {
   :root {
     --page-gutter: 24px;
-    --card-padding: 20px;
   }
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 62.5rem) {
   :root {
-    --page-gutter: 32px;
-    --card-padding: 24px;
-    --size-content-max: 1200px;
+    --page-gutter: 28px;
+    --size-content-max: 75rem;
   }
 }
 
-/* ── Light theme ── */
-[data-theme="light"] {
-  --color-bg: #F3F6FD;
-  --color-surface: #FFFFFF;
-  --color-surface-2: #F1F4FB;
-  --color-surface-inverse: #0F172A;
-  --color-overlay: rgb(15 26 42 / 0.5);
-  --color-text: #0F172A;
-  --color-text-secondary: #3D4A5C;
-  --color-text-tertiary: #4F5B6D;
-  --color-text-inverse: #FFFFFF;
-  --color-border: #D5DCEB;
-  --color-border-strong: #64748B;
-  --color-action-primary: #2563EB;
-  --color-action-primary-hover: #1D4ED8;
-  --color-on-action-primary: #FFFFFF;
-  --color-action-primary-subtle: #DCE7FD;
-  --color-text-link: #1D4ED8;
-  --color-focus-ring: #1D4ED8;
-
-  --color-success: #047857;
-  --color-success-subtle: #DDF5EA;
-  --color-success-text: #05603F;
-  --color-danger: #B91C1C;
-  --color-danger-subtle: #FDE7E7;
-  --color-danger-text: #991B1B;
-  --color-warning: #B45309;
-  --color-warning-subtle: #FEF0D2;
-  --color-warning-text: #8A3B05;
-  --color-info-subtle: #DCE7FD;
-  --color-info-text: #1E40AF;
-  --color-income: #036649;
-  --color-expense: #A51A1A;
-  --color-unpaid: #9A4507;
-  --color-job-wash: #035A8A;
-  --color-job-wash-subtle: #E0F0FA;
-  --color-job-polish: #6D28D9;
-  --color-job-polish-subtle: #EFE7FD;
-  --color-env-banner: #B45309;                /* amber-700 */
-
-  /* ── Glass (ADR-28, docs/design-system/car-care-glass/APP.md) ──
-   * glow-*: two soft lights fixed behind the page · glass: translucent card (no blur) ·
-   * glass-float: bars, menus, dialogs and toasts, the only parts with backdrop blur ·
-   * glass-float-solid: the same without blur (no support, or reduced transparency) */
-  --color-glow-a: rgb(96 165 250 / 0.24);
-  --color-glow-b: rgb(167 139 250 / 0.2);
-  --color-glass: rgb(255 255 255 / 0.74);
-  --color-glass-border: rgb(255 255 255 / 0.9);
-  --color-glass-float: rgb(255 255 255 / 0.7);
-  --color-glass-float-solid: #F7F9FE;
-  --color-gradient-from: #1D4ED8;
-  --color-gradient-to: #6D28D9;
-  --color-action-primary-edge: #2563EB;
-  --color-live: #22C55E;
-
-  --shadow-elevation-1: 0 1px 2px rgb(30 41 90 / 0.06), 0 10px 30px -16px rgb(30 41 90 / 0.22);
-  --shadow-elevation-2: 0 1px 2px rgb(30 41 90 / 0.06), 0 16px 36px -14px rgb(30 41 90 / 0.28);
-  --shadow-elevation-3: 0 24px 56px -18px rgb(30 41 90 / 0.34);
-
-  color-scheme: light;
+@media (min-width: 75rem) {
+  :root {
+    --size-sidebar: 13rem;
+  }
 }
 
-/* ── Reduced motion (accessibility-guidelines.md §6) ──
- * Movement stops; colour changes stay (≤ 150ms) so state changes are still visible. */
+/* ── Dark theme: black and neutral grey, the shop stays green ── */
+[data-theme="dark"] {
+  --color-bg: #171716;
+  --color-page: #111211;
+  --color-surface: #1C1C1A;
+  --color-surface-2: #22211F;
+  --color-surface-inverse: #F5F4F1;
+  --color-track: #0D0D0C;
+  --color-on-track: #C9C6BF;
+  --color-thumb: #3A3835;
+  --color-on-thumb: #F5F4F1;
+  --color-overlay: rgb(0 0 0 / 0.65);
+  --color-text: #F5F4F1;
+  --color-text-secondary: #C9C6BF;
+  --color-text-tertiary: #A19E97;
+  --color-text-inverse: #171716;
+  --color-border: #32312E;
+  --color-border-strong: #7D7A72;
+  --color-action-primary: #CFE6D7;
+  --color-action-primary-hover: #B9D8C5;
+  --color-on-action-primary: #17211B;
+  --color-action-primary-subtle: #1F4635;
+  --color-text-link: #CFE6D7;
+  --color-focus-ring: #F5F4F1;
+
+  --color-danger: #FF9B90;
+  --color-danger-subtle: #3A1C18;
+  --color-danger-text: #FF9B90;
+  --color-warning-subtle: #33241A;
+  --color-warning-text: #FFB77D;
+  --color-info-subtle: #22211F;
+  --color-info-text: #F5F4F1;
+  --color-unpaid: #FFAB66;
+  --color-count: #B04600;
+  --color-on-count: #FFFFFF;
+  --color-job: #DFF0E5;
+  --color-job-subtle: #1F4635;
+  --color-notice: #FFDF8A;
+  --color-on-notice: #1D1C1A;
+  --color-env-banner: #FFFAF0;
+  --color-on-env-banner: #1D1C1A;
+
+  --color-wall: #123626;
+  --color-wall-deep: #0A2218;
+  --color-on-wall: #FFFFFF;
+  --color-on-wall-2: #CFE0D5;
+  --color-wall-line: #8FB3A0;
+  --color-on-wall-danger: #FFB3A8;
+  --color-on-wall-due: #FFC08A;
+  --color-awning-light: #D9D4C6;
+  --color-awning-dark: #2F7A58;
+  --color-eave: #2A2824;
+  --color-sign: #0D0D0C;
+  --color-on-sign: #F5F4F1;
+  --color-on-sign-2: #D0CCC3;
+  --color-floor: #3D3A34;
+  --color-floor-shade: #2A2824;
+  --color-floor-line: #8D887B;
+  --color-on-floor: #F5F4F1;
+  --color-on-floor-2: #DEDAD2;
+  --color-prop: #6F6A5F;
+  --color-car: #F5F4F1;
+  --color-car-due: #FFA04D;
+  --color-car-shade: #24221F;
+  --color-car-glass: #6D685D;
+  --color-car-lamp: #FFDF8A;
+  --color-plate: #0D0D0C;
+  --color-on-plate: #F5F4F1;
+  --color-plate-edge: #3A3835;
+  --color-road: #35322D;
+  --color-pave: #4A463E;
+  --color-kerb: #B9B3A3;
+  --color-kerb-2: #2B5F47;
+  --color-sign-green: #14402F;
+  --color-cream: #FFFAF0;
+  --color-on-cream: #14402F;
+  --color-sheet: #FFFFFF;
+  --color-sheet-ink: #17211B;
+  --color-sheet-soft: #87948C;
+  --color-sheet-line: #D0D7D1;
+  --color-sheet-bar: #B5CCBD;
+
+  --color-side: #161615;
+  --color-under: #0A0B0A;
+  --color-shop-roof: #0B2318;
+  --color-shop-field: #1D4030;
+  --color-front-light: #E2DCCB;
+  --color-front-light-2: #C4BCA6;
+  --color-front-dark: #2F7A58;
+  --color-front-dark-2: #235F45;
+
+  --color-air: #15211B;
+  --color-air-wet: #1B211D;
+  --color-cloud: #3A453E;
+  --color-rain: #8D9A91;
+  --color-sun: #F3C14F;
+  --color-far-1: #1B2A22;
+  --color-far-2: #21342A;
+  --color-far-3: #2B4236;
+  --color-shop-wall: #1F5540;
+  --color-shop-in: #CDB987;
+  --color-shop-in-2: #A8966A;
+  --color-tank: #5B625C;
+  --color-tank-2: #474D48;
+  --color-trunk: #6D6656;
+  --color-tyre: #1C211E;
+  --color-tyre-line: #4D5550;
+  --color-post: #FFB77D;
+  --color-on-post: #1D1C1A;
+  --color-plate-ring: #8D8778;
+
+  --color-month: #1C3529;
+  --color-on-month-2: #B4C7BB;
+  --color-month-line: #355344;
+  --color-month-track: #10211A;
+  --color-month-bar: #6B9A82;
+  --color-bar: #4C6B5A;
+  --color-heat-1: #1C2A22;
+  --color-heat-2: #24402F;
+  --color-heat-3: #2F5A43;
+
+  --color-sk-sign: #2A2824;
+  --color-sk-owe: #4A3323;
+  --color-sk-post: #E39A5E;
+  --color-sk-air: #24382D;
+
+  --shadow-elevation-1: 0 0 0 1px #2E2D2A;
+  --shadow-elevation-2: 0 0 0 1px #3A3835;
+  --shadow-elevation-3: 0 0 0 1px #3A3835, 0 16px 40px rgb(0 0 0 / 0.5);
+
+  --sk: #0D0D0C;
+
+  color-scheme: dark;
+}
+
+/* ── Reduced motion ──
+ * Movement stops; colour changes stay (≤ 150ms) so state changes are still visible. The one
+ * exception is a figure counting up to its amount: the digits change in place, and the owner
+ * asked for it on every device (components/ui/CountUp). */
 @media (prefers-reduced-motion: reduce) {
   :root {
     --duration-instant: 0ms;

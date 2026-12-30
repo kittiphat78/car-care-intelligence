@@ -35,7 +35,7 @@ export function SessionExpiredDialog() {
       // Cannot be dismissed: nothing works until the person signs in again
       onClose={() => {}}
       variant="alert"
-      title="กรุณาเข้าสู่ระบบอีกครั้ง"
+      title="เข้าสู่ระบบอีกครั้ง"
       initialFocusRef={buttonRef}
       footer={
         <Button
@@ -50,7 +50,7 @@ export function SessionExpiredDialog() {
         </Button>
       }
     >
-      <p className="text-body text-text-secondary">เซสชันหมดอายุ ข้อมูลที่กรอกไว้ยังอยู่ และจะกลับมาหลังเข้าสู่ระบบ</p>
+      <p className="text-body text-text-secondary">หมดเวลาการเข้าสู่ระบบ ข้อมูลที่กรอกไว้ยังอยู่ และจะกลับมาหลังเข้าสู่ระบบ</p>
     </Dialog>
   )
 }
