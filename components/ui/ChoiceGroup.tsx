@@ -18,6 +18,8 @@ export interface ChoiceOption<V extends string> {
   /** Second line, tile variant only */
   description?: ReactNode
   icon?: IconName
+  /** A small picture left of the text, tile variant only */
+  picture?: ReactNode
   disabled?: boolean
   /** Overrides the group's tone for this option (e.g. ล้างรถ = wash, ขัดสี = polish) */
   tone?: ChoiceTone
@@ -44,6 +46,7 @@ const ICON_TILE: Record<ChoiceTone, string> = {
 }
 
 const GRID_COLUMNS: Record<number, string> = {
+  1: 'grid grid-cols-1',
   2: 'grid grid-cols-2',
   3: 'grid grid-cols-3',
   4: 'grid grid-cols-2 md:grid-cols-4',
@@ -64,7 +67,7 @@ export interface ChoiceGroupProps<V extends string> {
   /** Without the ✓: for chips that must not move when one is chosen (the thick edge and bold text stay) */
   tick?: boolean
   /** Grid with N columns instead of wrapping */
-  columns?: 2 | 3 | 4
+  columns?: 1 | 2 | 3 | 4
   invalid?: boolean
   className?: string
 }
@@ -116,6 +119,7 @@ export function ChoiceGroup<V extends string>({
       {options.map((option, index) => {
         const checked = option.value === value
         const iconTile = variant === 'tile' && !!option.icon
+        const pictureTile = variant === 'tile' && !!option.picture
         return (
           <button
             key={option.value}
@@ -136,13 +140,16 @@ export function ChoiceGroup<V extends string>({
                 : cn(
                     'press focus-ring inline-flex items-center justify-center rounded-md border bg-surface text-text',
                     'hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50',
-                    'aria-checked:border-2 aria-checked:font-semibold',
+                    // The thick edge of a picture tile is drawn inside, so the picture stays where it is
+                    pictureTile ? 'aria-checked:inset-ring aria-checked:inset-ring-primary' : 'aria-checked:border-2 aria-checked:font-semibold',
                     invalid && !value ? 'border-2 border-danger-text' : 'border-border-strong',
                     variant === 'chip'
                       ? 'min-h-12 gap-1.5 px-3.5 text-body mouse:min-h-11'
-                      : iconTile
-                        ? 'min-h-18 justify-start gap-2.5 p-2 px-3 text-left text-body'
-                        : 'min-h-18 flex-col gap-0.5 p-2 text-body',
+                      : pictureTile
+                        ? 'min-h-20 flex-wrap justify-start! gap-x-3.5 gap-y-1 px-3.5 py-2.5 text-left text-body-lg'
+                        : iconTile
+                          ? 'min-h-18 justify-start gap-2.5 p-2 px-3 text-left text-body'
+                          : 'min-h-18 flex-col gap-0.5 p-2 text-body',
                     SELECTED[option.tone ?? tone],
                   )
             }
@@ -152,14 +159,16 @@ export function ChoiceGroup<V extends string>({
                 <Icon name={option.icon!} size="lg" />
               </span>
             )}
-            <span className={cn('grid min-w-0', iconTile ? 'justify-items-start' : 'justify-items-center')}>
-              <span className="inline-flex items-center gap-1.5">
+            {pictureTile && <span className="shrink-0">{option.picture}</span>}
+            {/* Beside a picture the text takes what is left; with large text it goes below */}
+            <span className={cn('grid min-w-0', iconTile || pictureTile ? 'justify-items-start' : 'justify-items-center', pictureTile && 'flex-[1_1_8rem]')}>
+              <span className={cn('inline-flex items-center gap-1.5', pictureTile && 'font-semibold')}>
                 {checked && tick && variant !== 'segment' && <Icon name="check" size="sm" data-testid="choice-check" />}
                 {option.icon && !iconTile && <Icon name={option.icon} size="md" />}
                 <span>{option.label}</span>
               </span>
               {variant === 'tile' && option.description && (
-                <span className={cn('text-caption font-normal', !checked && 'text-text-tertiary')}>{option.description}</span>
+                <span className={cn('font-normal', pictureTile ? 'text-body text-balance' : 'text-caption', !checked && (pictureTile ? 'text-text-secondary' : 'text-text-tertiary'))}>{option.description}</span>
               )}
             </span>
           </button>

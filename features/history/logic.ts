@@ -1,6 +1,9 @@
 import { DEFAULT_CUSTOMER_NAME, type Expense, type Record as AppRecord } from '@/types'
-import { addDays, bangkokParts, daysBetween, startOfBangkokDay, startOfWeek, toBangkokDay } from '@/lib/time/bangkok'
+import { addDays, bangkokMonthRange, bangkokParts, daysBetween, formatBangkok, startOfBangkokDay, startOfWeek, toBangkokDay } from '@/lib/time/bangkok'
 import { dayName, topCustomers, type CustomerShare, type CustomerTimePeriod } from '@/features/dashboard/logic'
+import type { ExportMode, MonthRef } from '@/lib/export/types'
+
+export type { ExportMode, MonthRef } from '@/lib/export/types'
 
 // Pure rules of /history (screen-specifications.md §5, user-flows UF-HIST-01, UF-EXP-01)
 
@@ -311,14 +314,17 @@ export const dateRangeError = (from: string, to: string): string | null =>
 
 // ── Export (UF-EXP-01) ───────────────────────────────────────────────────────
 
-export type ExportMode = 'bank' | 'internal'
-
-export interface MonthRef {
-  year: number
-  month: number
-}
-
 const index = (m: MonthRef) => m.year * 12 + m.month
+
+/** "ธ.ค. 2569": two of them share a line on a phone */
+export const shortMonth = (m: MonthRef): string => formatBangkok(bangkokMonthRange(m.year, m.month).start, { month: 'short', year: 'numeric' })
+
+/** The months the export starts with: the one on screen, or the whole year on screen as far as it goes */
+export function exportDefaults(period: MonthRef, choices: ReadonlyArray<{ year: number; months: readonly number[] }>): { from: MonthRef; to: MonthRef } {
+  if (period.month !== 0) return { from: { year: period.year, month: period.month }, to: { year: period.year, month: period.month } }
+  const last = Math.max(1, ...(choices.find((c) => c.year === period.year)?.months ?? [12]))
+  return { from: { year: period.year, month: 1 }, to: { year: period.year, month: last } }
+}
 
 export function exportRangeError(from: MonthRef, to: MonthRef): string | null {
   return index(to) < index(from) ? 'เดือนสิ้นสุดต้องไม่ก่อนเดือนเริ่มต้น' : null

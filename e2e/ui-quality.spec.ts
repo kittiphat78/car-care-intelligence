@@ -191,17 +191,17 @@ test('tables fit iPad Pro portrait and small laptops, and scroll with large text
     })
   }
 
-  // The month and year pickers share a line, and with large text take one each (not cut short)
+  // The two months of the export share a line, and with large text take one each (not cut short)
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/history?export=1')
-  const month = page.getByLabel('ตั้งแต่: เดือน')
-  const year = page.getByLabel('ตั้งแต่: ปี')
-  await expect(year).toBeVisible()
-  await animationsDone(page) // the dialog slides in
-  expect((await year.boundingBox())!.y).toBe((await month.boundingBox())!.y)
+  const from = page.getByLabel('ตั้งแต่', { exact: true })
+  const to = page.getByLabel('ถึง', { exact: true })
+  await expect(to).toBeVisible()
+  await animationsDone(page) // the dialog fades in
+  expect((await to.boundingBox())!.y).toBe((await from.boundingBox())!.y)
   await page.evaluate(() => (document.documentElement.style.fontSize = '200%'))
-  const m = (await month.boundingBox())!
-  expect((await year.boundingBox())!.y).toBeGreaterThanOrEqual(m.y + m.height)
+  const m = (await from.boundingBox())!
+  expect((await to.boundingBox())!.y).toBeGreaterThanOrEqual(m.y + m.height)
 })
 
 // Light is the default, which every other check here runs in

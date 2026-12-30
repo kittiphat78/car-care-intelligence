@@ -92,7 +92,7 @@
 | ค้างชำระ | `listUnpaid()` → จัดกลุ่มตามลูกค้าใน client · เคลียร์ยอด → RPC `settle_records(ids)` คืนจำนวนแถวและยอด | เคลียร์เฉพาะแถวที่เห็นบนจอ (ER-03) |
 | Badge ค้างชำระบนเมนู | `countUnpaidCustomers()` ฝั่ง server ใน layout (ใช้ session ของผู้ใช้ จึงผ่าน RLS) | จำกัด 5,000 แถว |
 | ประวัติ | `loadYear()` → `fetchAllPages` ทีละ 1,000 แถว + ตรวจ `count` ว่าครบ · กรอง/ค้นหาใน client | ไม่ถูกตัดที่ 1,000 แถว (ER-02) |
-| ส่งออก Excel | `loadExportRange()` → `lib/export.ts` (exceljs โหลดเมื่อกด) | ค่าที่ขึ้นต้น `= + - @` ถูกเขียนเป็นข้อความ (formula injection) |
+| ส่งออก Excel | `loadExportRange()` → `lib/export/` (`bank.ts` ฉบับธนาคาร, `internal.ts` และ `people.ts` ฉบับภายใน, `rows.ts` รายการทุกแถวและสูตร · exceljs โหลดเมื่อเปิดกล่องส่งออก) | ค่าที่ขึ้นต้น `= + - @` ถูกเขียนเป็นข้อความ (formula injection) |
 | บิล PDF | `lib/generateBill.ts` (jspdf โหลดเมื่อกด) ในเบราว์เซอร์ | ไม่มีไฟล์เก็บบน server |
 | อากาศ | `hooks/useWeather.ts` → Open-Meteo ตรงจากเบราว์เซอร์ · cache 30 นาที | พยากรณ์โหลดไม่ได้ → ไม่แสดงค่าปลอม (D-10) |
 
@@ -135,7 +135,7 @@
 
 | แผน | ที่สร้างจริง |
 |---|---|
-| `lib/supabase/browser.ts`, `features/weather`, `config/shop.ts`, `types/database.ts` (generated) | browser client ยังอยู่ที่ `lib/supabase.ts` · อากาศอยู่ `hooks/useWeather.ts` · บิล/Excel อยู่ `lib/generateBill.ts`, `lib/export.ts` · type เขียนเองใน `types/index.ts` |
+| `lib/supabase/browser.ts`, `features/weather`, `config/shop.ts`, `types/database.ts` (generated) | browser client ยังอยู่ที่ `lib/supabase.ts` · อากาศอยู่ `hooks/useWeather.ts` · บิล/Excel อยู่ `lib/generateBill.ts`, `lib/export/` และข้อมูลร้านที่พิมพ์ในทั้งสองอยู่ `lib/shop.ts` · type เขียนเองใน `types/index.ts` |
 | Realtime 1 channel ต่อ AppShell | channel อยู่ในหน้าภาพรวม และ production ยังปิด publication |
 | `debt_summary`, `period_summary` RPC | ยอดค้างและสรุปประวัติคำนวณใน client จากรายการที่โหลดครบแล้ว (`features/debts/logic.ts`, `features/history/logic.ts`) |
 | Production migration ผ่าน GitHub workflow ที่ต้องอนุมัติ | ไม่ได้สร้าง workflow · เจ้าของรัน SQL บน production เองก่อน merge (`database-migrations.md`) |

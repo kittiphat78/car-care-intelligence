@@ -81,7 +81,6 @@ export function HistoryScreen({ initial = null }: { initial?: ServerData<PeriodD
   const filters = useMemo(() => parseFilters(new URLSearchParams(filterKey)), [filterKey])
   const view: PeriodView = searchParams.get('view') === 'cust' ? 'cust' : 'cal'
   const now = bangkokParts()
-  const years = useMemo(() => Array.from({ length: now.year - EARLIEST_YEAR + 1 }, (_, i) => now.year - i), [now.year])
 
   // ── URL ──
   const setFilters = useCallback(
@@ -331,7 +330,7 @@ export function HistoryScreen({ initial = null }: { initial?: ServerData<PeriodD
     return () => window.removeEventListener('keydown', onKey)
   }, [rowOpen, closeRow])
 
-  const exportDefault = { year: filters.year, month: filters.month === 0 ? (filters.year === now.year ? now.month : 12) : filters.month }
+  const months = periodChoices(now, EARLIEST_YEAR, filters, latestDated)
   const ready = !loading && listData !== null
   const panelCount = panelFilterCount(filters)
   const narrowed = activeFilterCount(listFilters) > 0
@@ -404,7 +403,7 @@ export function HistoryScreen({ initial = null }: { initial?: ServerData<PeriodD
     <HistoryFrame
       rootRef={rootRef}
       alone={!!failed}
-      month={<MonthSelect value={filters} choices={periodChoices(now, EARLIEST_YEAR, filters, latestDated)} onChange={goTo} />}
+      month={<MonthSelect value={filters} choices={months} onChange={goTo} />}
       total={<PeriodTotal on="wall" filters={filters} records={current?.records} expenses={current?.expenses} />}
       tools={
         <SearchTools
@@ -472,8 +471,8 @@ export function HistoryScreen({ initial = null }: { initial?: ServerData<PeriodD
           <ExportDialog
             open={exportOpen}
             onClose={() => toggleExport(false)}
-            defaultMonth={exportDefault}
-            years={years}
+            period={filters}
+            choices={months}
             loaded={fullYear?.records.ok && fullYear.expenses.ok ? { year: fullYear.year, records: fullYear.records.data, expenses: fullYear.expenses.data } : null}
           />
         </>

@@ -568,15 +568,46 @@ describe('HistoryScreen', () => {
     await act(async () => {
       fireEvent.click(within(dialog).getByRole('button', { name: 'ดาวน์โหลด Excel' }))
     })
-    expect(xlsx.exportToExcel).toHaveBeenCalledWith({ records, expenses }, 'สรุปรายรับและรายจ่าย_ตุลาคม2569', 'bank')
-    expect(screen.getByRole('status')).toHaveTextContent('ส่งออก 4 รายการแล้ว')
+    const october = { year: 2026, month: 10 }
+    expect(xlsx.exportToExcel).toHaveBeenCalledWith({ records, expenses }, { mode: 'bank', from: october, to: october, fileName: 'สรุปรายรับและรายจ่าย_ตุลาคม2569' })
+    expect(screen.getByText('ส่งออก 4 รายการแล้ว')).toBeInTheDocument()
+  })
+
+  it('makes the internal file for several months, whole years included', async () => {
+    nav.search = 'm=0&export=1'
+    await renderScreen()
+    const dialog = screen.getByRole('dialog', { name: 'ส่งออก Excel' })
+    // The whole year on screen: from its first month to the newest one there is to choose
+    expect(within(dialog).getByLabelText('ตั้งแต่')).toHaveValue('2026-1')
+    expect(within(dialog).getByLabelText('ถึง')).toHaveValue('2026-10')
+    fireEvent.change(within(dialog).getByLabelText('ตั้งแต่'), { target: { value: '2025-12' } })
+    fireEvent.click(within(dialog).getByRole('radio', { name: /^ฉบับภายใน/ }))
+    api.loadExportRange.mockResolvedValueOnce({ ok: true, data: { records, expenses } })
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole('button', { name: 'ดาวน์โหลด Excel' }))
+    })
+    expect(api.loadExportRange).toHaveBeenLastCalledWith(2025, 12, 2026, 10)
+    expect(xlsx.exportToExcel).toHaveBeenLastCalledWith(expect.anything(), {
+      mode: 'internal', from: { year: 2025, month: 12 }, to: { year: 2026, month: 10 }, fileName: 'รายงานภายใน_ตั้งแต่ธันวาคม2568_ถึงตุลาคม2569',
+    })
+  })
+
+  it('says when the chosen months are empty, and has nothing to download', async () => {
+    nav.search = 'export=1'
+    await renderScreen()
+    fireEvent.change(screen.getByLabelText('ตั้งแต่'), { target: { value: '2026-1' } })
+    fireEvent.change(screen.getByLabelText('ถึง'), { target: { value: '2026-1' } })
+    expect(screen.getByRole('dialog', { name: 'ส่งออก Excel' })).toHaveTextContent('ไม่มีข้อมูลในช่วงที่เลือก')
+    expect(screen.getByRole('button', { name: 'ดาวน์โหลด Excel' })).toBeDisabled()
   })
 
   it('refuses an end month before the start month', async () => {
     nav.search = 'export=1'
     await renderScreen()
-    fireEvent.change(screen.getByLabelText('ถึง: เดือน'), { target: { value: '9' } })
+    fireEvent.change(screen.getByLabelText('ถึง'), { target: { value: '2026-9' } })
     expect(screen.getByText('เดือนสิ้นสุดต้องไม่ก่อนเดือนเริ่มต้น')).toBeInTheDocument()
+    expect(screen.getByLabelText('ถึง')).toHaveAccessibleDescription('เดือนสิ้นสุดต้องไม่ก่อนเดือนเริ่มต้น')
+    expect(screen.getByLabelText('ถึง')).toBeInvalid()
     expect(screen.getByRole('button', { name: 'ดาวน์โหลด Excel' })).toBeDisabled()
   })
 })

@@ -155,7 +155,7 @@ export function Dialog({
                   // The question's two buttons belong to its text; a form's buttons stay below a line
                   // while the fields scroll. The answer (last) is the wider one. Two answers too long
                   // for one line stand under each other
-                  variant === 'sheet' ? 'border-t border-border pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] *:basis-0' : 'flex-wrap pt-1 pb-5 *:basis-auto',
+                  variant === 'sheet' ? 'border-t border-border pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] *:basis-0' : 'flex-wrap pt-1 pb-5 *:max-w-full *:basis-auto',
                   '*:grow *:last:grow-[1.4]',
                 )}
               >
