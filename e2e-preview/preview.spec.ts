@@ -299,6 +299,8 @@ test('CUJ: export Excel, every page loads, no console errors, accessible, fits 3
     await page.goto(path)
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
     await ready(page).catch(() => {})
+    // The save buttons change colour once the page is ready; halfway there is not what a person reads
+    if (path.startsWith('/add')) await expect(page.getByRole('button', { name: 'บันทึก', exact: true })).toBeEnabled()
     // A dialog opened by the URL (?new=1) slides in; its colours are a blend until it stops
     await page
       .waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity), null, { timeout: 5000 })
