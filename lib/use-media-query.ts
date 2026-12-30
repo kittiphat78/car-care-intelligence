@@ -1,6 +1,7 @@
 'use client'
 
 import { useSyncExternalStore } from 'react'
+import { useHydrated } from './use-hydrated'
 
 /**
  * Whether a CSS media query matches, kept up to date. For parts that should exist in
@@ -21,10 +22,21 @@ export function useMediaQuery(query: string): boolean {
   )
 }
 
+/** Phones and up from there (md): the second kind has the scenery and the cards */
+export const WIDE = '(min-width: 43.75rem)'
+
 /**
- * Wide enough for a table (history, customers). From the `lg` breakpoint (1024) the side
- * nav takes 240px, which left the history table 720px for 850px of columns: the edit
- * button was cut off with no way to scroll to it (iPad Pro portrait, Phase A H4). From
- * 1280 the content is 976px wide; narrower screens get the list, like tablets.
+ * For a part drawn in two layouts, which of them to put in the page. The HTML from the server
+ * has both, since the server does not know the screen, and CSS hides one. Once React has taken
+ * over, and on every page opened by a tap, only the one on this screen is made: the other was
+ * up to half the work of opening a page on a phone.
  */
-export const TABLE_SCREEN = '(min-width: 1280px)'
+export function useLayouts(query: string): { wide: boolean; narrow: boolean } {
+  const matches = useMediaQuery(query)
+  // Tests have no matchMedia and see both, like the server
+  const known = useHydrated() && typeof window.matchMedia === 'function'
+  return { wide: !known || matches, narrow: !known || !matches }
+}
+
+/** A computer: a box may be ready to type in at once. On phones that would bring up the keyboard */
+export const hasMouse = () => typeof window.matchMedia === 'function' && window.matchMedia('(hover: hover) and (pointer: fine)').matches

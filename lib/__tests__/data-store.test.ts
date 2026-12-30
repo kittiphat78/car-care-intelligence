@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { RECENT_MS, SERVER_FRESH_MS, forget, isOk, known, load, peek, put, seed } from '@/lib/data-store'
+import { RECENT_MS, SERVER_FRESH_MS, forget, isOk, known, load, onForget, peek, put, seed, upToDate } from '@/lib/data-store'
 
 /** A request the test answers by hand */
 function deferred<T>() {
@@ -101,9 +101,35 @@ describe('data store', () => {
     expect(await load('records:a', again)).toBe('from the server')
     expect(again).not.toHaveBeenCalled()
     // A page from the router's cache, minutes old: shown, but the screen asks again
-    seed('records:b', 'old page', Date.now() - SERVER_FRESH_MS - 1)
+    const taken = Date.now()
+    const now = vi.spyOn(Date, 'now').mockReturnValue(taken + SERVER_FRESH_MS + 1)
+    seed('records:b', 'old page', taken)
+    now.mockRestore()
     expect(peek('records:b')).toBe('old page')
     expect(await load('records:b', again)).toBe('newer')
+  })
+
+  it('leaves out a page from before a save here: loaded ahead or visited, then changed (ADR-29)', () => {
+    const saved = Date.now() + 1000
+    const before = { value: 'without the new job', takenAt: saved - 1 }
+    const after = { value: 'with it', takenAt: saved }
+    const told = vi.fn()
+    const stop = onForget(told)
+    const now = vi.spyOn(Date, 'now').mockReturnValue(saved)
+    forget('records:')
+    now.mockRestore()
+    stop()
+    expect(told).toHaveBeenCalledOnce()
+
+    expect(upToDate('records:unpaid', before)).toBeNull()
+    seed('records:unpaid', before.value, before.takenAt)
+    expect(peek('records:unpaid')).toBeUndefined()
+    // The customers were not touched
+    expect(upToDate('customers:list', before)).toBe(before)
+
+    expect(upToDate('records:unpaid', after)).toBe(after)
+    seed('records:unpaid', after.value, after.takenAt)
+    expect(peek('records:unpaid')).toBe('with it')
   })
 
   it('never lets a server copy replace what the tab already has', () => {

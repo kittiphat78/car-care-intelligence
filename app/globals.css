@@ -1,9 +1,14 @@
-@import "tailwindcss";
+/* Classes are read from the code of the app only. Tailwind looks through every file by itself, and
+ * the examples in docs/ and in the tests had put gradients, blur and blue shadows into the CSS. */
+@import "tailwindcss" source(none);
+@source "../app";
+@source "../components";
+@source "../features";
+@source not "../**/__tests__";
 @import "./styles/tokens.css";
 
-/* Short utility names for semantic tokens (design-to-code-map.md §1.3), e.g. bg-primary,
- * text-link, ring-focus. `inline` makes each utility read the token itself, so the
- * value follows [data-theme] at run time. */
+/* Short utility names for semantic tokens, e.g. bg-primary, text-link, ring-focus. `inline`
+ * makes each utility read the token itself, so the value follows [data-theme] at run time. */
 @theme inline {
   --color-primary: var(--color-action-primary);
   --color-primary-hover: var(--color-action-primary-hover);
@@ -11,68 +16,90 @@
   --color-on-primary: var(--color-on-action-primary);
   --color-link: var(--color-text-link);
   --color-focus: var(--color-focus-ring);
-  --color-wash: var(--color-job-wash);
-  --color-wash-subtle: var(--color-job-wash-subtle);
-  --color-polish: var(--color-job-polish);
-  --color-polish-subtle: var(--color-job-polish-subtle);
-  --color-primary-edge: var(--color-action-primary-edge);
 }
 
-/* Motion (design-tokens.md §10). With reduced motion, components switch to fade-in. */
+/* Motion. With reduced motion, components switch to fade-in. Nothing loops. */
 @theme {
   --animate-fade-in: fade-in var(--duration-base) var(--ease-standard);
   --animate-dialog-in: dialog-in var(--duration-base) var(--ease-standard);
-  --animate-sheet-in: sheet-in var(--duration-base) var(--ease-standard);
+  --animate-sheet-in: sheet-in var(--duration-slow) var(--ease-standard);
+  --animate-side-in: side-in var(--duration-slow) var(--ease-standard);
   --animate-toast-in: toast-in var(--duration-base) var(--ease-standard);
-  --animate-shimmer: cc-shimmer 1.5s linear infinite;
+  --animate-page-in: page-in var(--duration-fast) var(--ease-standard);
+  --animate-roll-up: roll-up 700ms var(--ease-standard);
+  --animate-park: park 360ms var(--ease-standard);
 
   @keyframes fade-in {
     from { opacity: 0; }
   }
+  /* Half there from the first frame: a page opens in about 0.1 s and is read at once */
+  @keyframes page-in {
+    from { opacity: 0.5; }
+  }
   @keyframes dialog-in {
-    from { opacity: 0; transform: scale(0.98); }
+    from { opacity: 0; transform: translateY(8px); }
   }
   @keyframes sheet-in {
     from { transform: translateY(100%); }
   }
+  @keyframes side-in {
+    from { transform: translateX(100%); }
+  }
   @keyframes toast-in {
     from { opacity: 0; transform: translateY(8px); }
   }
-  @keyframes cc-shimmer {
-    0%, 100% { opacity: 1; }
-    50% { opacity: 0.55; }
+  /* The car being recorded backs into its bay */
+  @keyframes park {
+    from { opacity: 0.3; transform: translateX(56px); }
+  }
+  /* The shop's roller doors, from closed to where ShopFront puts them */
+  @keyframes roll-up {
+    from { transform: none; }
   }
 }
 
-/* Toasts sit above the save bar on pages that have one (component-specifications.md §1.9) */
+/* A page with a save bar (/add) has its own way out at the top left, and every line of a phone
+ * is for the form: the bottom nav steps aside there and is back on the next page (Phase A H3).
+ * BottomNav keeps its height on the root for the next page: this value wins over that one.
+ * Messages sit above the save bar. */
 :root:has([data-action-bar]) {
-  --toast-offset: calc(var(--size-nav-bottom) + 96px);
+  --size-nav-bottom: 0px !important;
+  --toast-offset: calc(6rem + env(safe-area-inset-bottom, 0px));
+}
+:root:has([data-action-bar]) [data-bottom-nav] {
+  display: none;
 }
 
 /* Short screen: a phone on its side, or large text (browser zoom shrinks the viewport;
  * rem follows the browser's default text size). Only below lg, where the bottom nav is. */
-@custom-variant short (@media (max-height: 31.25rem) and (width < 1024px));
+@custom-variant short (@media (max-height: 31.25rem) and (width < 62.5rem));
 
-/* On a short screen the save bar and the bottom nav took over half of it and left about
- * 130px for the form (Phase A H3). On a page with a save bar (/add) the form needs that
- * height more than the menu does, so the nav steps aside; it is back on the next page.
- * BottomNav drops its inline --size-nav-bottom while it is hidden, so this value applies. */
-@media (max-height: 31.25rem) and (width < 1024px) {
-  :root:has([data-action-bar]) {
-    --size-nav-bottom: 0px;
-  }
-  :root:has([data-action-bar]) [data-bottom-nav] {
-    display: none;
-  }
-}
+/* A low window on a computer or a tablet on its side (a small notebook with browser bars) */
+@custom-variant pc-short (@media (max-height: 40rem) and (width >= 62.5rem));
 
-/* No page scroll behind an open dialog */
+/* A computer with a mouse: controls may be 44px there. Everything a finger can touch is 48px. */
+@custom-variant mouse (@media (width >= 62.5rem) and (hover: hover) and (pointer: fine));
+
+/* No page scroll behind an open dialog. The room of the scrollbar stays (Dialog measures it),
+ * so the page does not shift sideways. Not scrollbar-gutter: pages that fit the window would
+ * end in an empty strip beside the awning. */
 html:has(dialog[open]) {
   overflow: hidden;
+  padding-right: var(--scrollbar, 0px);
 }
 
-/* Focus ring for every focusable control (component-specifications.md §0). An outline,
- * so it stays visible in forced-colors mode and on any background. */
+/* Messages sit at the bottom right on a computer. Where the rows of a page end in buttons just
+ * there, the page asks for the left side instead (data-toasts="start"). */
+@media (width >= 62.5rem) {
+  :root:has([data-toasts="start"]) [data-toast-stack] {
+    right: auto;
+    left: calc(var(--size-sidebar) + 1.5rem);
+    align-items: flex-start;
+  }
+}
+
+/* Focus ring for every focusable control. An outline, so it stays visible in forced-colors
+ * mode and on any background. */
 @utility focus-ring {
   &:focus-visible {
     outline: 3px solid var(--color-focus-ring);
@@ -80,57 +107,52 @@ html:has(dialog[open]) {
   }
 }
 
-/* Glass (ADR-28, docs/design-system/car-care-glass/APP.md §4).
- * glass: a card. Translucent with a light edge and a soft shadow, never blurred (lists hold
- * many cards, and a blur per card is slow on low-end phones).
- * glass-float: something that floats over the page (bars, menus, dialogs, toasts), the only
- * parts with a backdrop blur. Solid where blur is unsupported or the user asks for less
- * transparency, so text never sits on an unblurred see-through surface. */
-@utility glass {
-  background-color: var(--color-glass);
-  border-color: var(--color-glass-border);
-  box-shadow: var(--shadow-elevation-1);
+/* Anything placed on the green wall: white text and focus ring, dark green placeholders, and a
+ * segmented control in the wall's own colours. White boxes on it (a search field, a secondary
+ * button) keep their dark text. */
+@utility on-wall {
+  --color-focus-ring: #FFFFFF;
+  --color-track: var(--color-wall-deep);
+  --color-on-track: var(--color-on-wall-2);
+  --color-thumb: var(--color-cream);
+  --color-on-thumb: var(--color-on-cream);
+  --sk: var(--color-wall-deep);
+  background-color: var(--color-wall);
+  color: var(--color-on-wall);
 }
-@utility glass-float {
-  background-color: var(--color-glass-float-solid);
-  border-color: var(--color-glass-border);
-  @supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
-    background-color: var(--color-glass-float);
-    -webkit-backdrop-filter: blur(var(--blur-float)) saturate(140%);
-    backdrop-filter: blur(var(--blur-float)) saturate(140%);
+
+/* Corrugated iron: upright lines on the wall, 5% lighter than it */
+@utility iron {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='8'%3E%3Cpath fill='%23fff' fill-opacity='.05' d='M0 0h8v8H0z'/%3E%3C/svg%3E");
+}
+
+/* A registration plate: a hairline edge, and a thin frame just inside it (shop/Plate) */
+@utility plate-frame {
+  box-shadow: 0 0 0 1px var(--color-plate-edge), inset 0 0 0 2px var(--color-plate), inset 0 0 0 3px var(--color-on-plate);
+}
+
+/* The box a plate is typed in, drawn as the plate itself: on the green wall of a phone, and
+ * from 700px on the road */
+@utility plate-entry {
+  box-shadow: 0 0 0 3px var(--color-wall-deep), inset 0 0 0 3px var(--color-plate), inset 0 0 0 5px var(--color-on-plate);
+  @media (width >= 43.75rem) {
+    box-shadow: 0 0 0 1px var(--color-plate-ring), inset 0 0 0 3px var(--color-plate), inset 0 0 0 5px var(--color-on-plate);
   }
-  @media (prefers-reduced-transparency: reduce) {
-    background-color: var(--color-glass-float-solid);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
+  &[data-state="invalid"] {
+    box-shadow: 0 0 0 3px var(--color-on-wall-danger);
+    @media (width >= 43.75rem) {
+      box-shadow: 0 0 0 3px var(--color-danger);
+    }
   }
 }
 
-/* Gradient text for one key word or figure (ADR-28). Both ends pass 4.5:1 on the page and on
- * glass (tokens.test.ts). Plain text colour where the browser cannot clip a background to
- * text, and in forced colours (Windows high contrast), where the background is removed
- * and transparent text would vanish. */
-@utility text-gradient {
-  color: var(--color-text);
-  @supports ((-webkit-background-clip: text) or (background-clip: text)) {
-    background-image: linear-gradient(90deg, var(--color-gradient-from), var(--color-gradient-to));
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-  }
-  @media (forced-colors: active) {
-    background-image: none;
-    color: CanvasText;
-  }
-}
-
-/* Pressed feedback (§0.1): scale 0.98, none with reduced motion */
+/* Pressed feedback: a tiny scale down, none with reduced motion */
 @utility press {
   transition-property: transform, background-color, border-color, color, opacity;
   transition-duration: var(--duration-instant), var(--duration-fast), var(--duration-fast), var(--duration-fast), var(--duration-fast);
   transition-timing-function: var(--ease-standard);
   &:active:not(:disabled, [aria-disabled="true"]) {
-    transform: scale(0.98);
+    transform: scale(0.985);
   }
   @media (prefers-reduced-motion: reduce) {
     &:active:not(:disabled, [aria-disabled="true"]) {
@@ -148,8 +170,8 @@ html:has(dialog[open]) {
        keep it clear of the fixed bottom nav and the save bar (WCAG 2.4.11) */
     scroll-padding-bottom: calc(var(--toast-offset, var(--size-nav-bottom)) + 1rem);
   }
-  @media (min-width: 1024px) {
-    html {
+  @media (min-width: 62.5rem) {
+    html:not(:has([data-action-bar])) {
       scroll-padding-bottom: 1rem;
     }
   }
@@ -157,6 +179,35 @@ html:has(dialog[open]) {
     html {
       scroll-behavior: smooth;
     }
+  }
+  /* Everything that can be pressed says so under a mouse (Tailwind leaves buttons on the arrow) */
+  button:not(:disabled),
+  summary,
+  select {
+    cursor: pointer;
+  }
+  /* Text cut short with "…" is clipped at the edge of its box, and Thai letters reach past
+     their line: the top of a tone mark and the tail of ญ ฐ were cut off. A little padding,
+     taken back by the margin, leaves room for them and moves nothing. */
+  :where(.truncate, [class*="line-clamp-"]) {
+    padding-block: 0.15em 0.1em;
+    margin-block: -0.15em -0.1em;
+  }
+  /* Amounts line up in every list: all digits are equally wide */
+  body {
+    font-variant-numeric: tabular-nums;
+  }
+  /* An amount that counts is as wide as the final one from the start, so nothing beside it
+     moves: the final one stands above it, unseen and with no height (CountUp.tsx) */
+  [data-room]::before {
+    content: attr(data-room);
+    display: block;
+    height: 0;
+    visibility: hidden;
+  }
+  /* An amount about to count up from 0 does not show where it will end first (count-start.ts) */
+  [data-counting] [data-count]:not([data-live]) {
+    visibility: hidden;
   }
   /* Browser autofill paints its own box inside the field; keep the field's colours */
   input:-webkit-autofill,
@@ -170,18 +221,5 @@ html:has(dialog[open]) {
   ::selection {
     background-color: var(--color-action-primary-subtle);
     color: var(--color-text);
-  }
-  /* Two soft lights behind every page (ADR-28). A fixed layer of its own, not a background
-     on body with background-attachment: fixed, which repaints the whole page on every
-     scroll on phones. Text over it is checked against its strongest point (tokens.test.ts) */
-  body::before {
-    content: "";
-    position: fixed;
-    inset: 0;
-    z-index: -1;
-    pointer-events: none;
-    background:
-      radial-gradient(60% 45% at 0% 0%, var(--color-glow-a), transparent 70%),
-      radial-gradient(55% 45% at 100% 8%, var(--color-glow-b), transparent 70%);
   }
 }

@@ -45,7 +45,7 @@
 | TD-29 | ไม่มี `engines.node` | เครื่อง dev/Vercel อาจใช้ Node ต่างกัน | K-19 |
 | TD-30 | ไม่มี coverage report | ไม่รู้ว่าส่วนไหนไม่มี test | `vitest --coverage` (ต้องเพิ่ม dev dependency) |
 | TD-36 | กฎ import ระหว่างชั้น (`development-guide.md` §4.1) ยังไม่มี ESLint บังคับ | component อาจเรียก Supabase ตรง | `no-restricted-imports` |
-| TD-37 | โค้ดของ feature บางส่วนยังอยู่ใน `lib/` (`export.ts`, `generateBill.ts`) และ `hooks/useWeather.ts` | หาโค้ดยากขึ้นเล็กน้อย | ย้ายเมื่อแตะส่วนนั้น |
+| TD-37 | โค้ดของ feature บางส่วนยังอยู่ใน `lib/` (`export/`, `bill/`) และ `hooks/useWeather.ts` | หาโค้ดยากขึ้นเล็กน้อย | ย้ายเมื่อแตะส่วนนั้น |
 | TD-38 | type ของตารางเขียนเองใน `types/index.ts` ไม่ได้ generate จาก schema | schema เปลี่ยนแล้ว type ไม่เตือน | `supabase gen types` |
 | TD-39 | ไฟล์ตัวอย่าง env 2 ไฟล์ (`.env.example`, `docs/redesign/environment-variables.example`) และ `lib/__tests__/env.test.ts` ยังอ้าง `GEMINI_API_KEY` ที่เลิกใช้ | สับสน | รวมเหลือไฟล์เดียว · ลบการอ้างถึง |
 | TD-40 | ไม่มี workflow รัน migration ไป staging/production (ทำมือ) | ลืมลำดับได้ (เคยเกิด S07-28) | GitHub workflow + Environment ที่ต้องอนุมัติ (`ci-quality-gates.md` §5) |

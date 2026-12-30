@@ -65,6 +65,7 @@ proxy.ts                     refresh session + redirect (Next 16 ใช้ proxy
 components/
   ui/                        primitives ไม่รู้จัก domain: Button, Dialog, TextInput, ChoiceGroup, Toast, …
   patterns/                  ประกอบ primitives: FormField, fields/, ActionBar, nav/ (AppShell), StatusBar, theme
+  shop/                      ของที่วาด: ร้าน กันสาด รถ ป้ายทะเบียน ลานจอด (สีจาก token)
 features/<domain>/           โค้ดของแต่ละเรื่อง
   components/                หน้าจอและส่วนประกอบ (Client Components)
   api.ts                     data access (Supabase) คืน Result<T>
@@ -85,8 +86,8 @@ lib/
   observability.ts           reportAppError → /api/client-errors
   fetch-all-pages.ts         ดึงทีละ 1,000 แถวจนครบ
   time/bangkok.ts            วันเวลา Asia/Bangkok
-  export.ts, spreadsheet-text.ts   ส่งออก Excel (กัน formula injection)
-  generateBill.ts            บิล PDF
+  export/, spreadsheet-text.ts   ส่งออก Excel (กัน formula injection)
+  bill/                      ใบแจ้งยอด PDF (draw.ts วาด, thai.ts จัดวรรณยุกต์, send.ts แชร์หรือดาวน์โหลด)
   zod.ts                     zod/mini (ไม่ใช้ eval เพื่อ CSP)
   use-hydrated.ts, use-early-typing.ts*   ความปลอดภัยของฟอร์มก่อนหน้าพร้อม (D-07, D-08)
 types/index.ts               type ของตาราง + CAR_TYPES, CAR_BRANDS
@@ -116,7 +117,7 @@ docs/redesign/               เอกสารทั้งหมด · docs/inc
 | `features/x/logic.ts` | `lib/time`, `types` | React, Supabase, `Date.now()` ตรง (รับวันที่เป็น parameter) |
 | `lib/supabase/server.ts` | `next/headers` | import จาก Client Component |
 
-กฎนี้เป็นข้อตกลง ยังไม่มี ESLint บังคับ [V] · ตรวจตอน review
+กฎของ `components/ui` และ `components/patterns` มี ESLint บังคับ (`eslint.config.mjs`) · ที่เหลือตรวจตอน review
 
 ## 5. เพิ่มหรือแก้ฟีเจอร์
 
@@ -125,7 +126,7 @@ docs/redesign/               เอกสารทั้งหมด · docs/inc
 3. **Data access:** เพิ่มฟังก์ชันใน `features/<x>/api.ts` ที่คืน `Result<T>` ผ่าน `run()` (`features/records/api.ts`) · รายการที่อาจเกิน 1,000 แถวต้องผ่าน `fetchAllPages` · ยอดรวมให้ทำเป็น RPC ในฐานข้อมูล
 4. **กฎข้อมูล:** ตรวจใน Zod (`features/records/schema.ts`) เพื่อแสดงข้อความไทย **และ** ใส่ constraint ในฐานข้อมูล (migration ใหม่) · อย่าเชื่อ client อย่างเดียว
 5. **Logic:** เขียนเป็น pure function ใน `logic.ts`/`editor.ts` แล้ว test ตรง ๆ
-6. **UI:** ใช้ `components/ui` และ `components/patterns` · สีจาก token เท่านั้น (ESLint ฟ้องถ้าใช้สี Tailwind ตรง, hex, ตัวอักษร < 14px, uppercase) · แตะได้ ≥ 44 px · ข้อความภาษาไทยสั้นและชัด (`interaction-specifications.md`, `accessibility-guidelines.md`)
+6. **UI:** ใช้ `components/ui` และ `components/patterns` · สีจาก token เท่านั้น (ESLint ฟ้องถ้าใช้สี Tailwind ตรง, hex, ตัวอักษร < 13px, การไล่สี, blur, uppercase) · แตะได้ ≥ 44 px · ข้อความภาษาไทยสั้นและชัด (`interaction-specifications.md`, `accessibility-guidelines.md`)
 7. **ฟอร์มที่ server render:** ต้องมี `method="post"` · ปุ่มส่งใช้ `useHydrated()` ปิดไว้จนหน้าพร้อม · ช่องกรอกแบบ controlled ให้ใช้ `useKeepEarlyTyping()` (D-07, D-08)
 8. **เปลี่ยนฐานข้อมูล:** ทำตาม `database-migrations.md` (expand-only, มี down script และ SQL test)
 9. **Test:** unit test ทุก logic ใหม่ · E2E ถ้าแตะ CUJ · `npm run validate` ผ่านก่อน push
@@ -139,7 +140,7 @@ docs/redesign/               เอกสารทั้งหมด · docs/inc
 | Dependency | ไม่เพิ่ม runtime dependency โดยไม่จำเป็น · เวอร์ชันที่ออกมาแล้ว ≥ 2 สัปดาห์ · `npm audit --omit=dev` ต้องไม่มี High/Critical | ADR-14, CI `audit` |
 | Secrets | ห้าม commit `.env*` (ยกเว้น `.env.example`) · CI `secrets` ตรวจ | `environment-setup.md` |
 | เวลา | ใช้ `lib/time/bangkok.ts` เสมอ · อย่าใช้ `new Date().getDate()` ตรง | ADR-06 |
-| เก็บในเครื่อง | อย่าเปลี่ยนชื่อ key ใน localStorage (`car-care-theme`, `remembered_email`, `recentCustomers`, `last_bill_number`) เพราะ rollback แล้วเวอร์ชันเก่ายังอ่าน | `migration-and-rollback.md` §7 |
+| เก็บในเครื่อง | อย่าเปลี่ยนชื่อ key ใน localStorage (`car-care-theme`, `remembered_email`, `recentCustomers`, `last_bill_number`, `last_bill_code`) เพราะ rollback แล้วเวอร์ชันเก่ายังอ่าน | `migration-and-rollback.md` §7 |
 | ข้อความ error | ผู้ใช้เห็นข้อความจาก `toUserMessage()` เท่านั้น · ห้ามแสดง `error.message` ดิบ | `lib/errors.ts` |
 
 ## 7. ปัญหาที่เจอบ่อย

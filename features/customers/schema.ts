@@ -62,6 +62,8 @@ export interface FieldError {
   id: string
   label: string
   message: string
+  /** Nothing is in the box yet */
+  empty?: true
 }
 
 export type CheckedCustomer = { ok: true; data: CustomerPayload } | { ok: false; errors: FieldError[] }
@@ -80,11 +82,11 @@ const emptyToNull = (s: string) => (s.trim() === '' ? null : s.trim())
 /** Every problem (one per field, in screen order) or the payload for save_customer */
 export function checkCustomer(draft: CustomerDraft, { customers = [], selfId = null, moves = new Set() }: CheckContext = {}): CheckedCustomer {
   const errors: FieldError[] = []
-  const add = (id: string, label: string, message: string) => errors.push({ id, label, message })
+  const add = (id: string, label: string, message: string, empty?: true) => errors.push({ id, label, message, empty })
 
   const name = draft.name.trim()
-  if (!name) add(fieldId.name, 'ชื่อลูกค้า / เต็นท์', 'กรุณากรอกชื่อลูกค้า')
-  else if (name.length > LIMITS.name) add(fieldId.name, 'ชื่อลูกค้า / เต็นท์', `ชื่อยาวเกิน ${LIMITS.name} ตัวอักษร`)
+  if (!name) add(fieldId.name, 'ชื่อลูกค้าหรือเต็นท์', 'ใส่ชื่อลูกค้า', true)
+  else if (name.length > LIMITS.name) add(fieldId.name, 'ชื่อลูกค้าหรือเต็นท์', `ชื่อยาวเกิน ${LIMITS.name} ตัวอักษร`)
 
   const seenNumbers = new Set<string>()
   const phones: CustomerPayload['phones'] = []
@@ -92,8 +94,9 @@ export function checkCustomer(draft: CustomerDraft, { customers = [], selfId = n
     if (isBlankPhone(p)) return
     const number = normalizePhone(p.number)
     const problem = phoneProblem(number)
-    if (problem) add(fieldId.phone(i), `เบอร์โทร ${i + 1}`, problem)
-    else if (seenNumbers.has(number)) add(fieldId.phone(i), `เบอร์โทร ${i + 1}`, 'เบอร์นี้ใส่ไว้แล้ว')
+    const label = draft.phones.length > 1 ? `เบอร์โทร ${i + 1}` : 'เบอร์โทร'
+    if (problem) add(fieldId.phone(i), label, problem, number === '' || undefined)
+    else if (seenNumbers.has(number)) add(fieldId.phone(i), label, 'เบอร์นี้ใส่ไว้แล้ว')
     seenNumbers.add(number)
     if (p.label.trim().length > LIMITS.label) add(fieldId.phoneLabel(i), `ชื่อเรียกเบอร์ ${i + 1}`, `ยาวเกิน ${LIMITS.label} ตัวอักษร`)
     phones.push({ number, label: emptyToNull(p.label), is_primary: p.isPrimary })
@@ -108,8 +111,8 @@ export function checkCustomer(draft: CustomerDraft, { customers = [], selfId = n
   draft.vehicles.forEach((v, i) => {
     if (isBlankVehicle(v)) return
     const plate = normalizePlate(v.plate)
-    const label = `ทะเบียน คันที่ ${i + 1}`
-    if (!plate) add(fieldId.plate(i), label, 'กรุณากรอกทะเบียน')
+    const label = draft.vehicles.length > 1 ? `ทะเบียน คันที่ ${i + 1}` : 'ทะเบียนรถ'
+    if (!plate) add(fieldId.plate(i), label, 'ใส่ทะเบียน', true)
     else if (plate.length > LIMITS.plate) add(fieldId.plate(i), label, `ทะเบียนยาวเกิน ${LIMITS.plate} ตัวอักษร`)
     else if (!plateKey(plate)) add(fieldId.plate(i), label, 'ทะเบียนไม่ถูกต้อง')
     else {
@@ -131,6 +134,6 @@ export function checkCustomer(draft: CustomerDraft, { customers = [], selfId = n
   if (errors.length) return { ok: false, errors }
   // The same rules as the database, as a last guard
   const parsed = customerPayload.safeParse({ name, note: emptyToNull(draft.note), phones, vehicles })
-  if (!parsed.success) return { ok: false, errors: [{ id: fieldId.name, label: 'ข้อมูล', message: 'ข้อมูลไม่ถูกต้อง ตรวจสอบแล้วลองใหม่' }] }
+  if (!parsed.success) return { ok: false, errors: [{ id: fieldId.name, label: 'ข้อมูล', message: 'ข้อมูลไม่ถูกต้อง ตรวจแล้วลองอีกครั้ง' }] }
   return { ok: true, data: parsed.data }
 }

@@ -4,7 +4,7 @@ import { useRef, type ReactNode } from 'react'
 import { Button, type ButtonVariant } from '@/components/ui/Button'
 import { Dialog } from '@/components/ui/Dialog'
 
-// component-specifications.md §2.7 — alert dialog: question, what it affects, and two
+// Alert dialog: question, what it affects, and two
 // buttons. The safe choice is focused first (interaction-specifications.md §3.2).
 
 export interface ConfirmDialogProps {
@@ -13,9 +13,9 @@ export interface ConfirmDialogProps {
   children?: ReactNode
   confirmLabel: string
   confirmVariant?: ButtonVariant
+  /** The answer cannot be given now (no connection) */
+  confirmDisabled?: boolean
   cancelLabel?: string
-  /** Which button gets focus when the dialog opens */
-  focus?: 'cancel' | 'confirm'
   isLoading?: boolean
   loadingText?: string
   onConfirm: () => void
@@ -29,28 +29,27 @@ export function ConfirmDialog({
   children,
   confirmLabel,
   confirmVariant = 'primary',
+  confirmDisabled,
   cancelLabel = 'ยกเลิก',
-  focus = 'cancel',
   isLoading,
   loadingText,
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
   const cancelRef = useRef<HTMLButtonElement>(null)
-  const confirmRef = useRef<HTMLButtonElement>(null)
   return (
     <Dialog
       open={open}
       onClose={isLoading ? () => {} : onCancel}
       variant="alert"
       title={title}
-      initialFocusRef={focus === 'cancel' ? cancelRef : confirmRef}
+      initialFocusRef={cancelRef}
       footer={
         <>
           <Button ref={cancelRef} variant="secondary" onClick={onCancel} disabled={isLoading}>
             {cancelLabel}
           </Button>
-          <Button ref={confirmRef} variant={confirmVariant} onClick={onConfirm} isLoading={isLoading} loadingText={loadingText}>
+          <Button variant={confirmVariant} onClick={onConfirm} disabled={confirmDisabled} isLoading={isLoading} loadingText={loadingText}>
             {confirmLabel}
           </Button>
         </>

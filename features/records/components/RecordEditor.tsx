@@ -1,39 +1,37 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
-import { CAR_BRANDS, CAR_TYPES } from '@/types'
+import { CAR_TYPES } from '@/types'
 import { bangkokToday } from '@/lib/time/bangkok'
 import { toUserMessage } from '@/lib/errors'
 import { useKeepEarlyTyping } from '@/lib/use-early-typing'
-import { useHydrated } from '@/lib/use-hydrated'
+import { hasMouse } from '@/lib/use-media-query'
 import { reportAppError } from '@/lib/observability'
-import { cn } from '@/lib/cn'
-import { Badge } from '@/components/ui/Badge'
-import { Banner } from '@/components/ui/Banner'
+import { EntryLane, IdleLane } from '@/components/shop/Yard'
+import { showPlate } from '@/components/shop/plate-text'
 import { Button } from '@/components/ui/Button'
 import { ChoiceGroup } from '@/components/ui/ChoiceGroup'
 import { Dialog } from '@/components/ui/Dialog'
 import { TextInput } from '@/components/ui/TextInput'
 import { useToast } from '@/components/ui/Toast'
-import { ActionBar } from '@/components/patterns/ActionBar'
-import { FormErrorSummary } from '@/components/patterns/FormErrorSummary'
-import { enterMovesToNextField } from '@/components/patterns/form-keys'
+import { enterMovesOn, focusField } from '@/components/patterns/form-keys'
 import { FormField, describedBy, labelId } from '@/components/patterns/FormField'
 import { useOnline } from '@/components/patterns/StatusBar'
-import { BrandPicker, CustomerField, DateField, MoneyField, PlateField, dayKind, thaiDate, toMoney } from '@/components/patterns/fields'
-import { CustomerFormDialog } from '@/features/customers/components/CustomerFormDialog'
+import { QUICK_PICK_COUNT, toMoney } from '@/components/patterns/fields'
+import { CustomerForm } from '@/features/customers/components/CustomerForm'
 import { useCustomerDirectory, usePlateCustomers } from '@/features/customers/hooks'
 import { useUrlDialog } from '@/lib/url-state'
 import { matchDebtGroup, nameKey, plateKey } from '@/features/customers/logic'
 import type { Customer } from '@/features/customers/types'
 import { loadTodayDashboard } from '@/features/dashboard/hooks'
-import { resend, restoreDraft, send, takeRestoredDraft, type OutboxEntry } from '../outbox'
+import { resend, restoreDraft, send, takeRestoredDraft, type OutboxEntry, type ShownRecord } from '../outbox'
 import {
   EMPTY_EXPENSE,
   EMPTY_INCOME,
+  EXPENSE_FIELDS,
   EXPENSE_PRESETS,
-  HIGH_PRICE,
+  INCOME_FIELDS,
   checkExpense,
   checkIncome,
   expenseRow,
@@ -44,19 +42,38 @@ import {
   isIncomeDirty,
   needsNameWarning,
   nextIncome,
+  problemLines,
+  quickPrices,
   unusualPrice,
   type ExpenseDraft,
   type FieldError,
   type IncomeDraft,
 } from '../editor'
 import { draftKey, rememberLastSaved, useDraft, useKnownCustomerNames, usePlateVisits, useRecentCustomers, useRecentPrices, useRequestId } from '../hooks'
-import { SimilarNames } from './SimilarNames'
+import { PriceQuestion, type UnusualPrice } from './PriceQuestion'
+import { AddBody, EntryStrip, FormCard } from './add/AddFrame'
+import { AmountEntry, CarTypePicker, PlateEntry, PriceEntry } from './add/EntryFields'
+import { BrandBox, CustomerBox, NoteBox, useBrandBox } from './add/MoreFields'
+import { Key, SaveBar } from './add/SaveBar'
 
-// RecordEditor in create mode (screen-specifications.md §4). Edit mode joins in C4.
+// The two forms of /add. AddScreen draws the title bar around them and holds what both share:
+// the day, and the list of that day beside the form.
 
 export interface EditorProps {
   userId: string
   email: string
+  /** YYYY-MM-DD, Bangkok day */
+  day: string
+  onDay: (day: string) => void
+  /** The list beside the form */
+  aside?: ReactNode
+}
+
+export interface IncomeEditorProps extends EditorProps {
+  /** Cars of the chosen day, newest first; null until known */
+  cars?: readonly ShownRecord[] | null
+  /** Which car of the day this one will be; null until known */
+  nextNumber?: number | null
 }
 
 const errorFor = (errors: FieldError[], id: string) => errors.find((e) => e.id === id)?.message ?? null
@@ -155,110 +172,35 @@ function useToDashboard() {
 
 const warmDashboard = () => void loadTodayDashboard()
 
-function RestoredBanner({ onClear }: { onClear: () => void }) {
-  return (
-    <Banner
-      tone="info"
-      title="กู้ข้อมูลที่กรอกค้างไว้แล้ว"
-      action={
-        <Button variant="ghost" onClick={onClear}>
-          ล้างฟอร์ม
-        </Button>
-      }
-    />
-  )
-}
-
-function SaveButtons({
-  online,
-  primaryLabel,
-  primaryVariant = 'primary',
-  day,
-  today,
-}: {
-  online: boolean
-  primaryLabel: string
-  primaryVariant?: 'primary' | 'danger'
-  day: string
-  today: string
-}) {
-  const kind = dayKind(day, today)
-  // Not before React has taken over the form: the browser would submit it by itself (D-07)
-  const ready = useHydrated()
-  const note: ReactNode =
-    !online ? (
-      <p className="text-caption font-medium text-warning-text">ไม่มีอินเทอร์เน็ต · รอเชื่อมต่อแล้วกดบันทึกอีกครั้ง</p>
-    ) : kind !== 'today' ? (
-      <Badge tone={kind === 'past' ? 'warning' : 'info'} icon="calendar">
-        {kind === 'past' ? 'บันทึกย้อนหลัง' : 'วันที่ในอนาคต'}: {thaiDate(day)}
-      </Badge>
-    ) : undefined
-  return (
-    <ActionBar note={note}>
-      <Button
-        type="submit"
-        name="intent"
-        value="continue"
-        variant="secondary"
-        size="lg"
-        disabled={!ready || !online}
-      >
-        บันทึกแล้วทำต่อ
-      </Button>
-      <Button
-        type="submit"
-        name="intent"
-        value="save"
-        variant={primaryVariant}
-        size="lg"
-        disabled={!ready || !online}
-      >
-        {online ? primaryLabel : 'รอเชื่อมต่อ'}
-      </Button>
-    </ActionBar>
-  )
-}
-
-const baht = (n: number) => `฿${n.toLocaleString('en-US')}`
-
-/** Quick picks under the price: the last prices used for this job and car type on this device (QA SUG-01) */
-function RecentPrices({ prices, value, onPick }: { prices: readonly number[]; value: string; onPick: (price: string) => void }) {
-  if (prices.length === 0) return null
-  return (
-    <div role="group" aria-label="ราคาที่ใช้ล่าสุด" className="-mt-3 flex flex-wrap items-center gap-2">
-      <span className="text-caption text-text-secondary">ราคาล่าสุด</span>
-      {prices.map((p) => {
-        const chosen = value !== '' && Number(value) === p
-        return (
-          <button
-            key={p}
-            type="button"
-            aria-pressed={chosen}
-            onClick={() => onPick(String(p))}
-            className={cn(
-              'press focus-ring inline-flex min-h-11 items-center rounded-md border px-3.5 text-body tabular-nums',
-              chosen ? 'border-2 border-primary bg-primary-subtle font-semibold text-link' : 'border-border-strong bg-surface text-text hover:bg-surface-2',
-            )}
-          >
-            {baht(p)}
-          </button>
-        )
-      })}
-    </div>
-  )
-}
-
 const submitIntent = (e: FormEvent<HTMLFormElement>) =>
   ((e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null)?.value === 'continue' ? 'continue' : 'save'
 
 // ── Income ───────────────────────────────────────────────────────────────────
 
-export function IncomeEditor({ userId, email }: EditorProps) {
+/** What is known about the car, under its plate: how often it came, and whose it is */
+function PlateNote({ visits, number, names, onUse }: { visits: number | null; number: number | null; names: readonly Customer[]; onUse: (customer: Customer) => void }) {
+  return (
+    <>
+      {/* From 700px the empty bay beside the plate says it */}
+      {visits === null && names.length === 0 && number !== null && <span className="md:sr-only">คันที่ {number} ของวัน</span>}
+      {/* Always there (hidden while empty), so a screen reader announces what appears in it */}
+      <div aria-live="polite" data-enter-skip="" className="flex min-w-0 flex-wrap items-center gap-x-4 empty:hidden">
+        {visits !== null && <span>{visits > 0 ? `ลูกค้าประจำ ครั้งที่ ${visits + 1}` : 'ยังไม่เคยมา'}</span>}
+        {names.map((c) => (
+          <button key={c.id} type="button" onClick={() => onUse(c)} className="focus-ring min-h-12 rounded-md text-left font-semibold wrap-anywhere text-on-wall underline underline-offset-4 md:text-on-floor">
+            ใช้ชื่อ {c.name}
+          </button>
+        ))}
+      </div>
+    </>
+  )
+}
+
+export function IncomeEditor({ userId, email, day, onDay, aside, cars = null, nextNumber = null }: IncomeEditorProps) {
   const toDashboard = useToDashboard()
   const toast = useToast()
   const online = useOnline()
   const today = bangkokToday()
-  const [day, setDay] = useState(today)
   const draft = useDraft<IncomeDraft>(draftKey(userId, 'income'), EMPTY_INCOME, isIncomeDirty)
   const d = draft.value
   const set = <K extends keyof IncomeDraft>(key: K, value: IncomeDraft[K]) => draft.setValue((prev) => ({ ...prev, [key]: value }))
@@ -267,43 +209,60 @@ export function IncomeEditor({ userId, email }: EditorProps) {
   const recentPrices = useRecentPrices()
   const visits = usePlateVisits(d.plate)
   const { requestId, sendRow, leaveForm, repeatTap } = useSend()
-  useRestoredForm<IncomeDraft>('records', draft.restore, setDay)
+  useRestoredForm<IncomeDraft>('records', draft.restore, onDay)
   const [attempt, setAttempt] = useState(0)
   const [askName, setAskName] = useState<'save' | 'continue' | null>(null)
-  const [askPrice, setAskPrice] = useState<{ mode: 'save' | 'continue'; kind: 'zero' | 'high'; price: number } | null>(null)
-  const [showCustomer, setShowCustomer] = useState(false)
-  const [showBrand, setShowBrand] = useState(false)
+  const [askPrice, setAskPrice] = useState<(UnusualPrice & { mode: 'save' | 'continue' }) | null>(null)
+  /** Names are asked for once someone goes to the name box */
+  const [namesWanted, setNamesWanted] = useState(false)
+  const brand = useBrandBox('income-brand', d.brand, (id) => set('brand', id))
   const plateRef = useRef<HTMLInputElement>(null)
   const priceRef = useRef<HTMLInputElement>(null)
   const customerRef = useRef<HTMLInputElement>(null)
   const formRef = useRef<HTMLFormElement>(null)
   useKeepEarlyTyping(formRef, {
-    'income-date': (v) => v && setDay(v),
     'income-plate': (v) => set('plate', v),
     'income-price': (v) => set('price', toMoney(v)),
     'income-customer': (v) => set('customerName', v),
+    'income-brand': (v) => brand.type(v),
     'income-note': (v) => set('note', v),
   })
 
+  // On a computer the plate is ready to type; on phones that would bring up the keyboard
+  useEffect(() => {
+    const free = document.activeElement === null || !document.activeElement.matches('input, textarea, select, [contenteditable]')
+    if (free && !document.querySelector('dialog[open]') && hasMouse()) plateRef.current?.focus({ preventScroll: true })
+  }, [])
+
   // Messages appear after the first save attempt and then follow the user's fixes
   const checked = checkIncome(d)
-  const errors = attempt > 0 && !checked.ok ? checked.errors : []
-  const customerVisible = showCustomer || d.paymentStatus === 'unpaid' || d.customerName !== ''
+  const allErrors = [...(checked.ok ? [] : checked.errors), ...(brand.error ? [brand.error] : [])]
+  const errors = attempt > 0 ? allErrors : []
 
-  // Customer directory (US-11, US-13): loaded only once a plate is typed or the name field
-  // shows. It suggests, it never fills a field by itself.
-  const directory = useCustomerDirectory({ enabled: plateKey(d.plate).length >= 2 || customerVisible })
+  // Customer directory (US-11, US-13): loaded only once a plate is typed or a name is wanted.
+  // It suggests, it never fills a field by itself.
+  const wantNames = namesWanted || d.paymentStatus === 'unpaid' || d.customerName !== ''
+  const directory = useCustomerDirectory({ enabled: plateKey(d.plate).length >= 2 || wantNames })
   const plateCustomers = usePlateCustomers(directory.customers, d.plate)
-  // Names already on records first (most used first), then the directory's (QA DEF-02)
-  const knownNames = useKnownCustomerNames(customerVisible)
-  const directoryNames = useMemo(() => directory.customers?.map((c) => c.name) ?? [], [directory.customers])
-  const nameSuggestions = useMemo(() => [...knownNames, ...directoryNames], [knownNames, directoryNames])
+  // Names used on this device first, then those on records (most used first), then the directory's (QA DEF-02)
+  const knownNames = useKnownCustomerNames(wantNames)
+  const nameOptions = useMemo(
+    () => [...new Set([...recent.names, ...knownNames, ...(directory.customers?.map((c) => c.name) ?? [])])].slice(0, 300),
+    [recent.names, knownNames, directory.customers],
+  )
   const newCustomer = useUrlDialog('customer')
   const [newCustomerFrom, setNewCustomerFrom] = useState<{ name: string; plates: string[] } | null>(null)
 
-  function applyName(customer: Customer) {
-    set('customerName', customer.name)
-    setShowCustomer(true)
+  const prices = quickPrices(d.type, d.carType, recentPrices.forJob(d.type, d.carType))
+  const parked = useMemo(
+    () => (cars ?? []).slice(0, 4).reverse().map((r) => ({ id: r.client_request_id ?? r.id, plate: r.plate, type: r.services?.[0], due: r.payment_status === 'unpaid' })),
+    [cars],
+  )
+
+  function clear() {
+    draft.reset()
+    brand.reset()
+    setAttempt(0)
   }
 
   function write(mode: 'save' | 'continue') {
@@ -319,7 +278,7 @@ export function IncomeEditor({ userId, email }: EditorProps) {
     const from = { name: row.customer_name.trim(), plates: [row.plate] }
     // On its way: the lists show it at once, the toast says when the database has it (ADR-30)
     sendRow({ table: 'records', row }, { form: d, day }, {
-      label: row.plate,
+      label: showPlate(row.plate),
       onSent: () => {
         if (mode === 'save') warmDashboard()
         toast.success(
@@ -327,7 +286,7 @@ export function IncomeEditor({ userId, email }: EditorProps) {
           unknown
             ? {
                 action: {
-                  label: 'บันทึกเป็นลูกค้า',
+                  label: 'เพิ่มเป็นลูกค้าใหม่',
                   onClick: () => {
                     setNewCustomerFrom(from)
                     newCustomer.open('new')
@@ -338,6 +297,7 @@ export function IncomeEditor({ userId, email }: EditorProps) {
         )
       },
     })
+    brand.reset()
     if (mode === 'continue') {
       draft.reset(leaveForm(nextIncome(d)))
       setAttempt(0)
@@ -355,7 +315,7 @@ export function IncomeEditor({ userId, email }: EditorProps) {
     if (repeatTap(d)) return
     const mode = submitIntent(e)
     setAttempt((n) => n + 1)
-    if (!checkIncome(d).ok) return
+    if (allErrors.length) return focusField(allErrors[0].id)
     proceed(mode)
   }
 
@@ -368,136 +328,123 @@ export function IncomeEditor({ userId, email }: EditorProps) {
     write(mode)
   }
 
+  /** 1-6 on a computer: the car type, and on to the price */
+  function onTypeKey(e: KeyboardEvent<HTMLElement>) {
+    const type = /^[1-6]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey ? CAR_TYPES[Number(e.key) - 1] : undefined
+    if (!type) return
+    e.preventDefault()
+    set('carType', type.id)
+    priceRef.current?.focus()
+  }
+
+  const quickNames = recent.names.slice(0, QUICK_PICK_COUNT)
+
   return (
-    <>
-      <form ref={formRef} method="post" noValidate onSubmit={onSubmit} onKeyDown={enterMovesToNextField} className="grid grid-cols-1 gap-5">
-        {draft.restored && <RestoredBanner onClear={() => draft.reset()} />}
-        <FormErrorSummary errors={errors} attempt={attempt} />
+    <AddBody>
+      <form ref={formRef} method="post" noValidate onSubmit={onSubmit} onKeyDown={enterMovesOn} className="contents">
+        <EntryStrip lane={<EntryLane cars={parked} next={{ type: CAR_TYPES.find((t) => t.id === d.carType)?.name ?? null, plate: d.plate, due: d.paymentStatus === 'unpaid', number: nextNumber }} className="-mt-2 max-md:hidden" />}>
+          <PlateEntry
+            ref={plateRef}
+            id="income-plate"
+            value={d.plate}
+            onChange={(v) => set('plate', v)}
+            error={errorFor(errors, 'income-plate')}
+            note={
+              <PlateNote
+                visits={visits}
+                number={nextNumber}
+                names={plateCustomers.filter((c) => nameKey(d.customerName) !== nameKey(c.name))}
+                onUse={(c) => {
+                  set('customerName', c.name)
+                  // Pressed with the keyboard: the button is gone now, so stay with the plate
+                  if (document.activeElement?.matches(':focus-visible')) plateRef.current?.focus()
+                }}
+              />
+            }
+          />
+        </EntryStrip>
 
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 lg:gap-x-8">
-          <div className="grid grid-cols-1 content-start gap-5">
-            <DateField id="income-date" label="วันที่ทำรายการ" value={day} onChange={setDay} today={today} />
-
-            <FormField id="income-type" label="ประเภทงาน" required asGroup error={errorFor(errors, 'income-type')}>
+        <FormCard>
+          <div className="grid grid-cols-1 gap-3 px-(--page-gutter) pt-3 pb-4 md:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] md:gap-x-6 md:px-5 md:pt-4 xl:grid-cols-[6.5rem_minmax(0,1.25fr)_minmax(13.5rem,1fr)] xl:gap-x-3 2xl:grid-cols-[8.5rem_minmax(0,1.25fr)_minmax(0,1fr)] pc-short:gap-y-2 pc-short:pt-3 pc-short:pb-2">
+            <div className="contents" onKeyDown={onTypeKey}>
+              {/* From 1200px the two jobs stand on top of each other beside the cars */}
               <ChoiceGroup
-                labelledBy={labelId('income-type')}
-                variant="tile"
-                columns={2}
+                label="งาน"
+                variant="segment"
                 value={d.type}
                 onChange={(v) => v && set('type', v)}
                 options={[
-                  { value: 'wash', label: 'ล้างรถ', description: 'บริการทั่วไป', icon: 'wash', tone: 'wash' },
-                  { value: 'polish', label: 'ขัดสี', description: 'เต็นท์รถ', icon: 'polish', tone: 'polish' },
+                  { value: 'wash', label: 'ล้างรถ', icon: 'wash' },
+                  { value: 'polish', label: 'ขัดสี', icon: 'polish' },
                 ]}
+                className="md:max-xl:col-span-full lg:max-xl:max-w-90 xl:grid-flow-row xl:auto-rows-fr xl:self-start xl:*:my-0! xl:*:min-h-12! xl:*:justify-start xl:*:border-y-0! xl:*:px-2.5 xl:mouse:*:min-h-10.5!"
               />
-            </FormField>
+              <div className="md:col-span-full xl:col-span-2">
+                <CarTypePicker id="income-car-type" value={d.carType} onChange={(v) => set('carType', v)} error={errorFor(errors, 'income-car-type')} />
+              </div>
+            </div>
 
-            <PlateField
-              ref={plateRef}
-              id="income-plate"
-              label="ป้ายทะเบียน"
-              required
-              value={d.plate}
-              onChange={(v) => set('plate', v)}
-              error={errorFor(errors, 'income-plate')}
-              below={
-                // Always there (hidden while empty), so a screen reader announces what appears in it
-                <div aria-live="polite" className="flex flex-wrap items-center gap-2 empty:hidden">
-                  {visits > 0 && <Badge tone="info" icon="user">ลูกค้าประจำ · ครั้งที่ {visits + 1}</Badge>}
-                  {plateCustomers.map((c) => (
-                    <span key={c.id} className="inline-flex flex-wrap items-center gap-1">
-                      <Badge tone="info" icon="users">ลูกค้า: {c.name}</Badge>
-                      {nameKey(d.customerName) !== nameKey(c.name) && (
-                        <Button variant="ghost" size="sm" onClick={() => applyName(c)} aria-label={`ใช้ชื่อนี้ ${c.name}`}>
-                          ใช้ชื่อนี้
-                        </Button>
-                      )}
-                    </span>
-                  ))}
-                </div>
-              }
-            />
+            <PriceEntry ref={priceRef} id="income-price" value={d.price} onChange={(v) => set('price', v)} quick={prices} error={errorFor(errors, 'income-price')} className="xl:col-span-2" />
 
-            <FormField id="income-car-type" label="ประเภทรถ" required asGroup error={errorFor(errors, 'income-car-type')}>
-              <ChoiceGroup
-                labelledBy={labelId('income-car-type')}
-                describedBy={describedBy('income-car-type', { error: errorFor(errors, 'income-car-type') })}
-                variant="tile"
-                columns={3}
-                clearable
-                invalid={!!errorFor(errors, 'income-car-type')}
-                value={d.carType}
-                onChange={(v) => set('carType', v)}
-                options={CAR_TYPES.map((t) => ({ value: t.id, label: t.name }))}
-              />
-            </FormField>
-
-            <MoneyField ref={priceRef} id="income-price" label="ราคา (บาท)" required value={d.price} onChange={(v) => set('price', v)} error={errorFor(errors, 'income-price')} />
-            <RecentPrices prices={recentPrices.forJob(d.type, d.carType)} value={d.price} onPick={(p) => set('price', p)} />
-          </div>
-
-          <div className="grid grid-cols-1 content-start gap-5">
-            <FormField id="income-payment" label="สถานะการชำระ" asGroup>
+            <FormField id="income-payment" label="จ่าย" asGroup>
               <ChoiceGroup
                 labelledBy={labelId('income-payment')}
+                variant="segment"
                 value={d.paymentStatus}
                 onChange={(v) => v && set('paymentStatus', v)}
                 options={[
-                  { value: 'paid', label: 'ชำระแล้ว', tone: 'success' },
-                  { value: 'unpaid', label: 'ค้างชำระ', tone: 'warning' },
+                  { value: 'paid', label: 'ชำระแล้ว' },
+                  { value: 'unpaid', label: 'ค้างชำระ', icon: 'clock' },
                 ]}
+                // With very large text the words need the room of the clock
+                className="*:whitespace-nowrap max-[13rem]:[&_svg]:hidden"
               />
             </FormField>
 
-            {customerVisible ? (
-              <CustomerField
+            <div className="grid grid-cols-1 gap-3 md:col-span-full md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1.1fr)]">
+              <CustomerBox
                 ref={customerRef}
                 id="income-customer"
-                label="ลูกค้า / เต็นท์"
                 value={d.customerName}
                 onChange={(v) => set('customerName', v)}
-                recent={recent.names}
-                suggestions={nameSuggestions}
+                options={nameOptions}
+                quick={quickNames}
+                known={knownNames}
+                onFocus={() => setNamesWanted(true)}
                 error={errorFor(errors, 'income-customer')}
-                hint={d.paymentStatus === 'unpaid' ? 'ใส่ชื่อเพื่อติดตามยอดค้างได้ง่าย' : undefined}
               />
-            ) : (
-              <Button variant="ghost" leadingIcon="plus" onClick={() => setShowCustomer(true)} className="justify-self-start">
-                เพิ่มชื่อลูกค้า
-              </Button>
-            )}
-
-            {customerVisible && <SimilarNames value={d.customerName} known={knownNames} onPick={(name) => set('customerName', name)} />}
-
-            {showBrand || d.brand ? (
-              <BrandPicker id="income-brand" label="ยี่ห้อรถ" brands={CAR_BRANDS} value={d.brand} onChange={(v) => set('brand', v)} />
-            ) : (
-              <Button variant="ghost" leadingIcon="car" onClick={() => setShowBrand(true)} className="justify-self-start">
-                เลือกยี่ห้อ (ไม่บังคับ)
-              </Button>
-            )}
-
-            <FormField id="income-note" label="หมายเหตุ" error={errorFor(errors, 'income-note')} length={{ value: d.note.length, max: 200 }}>
-              <TextInput
-                id="income-note"
-                value={d.note}
-                onChange={(e) => set('note', e.target.value)}
-                maxLength={200}
-                invalid={!!errorFor(errors, 'income-note')}
-                aria-describedby={describedBy('income-note', { error: errorFor(errors, 'income-note') })}
-              />
-            </FormField>
+              <BrandBox box={brand} />
+              <NoteBox id="income-note" value={d.note} onChange={(v) => set('note', v)} error={errorFor(errors, 'income-note')} />
+            </div>
           </div>
-        </div>
 
-        <SaveButtons online={online} primaryLabel="บันทึก" day={day} today={today} />
+          <SaveBar
+            online={online}
+            problems={problemLines(errors, INCOME_FIELDS, { ...d, brand: brand.shown })}
+            restored={draft.restored}
+            onClear={clear}
+            day={day}
+            today={today}
+            keys={
+              <>
+                <span>
+                  <Key>Enter</Key> ช่องถัดไป
+                </span>
+                {/* No room for it on the narrowest computer */}
+                <span className="xl:max-2xl:hidden">
+                  <Key>↓</Key> เลือกราคา
+                </span>
+              </>
+            }
+          />
+        </FormCard>
 
         <Dialog
           open={askName !== null}
           onClose={() => setAskName(null)}
           variant="alert"
           title="ยังไม่ได้ใส่ชื่อลูกค้า"
-          description="รายการค้างชำระที่ไม่มีชื่อจะไปอยู่ในกลุ่ม 'ลูกค้าทั่วไป' และติดตามได้ยาก"
+          description="รายการนี้ค้างชำระ ถ้าไม่ใส่ชื่อจะตามเก็บเงินยาก"
           footer={
             <>
               <Button
@@ -508,17 +455,16 @@ export function IncomeEditor({ userId, email }: EditorProps) {
                   proceed(mode, { name: true })
                 }}
               >
-                บันทึกโดยไม่ใส่ชื่อ
+                บันทึกเลย
               </Button>
               <Button
                 autoFocus
                 onClick={() => {
                   setAskName(null)
-                  setShowCustomer(true)
                   requestAnimationFrame(() => customerRef.current?.focus())
                 }}
               >
-                ใส่ชื่อลูกค้า
+                ใส่ชื่อ
               </Button>
             </>
           }
@@ -526,46 +472,23 @@ export function IncomeEditor({ userId, email }: EditorProps) {
           {null}
         </Dialog>
 
-        <Dialog
-          open={askPrice !== null}
-          onClose={() => setAskPrice(null)}
-          variant="alert"
-          title={`ยืนยันราคา ${baht(askPrice?.price ?? 0)}?`}
-          description={
-            askPrice?.kind === 'zero'
-              ? 'ราคาเป็น ฿0 ถ้าเป็นงานฟรีกดบันทึกได้เลย'
-              : `ราคานี้สูงกว่าปกติ (เกิน ${baht(HIGH_PRICE)}) ตรวจว่าไม่ได้พิมพ์เลขศูนย์เกิน`
-          }
-          footer={
-            <>
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  const mode = askPrice?.mode ?? 'save'
-                  setAskPrice(null)
-                  write(mode)
-                }}
-              >
-                บันทึก {baht(askPrice?.price ?? 0)}
-              </Button>
-              <Button
-                autoFocus
-                onClick={() => {
-                  setAskPrice(null)
-                  requestAnimationFrame(() => priceRef.current?.focus())
-                }}
-              >
-                แก้ราคา
-              </Button>
-            </>
-          }
-        >
-          {null}
-        </Dialog>
+        <PriceQuestion
+          ask={askPrice}
+          onSave={() => {
+            const mode = askPrice?.mode ?? 'save'
+            setAskPrice(null)
+            write(mode)
+          }}
+          onFix={() => {
+            setAskPrice(null)
+            requestAnimationFrame(() => priceRef.current?.focus())
+          }}
+        />
       </form>
+      {aside}
 
       {/* Outside the record form: a form may not hold another form */}
-      <CustomerFormDialog
+      <CustomerForm
         open={newCustomer.value === 'new' && directory.customers !== null}
         customer={null}
         start={newCustomerFrom ?? undefined}
@@ -578,29 +501,27 @@ export function IncomeEditor({ userId, email }: EditorProps) {
           void directory.reload()
         }}
       />
-    </>
+    </AddBody>
   )
 }
 
 // ── Expense ──────────────────────────────────────────────────────────────────
 
-export function ExpenseEditor({ userId, email }: EditorProps) {
+export function ExpenseEditor({ userId, email, day, onDay, aside }: EditorProps) {
   const toDashboard = useToDashboard()
   const toast = useToast()
   const online = useOnline()
   const today = bangkokToday()
-  const [day, setDay] = useState(today)
   const draft = useDraft<ExpenseDraft>(draftKey(userId, 'expense'), EMPTY_EXPENSE, isExpenseDirty)
   const d = draft.value
   const set = <K extends keyof ExpenseDraft>(key: K, value: ExpenseDraft[K]) => draft.setValue((prev) => ({ ...prev, [key]: value }))
 
   const { requestId, sendRow, leaveForm, repeatTap } = useSend()
-  useRestoredForm<ExpenseDraft>('expenses', draft.restore, setDay)
+  useRestoredForm<ExpenseDraft>('expenses', draft.restore, onDay)
   const [attempt, setAttempt] = useState(0)
   const amountRef = useRef<HTMLInputElement>(null)
   const formRef = useRef<HTMLFormElement>(null)
   useKeepEarlyTyping(formRef, {
-    'expense-date': (v) => v && setDay(v),
     'expense-amount': (v) => set('amount', toMoney(v)),
     'expense-title': (v) => set('title', v),
     'expense-note': (v) => set('note', v),
@@ -616,7 +537,7 @@ export function ExpenseEditor({ userId, email }: EditorProps) {
     const mode = submitIntent(e)
     setAttempt((n) => n + 1)
     const result = checkExpense(d)
-    if (!result.ok) return
+    if (!result.ok) return focusField(result.errors[0]?.id)
 
     const payload = expenseRow(result.data, { day, userId, email, requestId: '' })
     const row = { ...payload, client_request_id: requestId.idFor({ ...payload, created_at: day }) }
@@ -634,57 +555,60 @@ export function ExpenseEditor({ userId, email }: EditorProps) {
   }
 
   return (
-    <form ref={formRef} method="post" noValidate onSubmit={onSubmit} onKeyDown={enterMovesToNextField} className="grid grid-cols-1 gap-5">
-      {draft.restored && <RestoredBanner onClear={() => draft.reset()} />}
-      <FormErrorSummary errors={errors} attempt={attempt} />
+    <AddBody>
+      <form ref={formRef} method="post" noValidate onSubmit={onSubmit} onKeyDown={enterMovesOn} className="contents">
+        <EntryStrip lane={<IdleLane className="max-md:hidden" />}>
+          <AmountEntry ref={amountRef} id="expense-amount" label="จำนวนเงินที่จ่าย" value={d.amount} onChange={(v) => set('amount', v)} error={errorFor(errors, 'expense-amount')} />
+        </EntryStrip>
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 lg:gap-x-8">
-        <div className="grid grid-cols-1 content-start gap-5">
-          <DateField id="expense-date" label="วันที่ทำรายการ" value={day} onChange={setDay} today={today} />
-          <MoneyField
-            ref={amountRef}
-            id="expense-amount"
-            label="จำนวนเงินที่จ่าย (บาท)"
-            required
-            tone="expense"
-            value={d.amount}
-            onChange={(v) => set('amount', v)}
-            error={errorFor(errors, 'expense-amount')}
+        <FormCard>
+          <div className="grid grid-cols-1 gap-3 px-(--page-gutter) pt-3 pb-4 md:px-5 md:pt-4">
+            <FormField id="expense-title" label="จ่ายค่าอะไร" error={errorFor(errors, 'expense-title')} length={{ value: d.title.length, max: 100 }}>
+              <ChoiceGroup
+                label="รายการที่ใช้บ่อย"
+                clearable
+                tick={false}
+                value={preset}
+                onChange={(v) => set('title', v ?? '')}
+                options={EXPENSE_PRESETS.map((p) => ({ value: p, label: p }))}
+                columns={3}
+                className="mb-1 max-[13rem]:grid-cols-2 md:grid-cols-5"
+              />
+              <TextInput
+                id="expense-title"
+                value={d.title}
+                onChange={(e) => set('title', e.target.value)}
+                maxLength={100}
+                placeholder="หรือพิมพ์รายการเอง"
+                autoComplete="off"
+                enterKeyHint="next"
+                invalid={!!errorFor(errors, 'expense-title')}
+                aria-describedby={describedBy('expense-title', { error: errorFor(errors, 'expense-title') })}
+                aria-required
+              />
+            </FormField>
+            <NoteBox id="expense-note" value={d.note} onChange={(v) => set('note', v)} error={errorFor(errors, 'expense-note')} />
+          </div>
+
+          <SaveBar
+            online={online}
+            problems={problemLines(errors, EXPENSE_FIELDS, d)}
+            restored={draft.restored}
+            onClear={() => {
+              draft.reset()
+              setAttempt(0)
+            }}
+            day={day}
+            today={today}
+            keys={
+              <span>
+                <Key>Enter</Key> ช่องถัดไป
+              </span>
+            }
           />
-        </div>
-        <div className="grid grid-cols-1 content-start gap-5">
-          <FormField
-            id="expense-title"
-            label="จ่ายค่าอะไร"
-            required
-            error={errorFor(errors, 'expense-title')}
-            length={{ value: d.title.length, max: 100 }}
-          >
-            <ChoiceGroup
-              label="รายการที่ใช้บ่อย"
-              tone="danger"
-              clearable
-              value={preset}
-              onChange={(v) => set('title', v ?? '')}
-              options={EXPENSE_PRESETS.map((p) => ({ value: p, label: p }))}
-            />
-            <TextInput
-              id="expense-title"
-              value={d.title}
-              onChange={(e) => set('title', e.target.value)}
-              maxLength={100}
-              placeholder="หรือพิมพ์รายการเอง"
-              invalid={!!errorFor(errors, 'expense-title')}
-              aria-describedby={describedBy('expense-title', { error: errorFor(errors, 'expense-title') })}
-            />
-          </FormField>
-          <FormField id="expense-note" label="หมายเหตุ" error={errorFor(errors, 'expense-note')} length={{ value: d.note.length, max: 200 }}>
-            <TextInput id="expense-note" value={d.note} onChange={(e) => set('note', e.target.value)} maxLength={200} />
-          </FormField>
-        </div>
-      </div>
-
-      <SaveButtons online={online} primaryLabel="บันทึกรายจ่าย" primaryVariant="danger" day={day} today={today} />
-    </form>
+        </FormCard>
+      </form>
+      {aside}
+    </AddBody>
   )
 }

@@ -10,7 +10,8 @@ vi.mock('next/navigation', () => ({
 
 import { BottomNav } from '../nav/BottomNav'
 import { SideNav } from '../nav/SideNav'
-import { badgeText, isActivePath, withLogoutParam } from '../nav/items'
+import { THEME_COLOR } from '../theme-constants'
+import { badgeCount, badgeText, isActivePath, withLogoutParam } from '../nav/items'
 import { StatusBar, envLabel } from '../StatusBar'
 import { useTheme } from '../theme'
 import { warmPageData } from '@/lib/prefetch-data'
@@ -36,6 +37,12 @@ describe('nav helpers', () => {
     expect(badgeText(12)).toBe('9+')
   })
 
+  it('counts nothing while ภาพรวม is open: that page says what is owed itself', () => {
+    expect(badgeCount({ '/debts': 5 }, '/debts', '/history')).toBe(5)
+    expect(badgeCount({ '/debts': 5 }, '/debts', '/')).toBe(0)
+    expect(badgeCount({}, '/debts', '/history')).toBe(0)
+  })
+
   it('adds ?logout=1 and keeps other parameters', () => {
     expect(withLogoutParam('/history', 'tab=expense')).toBe('/history?tab=expense&logout=1')
     expect(withLogoutParam('/', '')).toBe('/?logout=1')
@@ -50,7 +57,7 @@ describe('BottomNav', () => {
     render(<BottomNav />)
     const menu = screen.getByRole('navigation', { name: 'เมนูหลัก' })
     const links = within(menu).getAllByRole('link')
-    expect(links.map((l) => l.textContent)).toEqual(['ภาพรวม', 'ค้างชำระ', 'บันทึก', 'ประวัติ', 'เพิ่มเติม'])
+    expect(links.map((l) => l.textContent)).toEqual(['ภาพรวม', 'ค้างชำระ', 'บันทึก', 'ประวัติ', 'ลูกค้า'])
     expect(within(menu).getByRole('link', { name: 'ประวัติ' })).toHaveAttribute('aria-current', 'page')
     expect(within(menu).getByRole('link', { name: 'ภาพรวม' })).not.toHaveAttribute('aria-current')
   })
@@ -68,29 +75,33 @@ describe('BottomNav', () => {
     expect(warmPageData).toHaveBeenCalledWith('/debts')
   })
 
-  it('keeps five places on phones: ลูกค้า is reached from เพิ่มเติม, which stays marked (Q-1)', () => {
+  it('has ลูกค้า on phones too, marked on the page of one customer', () => {
     nav.pathname = '/customers/abc'
     render(<BottomNav />)
     const links = within(screen.getByRole('navigation', { name: 'เมนูหลัก' })).getAllByRole('link')
-    expect(links.map((l) => l.textContent)).toEqual(['ภาพรวม', 'ค้างชำระ', 'บันทึก', 'ประวัติ', 'เพิ่มเติม'])
-    expect(screen.getByRole('link', { name: 'เพิ่มเติม' })).toHaveAttribute('aria-current', 'page')
+    expect(links.map((l) => l.textContent)).toEqual(['ภาพรวม', 'ค้างชำระ', 'บันทึก', 'ประวัติ', 'ลูกค้า'])
+    expect(screen.getByRole('link', { name: 'ลูกค้า' })).toHaveAttribute('aria-current', 'page')
   })
 
-  it('shows a debts badge with the full number for screen readers', () => {
-    render(<BottomNav badges={{ '/debts': 12 }} />)
+  it('shows a debts badge with the full number for screen readers, except on ภาพรวม', () => {
+    nav.pathname = '/history'
+    const { rerender } = render(<BottomNav badges={{ '/debts': 12 }} />)
     const debts = screen.getByRole('link', { name: /ค้างชำระ/ })
     expect(debts).toHaveTextContent('9+')
-    expect(debts).toHaveTextContent('12 ราย')
+    expect(debts).toHaveTextContent('12 รายค้างชำระ')
+
+    nav.pathname = '/'
+    rerender(<BottomNav badges={{ '/debts': 12 }} />)
+    expect(screen.getByRole('link', { name: 'ค้างชำระ' })).toHaveTextContent(/^ค้างชำระ$/)
   })
 })
 
 describe('SideNav', () => {
-  it('links to /add as a button, shows the account and opens sign-out by URL', () => {
+  it('links to /add as a button and opens sign-out by URL', () => {
     nav.pathname = '/history'
     nav.search = 'tab=expense'
-    render(<SideNav email="owner@example.com" />)
+    render(<SideNav />)
     expect(screen.getByRole('link', { name: 'บันทึกรายการ' })).toHaveAttribute('href', '/add')
-    expect(screen.getByText('owner@example.com')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'ออกจากระบบ' })).toHaveAttribute('href', '/history?tab=expense&logout=1')
     // /add is the button above, not repeated in the list
     expect(within(screen.getByRole('navigation')).queryByRole('link', { name: 'บันทึก' })).toBeNull()
@@ -98,7 +109,7 @@ describe('SideNav', () => {
 
   it('lists ลูกค้า between ประวัติ and เพิ่มเติม and marks it on a customer page (Q-1)', () => {
     nav.pathname = '/customers/abc'
-    render(<SideNav email="owner@example.com" />)
+    render(<SideNav />)
     const links = within(screen.getByRole('navigation', { name: 'เมนูหลัก' })).getAllByRole('link')
     expect(links.map((l) => l.textContent)).toEqual(['ภาพรวม', 'ค้างชำระ', 'ประวัติ', 'ลูกค้า', 'เพิ่มเติม'])
     expect(screen.getByRole('link', { name: 'ลูกค้า' })).toHaveAttribute('aria-current', 'page')
@@ -109,7 +120,7 @@ describe('SideNav', () => {
 describe('StatusBar', () => {
   it('says which system this is outside production, and nothing on production', () => {
     expect(envLabel('production', 'production')).toBeNull()
-    expect(envLabel('preview', 'other')).toBe('ระบบทดสอบ (Preview) · ข้อมูลในหน้านี้ไม่ใช่ข้อมูลจริง')
+    expect(envLabel('preview', 'other')).toBe('ระบบทดสอบ ข้อมูลในหน้านี้ไม่ใช่ข้อมูลจริง')
     expect(envLabel('development', 'production')).toContain('กำลังใช้ฐานข้อมูลจริงของร้าน')
 
     const { container } = render(<StatusBar appEnv="production" database="production" />)
@@ -142,13 +153,13 @@ describe('theme', () => {
     document.head.appendChild(meta)
 
     render(<Toggle />)
-    expect(screen.getByRole('button')).toHaveTextContent('dark')
+    expect(screen.getByRole('button')).toHaveTextContent('light')
     fireEvent.click(screen.getByRole('button'))
 
-    expect(screen.getByRole('button')).toHaveTextContent('light')
-    expect(localStorage.getItem('car-care-theme')).toBe('light')
-    expect(document.documentElement).toHaveAttribute('data-theme', 'light')
-    expect(meta).toHaveAttribute('content', '#F3F6FD')
+    expect(screen.getByRole('button')).toHaveTextContent('dark')
+    expect(localStorage.getItem('car-care-theme')).toBe('dark')
+    expect(document.documentElement).toHaveAttribute('data-theme', 'dark')
+    expect(meta).toHaveAttribute('content', THEME_COLOR.dark)
     meta.remove()
   })
 })

@@ -148,19 +148,22 @@ describe('CustomerFormDialog', () => {
     name.focus()
     fireEvent.keyDown(name, { key: 'Enter' })
     expect(api.saveCustomer).not.toHaveBeenCalled()
-    expect(textbox('เบอร์')).toHaveFocus()
+    expect(textbox('เบอร์โทร')).toHaveFocus()
   })
 
   it('does not save without a name or with a wrong number, and lists what to fix (AC-01-2)', async () => {
     renderForm()
-    type('เบอร์', '0812')
-    await press('บันทึก')
+    type('เบอร์โทร', '0812')
+    await press('บันทึกลูกค้า')
     expect(api.saveCustomer).not.toHaveBeenCalled()
-    const summary = screen.getByText('กรุณาแก้ไข 2 ช่อง').closest('[role="alert"]')!
-    expect(summary).toHaveFocus()
-    expect(summary).toHaveTextContent('กรุณากรอกชื่อลูกค้า')
-    expect(summary).toHaveTextContent('เบอร์มือถือต้องมี 10 หลัก')
+    const summary = screen.getByRole('alert')
+    expect(summary).toHaveTextContent('ยังขาด ชื่อลูกค้าหรือเต็นท์')
+    expect(summary).toHaveTextContent('ต้องแก้ เบอร์โทร')
+    // Each box says it too, and the first one is ready to be typed in
+    expect(textbox(/ชื่อลูกค้า/)).toHaveFocus()
+    expect(textbox(/ชื่อลูกค้า/)).toHaveAccessibleDescription('ใส่ชื่อลูกค้า')
     expect(textbox(/ชื่อลูกค้า/)).toHaveAttribute('aria-invalid', 'true')
+    expect(textbox('เบอร์โทร')).toHaveAccessibleDescription(/เบอร์มือถือต้องมี 10 หลัก/)
   })
 
   it('saves a customer with 2 numbers and 2 vehicles in one call, once (AC-01-1, AC-01-3)', async () => {
@@ -169,19 +172,24 @@ describe('CustomerFormDialog', () => {
     const { onSaved } = renderForm()
 
     type(/ชื่อลูกค้า/, 'ทดสอบ เต็นท์ C')
-    type('เบอร์', '080-000-0005')
-    await press('เพิ่มเบอร์')
+    type('เบอร์โทร', '080-000-0005')
+    await press('เพิ่มอีกเบอร์')
     expect(textbox('เบอร์ 2')).toHaveFocus()
     type('เบอร์ 2', '080 000 0006')
     fireEvent.click(screen.getByRole('radio', { name: 'เบอร์หลัก: เบอร์ 2' }))
-    type('ทะเบียน', '5ชซ 2222')
+    type('ทะเบียนรถ', '5ชซ 2222')
+    await press(/^ประเภทรถ ยี่ห้อ รุ่น และสี/)
     fireEvent.click(screen.getByRole('radio', { name: 'รถกระบะ' }))
     fireEvent.change(screen.getByLabelText('ยี่ห้อ'), { target: { value: 'toyota' } })
     type('รุ่น', ' Hilux Revo ')
-    await press('เพิ่มรถ')
-    fireEvent.change(screen.getAllByRole('textbox', { name: 'ทะเบียน' })[1], { target: { value: '6ญฎ 3333' } })
+    // Folded away again, the line says what was filled in
+    await press(/^รถกระบะ TOYOTA Hilux Revo/)
+    expect(screen.queryByRole('radio', { name: 'รถกระบะ' })).toBeNull()
+    await press('เพิ่มอีกคัน')
+    expect(textbox('คันที่ 2')).toHaveFocus()
+    type('คันที่ 2', '6ญฎ 3333')
 
-    await press('บันทึก')
+    await press('บันทึกลูกค้า')
     // A second press while saving does nothing
     fireEvent.click(screen.getByRole('button', { name: /บันทึก/ }))
     expect(api.saveCustomer).toHaveBeenCalledOnce()
@@ -210,9 +218,9 @@ describe('CustomerFormDialog', () => {
     api.saveCustomer.mockResolvedValueOnce({ ok: false, error: appError('NETWORK') })
     renderForm()
     type(/ชื่อลูกค้า/, 'ทดสอบ เต็นท์ C')
-    await press('บันทึก')
+    await press('บันทึกลูกค้า')
     expect(screen.getByText('บันทึกไม่สำเร็จ ข้อมูลยังอยู่ในฟอร์ม')).toBeInTheDocument()
-    await press('บันทึก')
+    await press('บันทึกลูกค้า')
     const [first, second] = api.saveCustomer.mock.calls.map((call) => call[1].requestId)
     expect(second).toBe(first)
   })
@@ -220,25 +228,25 @@ describe('CustomerFormDialog', () => {
   it('a full plate of another customer needs "ย้ายรถมาที่ลูกค้านี้" (AC-08-1, AC-08-2)', async () => {
     renderForm()
     type(/ชื่อลูกค้า/, 'ทดสอบ เต็นท์ C')
-    type('ทะเบียน', '4จฉ-1111 ชร.')
+    type('ทะเบียนรถ', '4จฉ-1111 ชร.')
     expect(screen.getByText('ทะเบียนนี้อยู่กับ ทดสอบ คุณบี')).toBeInTheDocument()
-    await press('บันทึก')
+    await press('บันทึกลูกค้า')
     expect(api.saveCustomer).not.toHaveBeenCalled()
 
     await press('ย้ายรถมาที่ลูกค้านี้')
     expect(screen.getByText(/จะย้ายรถคันนี้จาก ทดสอบ คุณบี/)).toBeInTheDocument()
-    await press('บันทึก')
+    await press('บันทึกลูกค้า')
     expect(api.saveCustomer.mock.calls[0][1].moves).toEqual(['4จฉ1111'])
   })
 
   it('a digits-only plate or a number another customer has only warns (AC-08-3, AC-09-2)', async () => {
     renderForm()
     type(/ชื่อลูกค้า/, 'ทดสอบ เต็นท์ C')
-    type('ทะเบียน', '7777')
-    type('เบอร์', '080-000-0001')
+    type('ทะเบียนรถ', '7777')
+    type('เบอร์โทร', '080-000-0001')
     expect(screen.getByText(/ทะเบียน 7777 มีกับ ทดสอบ คุณบี ด้วย/)).toBeInTheDocument()
     expect(screen.getByText(/เบอร์นี้เป็นของ ทดสอบ เต็นท์ A ด้วย/)).toBeInTheDocument()
-    await press('บันทึก')
+    await press('บันทึกลูกค้า')
     expect(api.saveCustomer).toHaveBeenCalledOnce()
     expect(api.saveCustomer.mock.calls[0][1].moves).toEqual([])
   })
@@ -247,7 +255,7 @@ describe('CustomerFormDialog', () => {
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
     renderForm()
     expect(screen.getByRole('button', { name: /รอเชื่อมต่อ/ })).toBeDisabled()
-    expect(screen.getByText(/ไม่มีอินเทอร์เน็ต/)).toBeInTheDocument()
+    expect(screen.getByText('รอเชื่อมต่อแล้วกดบันทึกอีกครั้ง')).toBeInTheDocument()
   })
 
   it('keeps what was typed through a reload, and "ล้างฟอร์ม" forgets it (AC-01-5)', () => {
@@ -265,18 +273,18 @@ describe('CustomerFormDialog', () => {
 
   it('starts from the search text in the matching field (AC-02-5)', () => {
     const view = renderForm({ start: { query: '081-234' } })
-    expect(textbox('เบอร์')).toHaveValue('081234')
+    expect(textbox('เบอร์โทร')).toHaveValue('081234')
     view.unmount()
     sessionStorage.clear()
     renderForm({ start: { query: '1กข' } })
-    expect(textbox('ทะเบียน')).toHaveValue('1กข')
+    expect(textbox('ทะเบียนรถ')).toHaveValue('1กข')
   })
 
   it('asks before throwing away what was typed', async () => {
     const { onClose } = renderForm()
     type(/ชื่อลูกค้า/, 'ทดสอบ เต็นท์ D')
     await press('ยกเลิก')
-    const confirm = screen.getByRole('alertdialog', { name: 'ทิ้งข้อมูลที่กรอก?' })
+    const confirm = screen.getByRole('alertdialog', { name: 'ทิ้งข้อมูลที่กรอกใช่ไหม' })
     expect(within(confirm).getByRole('button', { name: 'กลับไปกรอกต่อ' })).toHaveFocus()
     fireEvent.click(within(confirm).getByRole('button', { name: 'ทิ้งข้อมูล' }))
     expect(onClose).toHaveBeenCalled()
@@ -286,12 +294,12 @@ describe('CustomerFormDialog', () => {
   it('edits with the loaded version and is disabled until something changes (AC-06-1)', async () => {
     const { onSaved } = renderForm({ customer: { ...A, updated_at: '2026-10-20T05:00:00Z' } })
     expect(screen.getByRole('heading', { name: 'แก้ไขลูกค้า' })).toBeInTheDocument()
-    expect(textbox('เบอร์ 1')).toHaveValue('0800000001')
-    expect(screen.getAllByRole('textbox', { name: 'ทะเบียน' })).toHaveLength(3)
-    expect(screen.getByRole('button', { name: 'บันทึก' })).toBeDisabled()
+    expect(textbox('เบอร์ 1')).toHaveValue('080-000-0001')
+    expect(screen.getAllByRole('textbox', { name: /^คันที่/ })).toHaveLength(3)
+    expect(screen.getByRole('button', { name: 'บันทึกลูกค้า' })).toBeDisabled()
 
     type(/ชื่อลูกค้า/, 'ทดสอบ เต็นท์ A2')
-    await press('บันทึก')
+    await press('บันทึกลูกค้า')
     expect(api.saveCustomer.mock.calls[0][1]).toEqual({ id: 'a', expectedUpdatedAt: '2026-10-20T05:00:00Z', requestId: null, moves: [] })
     expect(onSaved).toHaveBeenCalledWith({ id: 'new-id', updated_at: null }, false)
   })
@@ -300,7 +308,7 @@ describe('CustomerFormDialog', () => {
     api.saveCustomer.mockResolvedValueOnce({ ok: false, error: appError('CONFLICT') })
     const { onReload } = renderForm({ customer: A })
     type(/ชื่อลูกค้า/, 'ทดสอบ เต็นท์ A2')
-    await press('บันทึก')
+    await press('บันทึกลูกค้า')
     expect(screen.getByText('ลูกค้านี้ถูกแก้จากเครื่องอื่น')).toBeInTheDocument()
     await press('โหลดข้อมูลล่าสุด')
     expect(onReload).toHaveBeenCalled()
@@ -310,7 +318,7 @@ describe('CustomerFormDialog', () => {
     api.saveCustomer.mockResolvedValueOnce({ ok: false, error: appError('NOT_FOUND') })
     const first = renderForm({ customer: A })
     type(/ชื่อลูกค้า/, 'ทดสอบ เต็นท์ A2')
-    await press('บันทึก')
+    await press('บันทึกลูกค้า')
     expect(first.onClose).toHaveBeenCalled()
     expect(screen.getByRole('status')).toHaveTextContent('ไม่พบลูกค้านี้')
     first.unmount()
@@ -318,7 +326,7 @@ describe('CustomerFormDialog', () => {
     api.saveCustomer.mockResolvedValueOnce({ ok: false, error: { ...appError('VALIDATION'), field: 'plate' } })
     const second = renderForm()
     type(/ชื่อลูกค้า/, 'ทดสอบ เต็นท์ C')
-    await press('บันทึก')
+    await press('บันทึกลูกค้า')
     expect(second.onReload).toHaveBeenCalled()
     expect(screen.getByText('ทะเบียนนี้เพิ่งถูกเพิ่มให้ลูกค้าคนอื่น')).toBeInTheDocument()
   })
@@ -332,7 +340,8 @@ async function renderList() {
       <CustomersScreen userId="user-1" />
     </ToastProvider>,
   )
-  await screen.findByText('ทั้งหมด 2 ราย')
+  // While searching it says how many were found instead
+  await screen.findByText(/^(ทั้งหมด|พบ) \d+ ราย$/)
 }
 
 describe('CustomersScreen', () => {
@@ -340,20 +349,24 @@ describe('CustomersScreen', () => {
     await renderList()
     expect(screen.getByRole('link', { name: /^ทดสอบ เต็นท์ A/ })).toHaveAttribute('href', '/customers/a')
     expect(screen.getByRole('link', { name: 'โทร 080-000-0001 ทดสอบ เต็นท์ A' })).toHaveAttribute('href', 'tel:0800000001')
-    // The first vehicle with its brand and model (owner request, M013)
-    expect(screen.getByText('1กข 1234 · TOYOTA Hilux Revo · +2 คัน')).toBeInTheDocument()
+    // The first two cars as plates, and how many more there are
+    const row = screen.getByRole('link', { name: 'ทดสอบ เต็นท์ A' }).closest('li')!
+    expect(row).toHaveTextContent('1กข 1234 2ขค 5678 +1 คัน')
+    expect(row).toHaveTextContent('080-000-0001')
   })
 
   it.each([
-    ['เต็นท์', 'ตรงกับ: ชื่อ'],
-    ['0002', 'ตรงกับ: เบอร์ 080-000-0002'],
-    ['000-0002', 'ตรงกับ: เบอร์ 080-000-0002'],
-    ['1 กข', 'ตรงกับ: ทะเบียน 1กข 1234'],
-    ['5678', 'ตรงกับ: ทะเบียน 2ขค 5678'],
+    ['เต็นท์', null],
+    ['0002', 'ตรงกับเบอร์ 080-000-0002'],
+    ['000-0002', 'ตรงกับเบอร์ 080-000-0002'],
+    ['1 กข', 'ตรงกับทะเบียน 1กข 1234'],
+    ['5678', 'ตรงกับทะเบียน 2ขค 5678'],
   ])('finds "%s" and says which field matched (AC-02-1..3)', async (query, match) => {
     await renderList()
     fireEvent.change(screen.getByRole('searchbox', { name: 'ค้นหาชื่อ เบอร์ หรือทะเบียน' }), { target: { value: query } })
-    expect(screen.getByText(match)).toBeInTheDocument()
+    // A name that matches can be seen already
+    if (match) expect(screen.getByText(match)).toBeInTheDocument()
+    else expect(screen.queryByText(/^ตรงกับ/)).toBeNull()
     expect(screen.getByText('พบ 1 ราย')).toBeInTheDocument()
     expect(screen.queryByText('ทดสอบ คุณบี')).toBeNull()
   })
@@ -374,7 +387,7 @@ describe('CustomersScreen', () => {
       render(ui, { container, hydrate: true })
     })
     expect(screen.getByRole('searchbox')).toHaveValue('5678')
-    expect(screen.getByText('ตรงกับ: ทะเบียน 2ขค 5678')).toBeInTheDocument()
+    expect(screen.getByText('ตรงกับทะเบียน 2ขค 5678')).toBeInTheDocument()
   })
 
   it('writes the search to the URL without a server request (AC-02-4)', async () => {
@@ -406,7 +419,7 @@ describe('CustomersScreen', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     await renderList()
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'ทดสอบ ใหม่' } })
-    fireEvent.click(screen.getByRole('button', { name: 'เพิ่มลูกค้าใหม่ชื่อ ทดสอบ ใหม่' }))
+    fireEvent.click(screen.getByRole('button', { name: 'เพิ่มเป็นลูกค้าใหม่' }))
     await act(async () => {
       vi.advanceTimersByTime(1000)
     })
@@ -420,7 +433,7 @@ describe('CustomersScreen', () => {
     nav.search = 'q=0812'
     await renderList()
     expect(screen.getByText('ไม่พบ “0812”')).toBeInTheDocument()
-    await press('เพิ่มลูกค้าใหม่ด้วยเบอร์ 0812')
+    await press('เพิ่มเป็นลูกค้าใหม่')
     expect(pushState).toHaveBeenCalledWith(null, '', '/customers?q=0812&new=search')
   })
 
@@ -429,10 +442,10 @@ describe('CustomersScreen', () => {
     await renderList()
     // The dialog opens once the directory has loaded
     expect(await screen.findByRole('heading', { name: 'เพิ่มลูกค้า' })).toBeInTheDocument()
-    expect(textbox('เบอร์')).toHaveValue('0812')
-    type('เบอร์', '080-000-0007')
+    expect(textbox('เบอร์โทร')).toHaveValue('0812')
+    type('เบอร์โทร', '080-000-0007')
     type(/ชื่อลูกค้า/, 'ทดสอบ เต็นท์ E')
-    await press('บันทึก')
+    await press('บันทึกลูกค้า')
     expect(nav.replace).toHaveBeenCalledWith('/customers/new-id')
   })
 
@@ -446,7 +459,7 @@ describe('CustomersScreen', () => {
     expect(await screen.findByText('ยังไม่มีลูกค้า')).toBeInTheDocument()
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'ทดสอบ เต็นท์ F' } })
     expect(screen.getByText('ไม่พบ “ทดสอบ เต็นท์ F”')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'เพิ่มลูกค้าใหม่ชื่อ ทดสอบ เต็นท์ F' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'เพิ่มเป็นลูกค้าใหม่' })).toBeInTheDocument()
   })
 
   it('shows a load failure with a retry instead of an empty list', async () => {
@@ -459,6 +472,178 @@ describe('CustomersScreen', () => {
     expect(await screen.findByText('โหลดรายชื่อลูกค้าไม่สำเร็จ')).toBeInTheDocument()
     await press('ลองอีกครั้ง')
     expect(await screen.findByText('ทั้งหมด 2 ราย')).toBeInTheDocument()
+  })
+})
+
+// ── From 700px: one customer beside the names ────────────────────────────────
+
+describe('CustomersScreen with room beside the names', () => {
+  beforeEach(() => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: true, media: query, addEventListener: () => {}, removeEventListener: () => {} }))
+    // Not in jsdom
+    Element.prototype.scrollIntoView = vi.fn()
+  })
+  afterEach(() => vi.unstubAllGlobals())
+
+  const nameButton = (name: string) => screen.getByRole('button', { name })
+  const card = (name: string) => screen.getByRole('region', { name })
+  const history = (over: object) => ({ ok: true, data: { ...noHistory, ...over } })
+
+  it('shows the first customer at once, and another one when picked, with the address kept', async () => {
+    await renderList()
+    expect(nameButton('ทดสอบ คุณบี')).toHaveAttribute('aria-pressed', 'true')
+    expect(within(card('ทดสอบ คุณบี')).getByText('4จฉ 1111')).toBeInTheDocument()
+
+    await press('ทดสอบ เต็นท์ A')
+    expect(new URLSearchParams(window.location.search).get('who')).toBe('a')
+    const a = card('ทดสอบ เต็นท์ A')
+    expect(screen.queryByRole('region', { name: 'ทดสอบ คุณบี' })).toBeNull()
+    // Every number with call and copy, the main one marked, and every car
+    expect(within(a).getByRole('link', { name: 'โทร 080-000-0002 ทดสอบ เต็นท์ A' })).toHaveAttribute('href', 'tel:0800000002')
+    expect(within(a).getAllByRole('button', { name: /^คัดลอกเบอร์/ })).toHaveLength(2)
+    expect(within(a).getAllByText('เบอร์หลัก')).toHaveLength(1)
+    const cars = within(a).getByRole('list', { name: 'รถ' })
+    expect(within(cars).getAllByRole('listitem').map((li) => li.textContent?.replace(/\s+/g, ' ').trim())).toEqual(['1กข 1234 รถกระบะ TOYOTA Hilux Revo', '2ขค 5678', '3คง 9'])
+    expect(a).toHaveTextContent('รถในสมุด3 คัน')
+    // No page is opened, and nothing asks the server for one
+    expect(nav.push).not.toHaveBeenCalled()
+  })
+
+  it('goes through the names with the arrow keys; Enter goes on in the card and Escape back', async () => {
+    await renderList()
+    nameButton('ทดสอบ คุณบี').focus()
+    fireEvent.keyDown(nameButton('ทดสอบ คุณบี'), { key: 'ArrowDown' })
+    expect(nameButton('ทดสอบ เต็นท์ A')).toHaveFocus()
+    expect(card('ทดสอบ เต็นท์ A')).toBeInTheDocument()
+    // At the last name nothing happens
+    fireEvent.keyDown(nameButton('ทดสอบ เต็นท์ A'), { key: 'ArrowDown' })
+    expect(nameButton('ทดสอบ เต็นท์ A')).toHaveFocus()
+
+    // Enter is a click without a pointer
+    fireEvent.click(nameButton('ทดสอบ เต็นท์ A'), { detail: 0 })
+    expect(card('ทดสอบ เต็นท์ A')).toHaveFocus()
+    fireEvent.keyDown(card('ทดสอบ เต็นท์ A'), { key: 'Escape' })
+    expect(nameButton('ทดสอบ เต็นท์ A')).toHaveFocus()
+    // And once more
+    fireEvent.click(nameButton('ทดสอบ เต็นท์ A'), { detail: 0 })
+    expect(card('ทดสอบ เต็นท์ A')).toHaveFocus()
+  })
+
+  it('a search shows its best match, with the car it is about first', async () => {
+    nav.search = 'who=b'
+    await renderList()
+    expect(card('ทดสอบ คุณบี')).toBeInTheDocument()
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: '5678' } })
+    const a = card('ทดสอบ เต็นท์ A')
+    expect(within(a).getAllByRole('listitem').filter((li) => li.closest('[aria-label="รถ"]'))[0]).toHaveTextContent('2ขค 5678')
+  })
+
+  it('calls the number that was searched for from the list', async () => {
+    await renderList()
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: '0002' } })
+    const row = nameButton('ทดสอบ เต็นท์ A').closest('li')!
+    expect(within(row).getByRole('link', { name: 'โทร 080-000-0002 ทดสอบ เต็นท์ A' })).toBeInTheDocument()
+  })
+
+  it('says how often they came, what they owe and the latest records', async () => {
+    nav.search = 'who=a'
+    api.getCustomerHistory.mockResolvedValue(
+      history({
+        visits: 23,
+        lastVisit: '2026-10-18T05:00:00Z',
+        total: 5200,
+        unpaidTotal: 600,
+        unpaidCount: 2,
+        digitsOnly: 1,
+        recent: [{ record: job('r1', '1กข 1234', 300, 'unpaid', '2026-10-18T05:00:00Z'), sure: true }, { record: job('r2', '1234', 300, 'unpaid', '2026-10-10T05:00:00Z'), sure: false }],
+      }),
+    )
+    await renderList()
+    const part = screen.getByRole('region', { name: 'ประวัติการมาใช้บริการ' })
+    await waitFor(() => expect(part).toHaveTextContent('มาใช้บริการ23 ครั้ง'))
+    expect(api.getCustomerHistory).toHaveBeenCalledTimes(1)
+    expect(api.getCustomerHistory).toHaveBeenCalledWith('a', 10)
+    expect(part).toHaveTextContent(/ล่าสุดอา\. 18 ต\.ค\./)
+    expect(part).toHaveTextContent('ยอดรวม฿5,200')
+    expect(part).toHaveTextContent('ค้างชำระ 2 คัน฿600')
+    expect(part).toHaveTextContent('นับรวม 1 รายการที่ทะเบียนตรงแค่ตัวเลข อาจเป็นรถคันอื่น')
+    expect(part).toHaveTextContent('รายการล่าสุด (2 จาก 23)')
+    expect(within(part).getByRole('button', { name: /^1234.*ทะเบียนตรงแค่ตัวเลข/ })).toBeInTheDocument()
+    fireEvent.click(within(part).getByRole('button', { name: /^1กข 1234/ }))
+    expect(new URLSearchParams(window.location.search).get('edit')).toBe('income:r1')
+  })
+
+  it('a customer who never came owes nothing, and there is no line that says ฿0 is owed', async () => {
+    await renderList()
+    const part = screen.getByRole('region', { name: 'ประวัติการมาใช้บริการ' })
+    await waitFor(() => expect(part).toHaveTextContent('ล่าสุดยังไม่เคย'))
+    expect(part).not.toHaveTextContent('ค้างชำระ')
+    expect(part).not.toHaveTextContent('รายการล่าสุด')
+  })
+
+  it('a history that failed to load can be asked for again; the rest of the card stays', async () => {
+    api.getCustomerHistory.mockResolvedValueOnce({ ok: false, error: appError('SERVER') })
+    await renderList()
+    expect(await screen.findByText('โหลดประวัติไม่สำเร็จ')).toBeInTheDocument()
+    expect(card('ทดสอบ คุณบี')).toHaveTextContent('รถในสมุด2 คัน')
+    await press('ลองอีกครั้ง')
+    await waitFor(() => expect(card('ทดสอบ คุณบี')).toHaveTextContent('ล่าสุดยังไม่เคย'))
+  })
+
+  it('shows nine cars and the rest on demand', async () => {
+    const many = customer('m', 'ทดสอบ รถเยอะ', [], Array.from({ length: 12 }, (_, i) => vehicle(`m${i}`, `9ฮฮ ${i + 1}`, i)))
+    api.listCustomers.mockResolvedValue({ ok: true, data: [many] })
+    await renderList()
+    const cars = within(card('ทดสอบ รถเยอะ')).getByRole('list', { name: 'รถ' })
+    expect(within(cars).getAllByRole('listitem')).toHaveLength(9)
+    await press('ดูอีก 3 คัน')
+    expect(within(cars).getAllByRole('listitem')).toHaveLength(12)
+    expect(screen.queryByRole('button', { name: /^ดูอีก/ })).toBeNull()
+  })
+
+  it('deletes after the question, and goes on with the next customer', async () => {
+    nav.search = 'who=a'
+    await renderList()
+    await press('ลบลูกค้า')
+    const confirm = screen.getByRole('alertdialog', { name: 'ลบ ทดสอบ เต็นท์ A ใช่ไหม' })
+    await act(async () => {
+      fireEvent.click(within(confirm).getByRole('button', { name: 'ลบลูกค้า' }))
+    })
+    expect(api.deleteCustomer).toHaveBeenCalledWith('a')
+    expect(screen.queryByRole('button', { name: 'ทดสอบ เต็นท์ A' })).toBeNull()
+    expect(card('ทดสอบ คุณบี')).toBeInTheDocument()
+    expect(screen.getByText('ทั้งหมด 1 ราย')).toBeInTheDocument()
+    expect(nav.replace).not.toHaveBeenCalled()
+  })
+
+  it('a new customer stands beside the names after saving, whatever was searched for', async () => {
+    nav.search = 'q=xyz&new=1'
+    await renderList()
+    const added = customer('new-id', 'ทดสอบ เต็นท์ E', [], [])
+    await screen.findByRole('dialog', { name: 'เพิ่มลูกค้า' })
+    type(/ชื่อลูกค้า/, added.name)
+    api.listCustomers.mockResolvedValue({ ok: true, data: [A, B, added] })
+    await press('บันทึกลูกค้า')
+    await waitFor(() => expect(card('ทดสอบ เต็นท์ E')).toBeInTheDocument())
+    expect(screen.getByRole('searchbox')).toHaveValue('')
+    expect(screen.getByText('ทั้งหมด 3 ราย')).toBeInTheDocument()
+    expect(nav.replace).not.toHaveBeenCalled()
+  })
+
+  it('the pencil opens the form of the customer shown, and saves a plate nobody touched as it was', async () => {
+    const plain = customer('c', 'ทดสอบ เต็นท์ C', [phone('p9', '0800000009', { is_primary: true })], [vehicle('v9', '7กก1234')])
+    api.listCustomers.mockResolvedValue({ ok: true, data: [plain] })
+    nav.search = 'who=c&edit=customer:c'
+    await renderList()
+    expect(await screen.findByRole('heading', { name: 'แก้ไขลูกค้า' })).toBeInTheDocument()
+    // Shown as it is read on the car
+    expect(textbox('ทะเบียนรถ')).toHaveValue('7กก 1234')
+    expect(textbox('เบอร์โทร')).toHaveValue('080-000-0009')
+    type('หมายเหตุ', 'รับบิลสิ้นเดือน')
+    await press('บันทึกลูกค้า')
+    const [payload] = api.saveCustomer.mock.calls[0]
+    expect(payload.vehicles[0].plate).toBe('7กก1234')
+    expect(payload.phones[0].number).toBe('0800000009')
   })
 })
 
@@ -496,7 +681,7 @@ describe('CustomerDetailScreen', () => {
       </ToastProvider>,
     )
     expect(await screen.findByRole('heading', { name: 'แก้ไขลูกค้า' })).toBeInTheDocument()
-    expect(textbox('เบอร์')).toHaveFocus()
+    expect(textbox('เบอร์โทร')).toHaveFocus()
     pushState.mockRestore()
   })
 
@@ -508,21 +693,41 @@ describe('CustomerDetailScreen', () => {
     expect(screen.getAllByRole('button', { name: /คัดลอกเบอร์/ })).toHaveLength(2)
     expect(screen.getByText('เบอร์หลัก')).toBeInTheDocument()
     for (const plate of ['1กข 1234', '2ขค 5678', '3คง 9']) expect(screen.getByText(plate)).toBeInTheDocument()
-    expect(screen.getByText('รถกระบะ · TOYOTA Hilux Revo')).toBeInTheDocument()
+    // The type is said by the picture, and in words to a screen reader
+    const cars = screen.getByRole('list', { name: 'รถ' })
+    expect(within(cars).getAllByRole('listitem')[0]).toHaveTextContent('1กข 1234 รถกระบะ TOYOTA Hilux Revo')
+    expect(screen.getByText('รถ 3 คัน')).toBeInTheDocument()
+  })
+
+  it('shows two rows of cars, and all of them with one tap', async () => {
+    api.listCustomers.mockResolvedValue({ ok: true, data: [customer('a', 'ทดสอบ เต็นท์ A', [], Array.from({ length: 11 }, (_, i) => vehicle(`v${i}`, `1กข ${i + 1}`, i)))] })
+    await renderDetail()
+    const cars = await screen.findByRole('list', { name: 'รถ' })
+    // Nothing but the plates is known: four in a line
+    expect(within(cars).getAllByRole('listitem')).toHaveLength(8)
+    expect(screen.getByText('รถ 11 คัน')).toBeInTheDocument()
+    await press('ดูอีก 3 คัน')
+    // The free bay that fills the last line is only a picture
+    expect(within(cars).getAllByRole('listitem')).toHaveLength(11)
+    expect(cars).toHaveFocus()
+    expect(screen.queryByRole('button', { name: /^ดูอีก/ })).toBeNull()
   })
 
   it('says when the customer does not exist (AC-05-2)', async () => {
     await renderDetail('missing')
     expect(await screen.findByText('ไม่พบลูกค้านี้')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'กลับรายชื่อลูกค้า' })).toHaveAttribute('href', '/customers')
+    // The arrow at the top and the button in the message both go back to the list
+    const links = screen.getAllByRole('link', { name: 'กลับรายชื่อลูกค้า' })
+    expect(links).toHaveLength(2)
+    for (const link of links) expect(link).toHaveAttribute('href', '/customers')
   })
 
   it('deletes after a confirmation that says what goes and what stays (AC-07-1, AC-07-2)', async () => {
     await renderDetail()
     await screen.findByRole('heading', { level: 1 })
     await press('ลบลูกค้า')
-    const confirm = screen.getByRole('alertdialog', { name: 'ลบ ทดสอบ เต็นท์ A?' })
-    expect(confirm).toHaveTextContent('เบอร์ 2 เบอร์ · รถ 3 คัน จะถูกลบด้วย')
+    const confirm = screen.getByRole('alertdialog', { name: 'ลบ ทดสอบ เต็นท์ A ใช่ไหม' })
+    expect(confirm).toHaveTextContent('เบอร์ 2 เบอร์ และรถ 3 คัน จะถูกลบด้วย')
     expect(confirm).toHaveTextContent('ประวัติการล้างรถไม่ถูกลบ')
     expect(within(confirm).getByRole('button', { name: 'ยกเลิก' })).toHaveFocus()
 
@@ -542,7 +747,7 @@ describe('CustomerDetailScreen', () => {
   })
 })
 
-describe('CustomerHistoryCard on the customer page (US-12)', () => {
+describe('History on the customer page (US-12)', () => {
   it('shows visits, last visit, totals and the latest jobs; a job opens the edit dialog', async () => {
     api.getCustomerHistory.mockResolvedValue({
       ok: true,
@@ -563,9 +768,9 @@ describe('CustomerHistoryCard on the customer page (US-12)', () => {
     const card = await screen.findByRole('region', { name: 'ประวัติการมาใช้บริการ' })
     await waitFor(() => expect(card).toHaveTextContent('23 ครั้ง'))
     expect(api.getCustomerHistory).toHaveBeenCalledWith('a', 10)
-    expect(card).toHaveTextContent('18 ต.ค. 2569')
+    expect(card).toHaveTextContent(/ล่าสุดอา\. 18 ต\.ค\./)
     expect(card).toHaveTextContent('฿5,200')
-    expect(card).toHaveTextContent('฿600 (2 รายการ)')
+    expect(card).toHaveTextContent('ค้างชำระ 2 คัน฿600')
     expect(card).toHaveTextContent('รวม 1 รายการที่ทะเบียนตรงแค่ตัวเลข')
     expect(card).toHaveTextContent('รายการล่าสุด (2 จาก 23)')
     expect(within(card).getByRole('button', { name: /^1234.*ทะเบียนตรงแค่ตัวเลข/ })).toBeInTheDocument()
@@ -575,9 +780,11 @@ describe('CustomerHistoryCard on the customer page (US-12)', () => {
     pushState.mockRestore()
   })
 
-  it('says when no job matches, and shows a load failure with a retry', async () => {
+  it('says when they never came, without a line for what is owed', async () => {
     await renderDetail()
-    expect(await screen.findByText('ยังไม่มีรายการที่ตรงกับทะเบียนหรือชื่อของลูกค้านี้')).toBeInTheDocument()
+    expect(await screen.findByText('ยังไม่เคย')).toBeInTheDocument()
+    expect(screen.queryByText(/ค้างชำระ/)).toBeNull()
+    expect(screen.queryByRole('heading', { name: /^รายการล่าสุด/ })).toBeNull()
   })
 
   it('a failed load can be retried without leaving the page', async () => {
@@ -585,6 +792,6 @@ describe('CustomerHistoryCard on the customer page (US-12)', () => {
     await renderDetail()
     expect(await screen.findByText('โหลดประวัติไม่สำเร็จ')).toBeInTheDocument()
     await press('ลองอีกครั้ง')
-    expect(await screen.findByText('ยังไม่มีรายการที่ตรงกับทะเบียนหรือชื่อของลูกค้านี้')).toBeInTheDocument()
+    expect(await screen.findByText('ยังไม่เคย')).toBeInTheDocument()
   })
 })

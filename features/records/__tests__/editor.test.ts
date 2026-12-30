@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   EMPTY_EXPENSE,
   EMPTY_INCOME,
+  INCOME_FIELDS,
   checkExpense,
   checkIncome,
   expenseRow,
@@ -11,7 +12,10 @@ import {
   isExpenseDirty,
   isIncomeDirty,
   needsNameWarning,
+  nextCarNumber,
   nextIncome,
+  problemLines,
+  quickPrices,
   recentPriceKey,
   unusualPrice,
   withRecentPrice,
@@ -27,9 +31,9 @@ describe('checkIncome (AC-04-2)', () => {
     const result = checkIncome(EMPTY_INCOME)
     expect(result.ok).toBe(false)
     expect(!result.ok && result.errors).toEqual([
-      { id: 'income-plate', label: 'ป้ายทะเบียน', message: 'กรุณากรอกป้ายทะเบียน' },
-      { id: 'income-car-type', label: 'ประเภทรถ', message: 'กรุณาเลือกประเภทรถ' },
-      { id: 'income-price', label: 'ราคา', message: 'กรุณากรอกราคา' },
+      { id: 'income-plate', label: 'ป้ายทะเบียน', message: 'ใส่ป้ายทะเบียน' },
+      { id: 'income-car-type', label: 'ประเภทรถ', message: 'เลือกประเภทรถ' },
+      { id: 'income-price', label: 'ราคา', message: 'ใส่ราคา' },
     ])
   })
 
@@ -45,9 +49,49 @@ describe('checkExpense (AC-10-2)', () => {
     const result = checkExpense({ ...EMPTY_EXPENSE, amount: '0' })
     expect(!result.ok && result.errors.map((e) => [e.id, e.message])).toEqual([
       ['expense-amount', 'จำนวนเงินต้องมากกว่า 0'],
-      ['expense-title', 'กรุณาระบุรายการจ่าย'],
+      ['expense-title', 'เลือกหรือพิมพ์รายการ'],
     ])
     expect(checkExpense({ title: 'ค่าน้ำยา', amount: '300', note: '' }).ok).toBe(true)
+  })
+})
+
+describe('problemLines (the save bar)', () => {
+  const lines = (draft: typeof EMPTY_INCOME) => {
+    const checked = checkIncome(draft)
+    return problemLines(checked.ok ? [] : checked.errors, INCOME_FIELDS, draft)
+  }
+
+  it('names what is still empty, in the order of the form', () => {
+    expect(lines(EMPTY_INCOME)).toEqual(['ยังขาด ป้ายทะเบียน, ประเภทรถ, ราคา'])
+  })
+
+  it('keeps what was filled in wrong apart from what is missing', () => {
+    expect(lines({ ...EMPTY_INCOME, plate: 'กข 1234', price: '12.50' })).toEqual(['ยังขาด ประเภทรถ', 'ต้องแก้ ราคา'])
+    expect(lines({ ...EMPTY_INCOME, plate: 'กข 1234', carType: 'sedan', price: '200' })).toEqual([])
+  })
+})
+
+describe('nextCarNumber', () => {
+  const car = (seq_number: number | null) => ({ seq_number })
+
+  it('counts on from the highest number of the day, as the database does', () => {
+    expect(nextCarNumber([])).toBe(1)
+    expect(nextCarNumber([car(3), car(2), car(1)])).toBe(4)
+    // One was deleted: its number is not used again
+    expect(nextCarNumber([car(5), car(2)])).toBe(6)
+  })
+
+  it('leaves a number for every car still on its way', () => {
+    expect(nextCarNumber([car(null), car(null), car(3)])).toBe(6)
+  })
+})
+
+describe('quickPrices', () => {
+  it('knows what a wash costs, and offers the last prices used for the rest', () => {
+    expect(quickPrices('wash', 'pickup', [999])).toEqual([300, 340])
+    expect(quickPrices('wash', 'van', [500])).toEqual([500])
+    expect(quickPrices('polish', 'sedan', [1800, 1500])).toEqual([1800, 1500])
+    expect(quickPrices('wash', null, [500])).toEqual([])
   })
 })
 

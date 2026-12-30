@@ -1,5 +1,6 @@
 // Starts loading a page's data a moment before it opens (speed work 3c, ADR-29): on a tap
-// on a link (with AppLink's page prefetch) and when the device is idle (IdlePrefetch).
+// on a link (with AppLink's page prefetch) and when the device is idle (IdlePrefetch, which
+// also loads the menu's pages themselves).
 // The loaders live in their own chunk (features/page-data.ts), so the shell every page
 // downloads does not grow; it is fetched the first time it is needed.
 
@@ -28,9 +29,9 @@ export function warmPageData(href: string): void {
     })
 }
 
-/** The device is idle: what the other tabs show first, if not kept yet */
-export function warmOtherPagesData(current: string): void {
+/** The device is idle: what the other tabs show first, if neither kept nor in a page loaded `ahead` */
+export function warmOtherPagesData(current: string, ahead: ReadonlyMap<string, number>): void {
   pageData()
-    .then((m) => m.warmOtherPages(current))
+    .then((m) => m.warmOtherPages(current, ahead))
     .catch(() => {})
 }

@@ -2,11 +2,11 @@
 
 import { useCallback, useSyncExternalStore } from 'react'
 
-// Theme switching (design-to-code-map.md §2). Same attribute and storage key as v1 so
-// people keep the theme they chose. The inline script in app/layout.tsx applies it
-// before the first paint; this module only changes it afterwards.
+// Theme switching. Same attribute and storage key as v1 so people keep the theme they
+// chose. The inline script in app/layout.tsx applies it before the first paint; this module
+// only changes it afterwards.
 
-import { THEME_COLOR, THEME_STORAGE_KEY, type Theme } from './theme-constants'
+import { DEFAULT_THEME, THEME_COLOR, THEME_STORAGE_KEY, type Theme } from './theme-constants'
 
 export { THEME_COLOR, THEME_STORAGE_KEY, type Theme }
 
@@ -14,9 +14,9 @@ const CHANGE_EVENT = 'car-care-theme-change'
 
 function readTheme(): Theme {
   try {
-    return localStorage.getItem(THEME_STORAGE_KEY) === 'light' ? 'light' : 'dark'
+    return localStorage.getItem(THEME_STORAGE_KEY) === 'dark' ? 'dark' : 'light'
   } catch {
-    return 'dark'
+    return DEFAULT_THEME
   }
 }
 
@@ -38,7 +38,7 @@ export function applyTheme(theme: Theme) {
 }
 
 export function useTheme() {
-  const theme = useSyncExternalStore(subscribe, readTheme, () => 'dark' as Theme)
+  const theme = useSyncExternalStore(subscribe, readTheme, () => DEFAULT_THEME)
 
   const setTheme = useCallback((next: Theme) => {
     try {

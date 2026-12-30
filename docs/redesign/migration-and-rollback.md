@@ -79,6 +79,6 @@
 ## 7. Client-side state
 | State | ผลจาก rollback | การจัดการ |
 |---|---|---|
-| `localStorage` (`car-care-theme`, `remembered_email`, `recentCustomers`, `last_bill_number`) | ทุกเวอร์ชันใช้ key เดิม | **ห้ามเปลี่ยนชื่อ key** ในแผนนี้ |
+| `localStorage` (`car-care-theme`, `remembered_email`, `recentCustomers`, `last_bill_number`) | ทุกเวอร์ชันใช้ key เดิม · ใบแจ้งยอดใหม่ใช้ `last_bill_code` และไม่แตะ `last_bill_number` | **ห้ามเปลี่ยนชื่อ key** ในแผนนี้ |
 | `sessionStorage` draft (ใหม่ใน v2) | v1 ไม่อ่าน (ไม่มีผล) | prefix `cc:v2:draft:` |
 | PWA manifest | rollback แล้ว manifest เก่ากลับมา | ไม่มีผลต่อข้อมูล |

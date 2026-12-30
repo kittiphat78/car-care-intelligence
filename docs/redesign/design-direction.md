@@ -1,6 +1,6 @@
 # Design Direction — Step 04
 
-> **2026-11-14 · ADR-28:** หน้าตาเปลี่ยนเป็นแบบกระจก (Glass) และฟอนต์ Noto Sans Thai แทน Sarabun (บิล PDF ยังใช้ Sarabun) · ทิศทางใหม่อยู่ที่ `docs/design-system/car-care-glass/APP.md` · หลักการเรื่องสีมีความหมายเดียว (DP-2), ตัวเลขเงินเป็นพระเอก และไม่พึ่งสีอย่างเดียวยังใช้ต่อ · ข้อ "ไม่มี gradient หรือ blur" (DP-6) เปลี่ยนเป็น: แสงไล่สีเฉพาะพื้นหลังและหัวข้อ, blur เฉพาะชิ้นที่ลอยทับ
+> **เอกสารประวัติ** ของ Step 04 · หน้าตาปัจจุบัน (ADR-32, 2026-12-30) อยู่ที่ [`docs/design-system/APP.md`](../design-system/APP.md) · หลักการที่ยังใช้: สีมีความหมายเดียว (DP-2) ปุ่มหลักหนึ่งปุ่มต่อหน้าจอ (DP-3) สถานะไม่พึ่งสีอย่างเดียว (DP-4) component เดียวกันทำงานเหมือนกันทุกหน้า (DP-5) และโหลดไม่สำเร็จไม่แสดง ฿0 (DP-7)
 
 > วันที่: 2026-10-14 · Branch: `docs/redesign-step-04-design-system`
 > Input: `personas.md`, `ux-audit.md`, `information-architecture.md`, D-12 (มือถือ + tablet + PC), D-13 ("ดูง่าย แต่มือโปร")

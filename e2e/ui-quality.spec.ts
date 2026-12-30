@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { localSupabase } from './global-setup'
-import { expectAccessible, signIn, uniquePlate } from './helpers'
+import { animationsDone, expectAccessible, openHistoryRow, openOtherFields, signIn, uniquePlate } from './helpers'
 
 // Step 08 · Responsive layout, accessibility in both themes, keyboard-only use.
 
@@ -18,8 +18,10 @@ test('no page is wider than the narrowest phone (320 px)', async ({ page }) => {
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
     const overflow = await page.evaluate(() => {
       const width = window.innerWidth
-      // Anything inside the page (not the off-screen skip link) reaching past the edge
+      // Anything inside the page (not the off-screen skip link) reaching past the edge. The lines
+      // of a drawing may: the drawing cuts them off at its own edge, and that edge is checked
       const wide = [...document.querySelectorAll('main *, nav *, dialog[open] *')]
+        .filter((el) => !el.parentElement?.closest('svg'))
         .map((el) => el.getBoundingClientRect())
         .filter((r) => r.width > 0 && r.right > width + 1)
       return { scroll: document.documentElement.scrollWidth - width, wide: wide.length }
@@ -69,7 +71,7 @@ test('the record form keeps its room on a phone on its side and with large text'
       return { top: Math.round(r.top), bottom: Math.round(r.bottom), height: Math.round(r.height), vh: innerHeight }
     })
 
-  // Phone on its side: the nav steps aside on /add, the save bar is one slim row at the bottom
+  // The nav steps aside on /add at every size; on its side the save bar is one slim row at the bottom
   for (const size of [{ width: 667, height: 375 }, { width: 932, height: 430 }]) {
     await page.setViewportSize(size)
     await page.goto('/add')
@@ -79,19 +81,20 @@ test('the record form keeps its room on a phone on its side and with large text'
     expect(b.bottom, `${size.width}: bar at the bottom edge`).toBe(b.vh)
     expect(b.height, `${size.width}: slim bar`).toBeLessThanOrEqual(72)
   }
-  // The nav is back on every other page, and on /add when the screen is tall
+  // The nav is back on every other page
   await page.goto('/')
   await expect(nav).toBeVisible()
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/add')
-  await expect(nav).toBeVisible()
+  await expect(page.getByRole('button', { name: 'บันทึก', exact: true })).toBeEnabled()
+  await expect(nav).toBeHidden()
   const tall = await bar()
-  expect(tall.bottom, 'bar above the nav').toBeLessThanOrEqual(tall.vh - 64)
+  expect(tall.bottom, 'bar at the bottom edge').toBe(tall.vh)
 
   // 320 px: the date quick picks stay together on one line
   await page.setViewportSize({ width: 320, height: 640 })
-  const top = (name: string) => page.getByRole('button', { name, exact: true }).evaluate((el) => Math.round(el.getBoundingClientRect().top))
-  expect(await top('เมื่อวาน')).toBe(await top('วันนี้'))
+  const top = (name: RegExp) => page.getByRole('button', { name }).evaluate((el) => Math.round(el.getBoundingClientRect().top))
+  expect(await top(/^เมื่อวาน$/)).toBe(await top(/^วันนี้/))
 
   // Large text on the dashboard: the header buttons wrap instead of widening the page
   await page.setViewportSize({ width: 390, height: 844 })
@@ -104,10 +107,10 @@ test('the record form keeps its room on a phone on its side and with large text'
 test('plates and customer names are never cut in lists', async ({ page }) => {
   test.skip(test.info().project.name !== 'phone', 'phone layout only')
   await signIn(page)
-  // Row plates, customer names and times (RecordRow, DebtRow), debt card names and customer card names: fully shown
+  // Plates and customer names of the rows, debt card names and customer card names: fully shown
   const cut = () =>
     page.evaluate(() =>
-      [...document.querySelectorAll('main button:has(.bg-wash-subtle, .bg-polish-subtle) .text-subheading:not(.tabular-nums), main button:has(.bg-wash-subtle, .bg-polish-subtle) span.text-caption:not(.truncate), main article h2, main li button .font-semibold, main a .text-heading')]
+      [...document.querySelectorAll('main .plate-frame, main [data-who], main article h2, main li button .font-semibold, main li .text-subheading')]
         .filter((el) => el.scrollWidth > el.clientWidth + 1 || getComputedStyle(el).textOverflow === 'ellipsis')
         .map((el) => el.textContent),
     )
@@ -128,24 +131,29 @@ test('tables fit iPad Pro portrait and small laptops, and scroll with large text
   await signIn(page)
   // Seed records ("ทดสอบ …") over the whole year, so the list is never empty
   const history = `/history?m=0&q=${encodeURIComponent('ทดสอบ')}`
-  const edits = page.locator('main table').getByRole('button', { name: /^แก้ไข / })
+  const rows = page.locator('main table').getByRole('button', { name: /ดูรายละเอียด/ })
   const sideways = () => page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
 
-  // iPad Pro portrait: the side nav leaves 720 px, too little for the table, so the list
-  await page.setViewportSize({ width: 1024, height: 1366 })
+  // Tablet held upright: lines, with their details beside them
+  await page.setViewportSize({ width: 800, height: 1180 })
   await page.goto(history)
-  await expect(page.getByRole('button', { name: /แตะเพื่อแก้ไข/ }).first()).toBeVisible()
+  await expect(page.getByRole('button', { name: /แตะเพื่อดูรายละเอียด/ }).first()).toBeVisible()
   await expect(page.locator('main table')).toHaveCount(0)
-  expect(await sideways(), 'no sideways scroll at 1024').toBeLessThanOrEqual(0)
+  expect(await sideways(), 'no sideways scroll at 800').toBeLessThanOrEqual(0)
 
-  // From 1280 the table, with every edit button inside its card
-  await page.setViewportSize({ width: 1280, height: 800 })
-  await expect(edits.first()).toBeVisible()
-  const outside = await page.evaluate(() => {
-    const card = document.querySelector('main table')!.parentElement!.getBoundingClientRect()
-    return [...document.querySelectorAll('main table button')].filter((b) => b.getBoundingClientRect().right > card.right + 1).length
-  })
-  expect(outside, 'edit buttons outside the table card at 1280').toBe(0)
+  // From 1000 a table, all of it inside its card beside the calendar: the page itself is as
+  // tall as the window
+  for (const [width, height] of [[1024, 1366], [1180, 800], [1280, 800]]) {
+    await page.setViewportSize({ width, height })
+    await expect(rows.first()).toBeVisible()
+    const cut = await page.evaluate(() => {
+      const card = document.querySelector('main table')!.parentElement!
+      return { sideways: card.scrollWidth - card.clientWidth, down: document.documentElement.scrollHeight - innerHeight }
+    })
+    expect(cut.sideways, `the table fits its card at ${width}`).toBeLessThanOrEqual(0)
+    expect(cut.down, `the page fits the window at ${width}`).toBeLessThanOrEqual(0)
+    expect(await sideways(), `no sideways scroll at ${width}`).toBeLessThanOrEqual(0)
+  }
 
   // Text 200%: the table scrolls sideways inside its card (it was cut off), the page does not
   await page.evaluate(() => (document.documentElement.style.fontSize = '200%'))
@@ -157,7 +165,7 @@ test('tables fit iPad Pro portrait and small laptops, and scroll with large text
   expect(await sideways(), 'no page scroll with text 200%').toBeLessThanOrEqual(0)
   await page.evaluate(() => (document.documentElement.style.fontSize = ''))
 
-  // Customer names in the table are 44 px targets (they were 21 px). The CI seed has no
+  // Customers in the list are 44 px targets (they were 21 px), the whole row of them. The CI seed has no
   // customers, so add one and remove it afterwards (service key, local only)
   const who = `ทดสอบ E2E-T ${`${Date.now() % 10000}`.padStart(4, '0')}`
   try {
@@ -165,12 +173,16 @@ test('tables fit iPad Pro portrait and small laptops, and scroll with large text
     await page.getByRole('button', { name: 'เพิ่มลูกค้า' }).first().click()
     const form = page.getByRole('dialog', { name: 'เพิ่มลูกค้า' })
     await form.getByRole('textbox', { name: /ชื่อลูกค้า/ }).fill(who)
-    await form.getByRole('button', { name: 'บันทึก', exact: true }).click()
-    await expect(page.getByRole('heading', { level: 1, name: who })).toBeVisible()
+    await form.getByRole('button', { name: 'บันทึกลูกค้า' }).click()
+    await expect(page.getByRole('heading', { level: 2, name: who })).toBeVisible()
     await page.goto('/customers')
-    const name = page.locator('main table tbody').getByRole('link', { name: who })
-    await expect(name).toBeVisible()
-    expect((await name.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+    const name = page.getByRole('button', { name: who, exact: true })
+    const row = page.getByRole('list', { name: 'รายชื่อลูกค้า' }).getByRole('listitem').filter({ has: name })
+    await expect(row).toBeVisible()
+    const { height } = (await row.boundingBox())!
+    expect(height).toBeGreaterThanOrEqual(44)
+    await row.click({ position: { x: 3, y: height / 2 } })
+    await expect(name).toHaveAttribute('aria-pressed', 'true')
   } finally {
     const { url, serviceKey } = localSupabase()
     await fetch(`${url}/rest/v1/customers?name=like.${encodeURIComponent('ทดสอบ E2E-T*')}`, {
@@ -179,26 +191,29 @@ test('tables fit iPad Pro portrait and small laptops, and scroll with large text
     })
   }
 
-  // The month and year pickers share a line, and with large text take one each (not cut short)
+  // The two months of the export share a line, and with large text take one each (not cut short)
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.goto('/history')
-  const month = page.getByLabel('ช่วงเวลา: เดือน')
-  const year = page.getByLabel('ช่วงเวลา: ปี')
-  expect((await year.boundingBox())!.y).toBe((await month.boundingBox())!.y)
+  await page.goto('/history?export=1')
+  const from = page.getByLabel('ตั้งแต่', { exact: true })
+  const to = page.getByLabel('ถึง', { exact: true })
+  await expect(to).toBeVisible()
+  await animationsDone(page) // the dialog fades in
+  expect((await to.boundingBox())!.y).toBe((await from.boundingBox())!.y)
   await page.evaluate(() => (document.documentElement.style.fontSize = '200%'))
-  const m = (await month.boundingBox())!
-  expect((await year.boundingBox())!.y).toBeGreaterThanOrEqual(m.y + m.height)
+  const m = (await from.boundingBox())!
+  expect((await to.boundingBox())!.y).toBeGreaterThanOrEqual(m.y + m.height)
 })
 
-test('pages are accessible in the light theme too', async ({ page }, info) => {
-  await page.addInitScript(() => localStorage.setItem('car-care-theme', 'light'))
+// Light is the default, which every other check here runs in
+test('pages are accessible in the dark theme too', async ({ page }, info) => {
+  await page.addInitScript(() => localStorage.setItem('car-care-theme', 'dark'))
   await signIn(page)
   for (const path of ['/', '/add', '/debts', '/history', '/customers']) {
     await page.goto(path)
     // Wait for the page itself, not for the network to go quiet: the dashboard asks an
     // outside weather service that can be slow, which made networkidle flaky
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
-    await expectAccessible(page, info, `light ${path}`)
+    await expectAccessible(page, info, `dark ${path}`)
   }
 })
 
@@ -209,18 +224,24 @@ test('the edit and export dialogs are accessible', async ({ page }, info) => {
   await expectAccessible(page, info, 'export dialog')
   // A seed record ("ทดสอบ …"): tests running alongside never delete those
   await page.goto(`/history?m=0&q=${encodeURIComponent('ทดสอบ')}`)
-  await page.getByRole('button', { name: /แตะเพื่อแก้ไข|^แก้ไข / }).first().click()
-  await expect(page.getByRole('dialog', { name: /แก้ไขราย/ })).toBeVisible()
-  await expectAccessible(page, info, 'edit dialog')
+  const edit = await openHistoryRow(page, /ทดสอบ/)
+  await expectAccessible(page, info, 'edit a record')
+  await openOtherFields(edit)
+  await expectAccessible(page, info, 'edit a record, every field')
+  await edit.getByRole('button', { name: 'ลบ', exact: true }).click()
+  await expectAccessible(page, info, 'before a delete')
 })
 
 test('a car can be recorded with the keyboard only (AC-34-2)', async ({ page }, info) => {
   const plate = uniquePlate(info, 'K')
   await signIn(page)
   await page.goto('/add')
-  // Start from the plate field the way the skip link / Tab order would reach it
+  // Start from the plate field the way the skip link / Tab order would reach it. Shown first:
+  // for a moment the streamed page waits in a hidden box, where keys go nowhere
+  await expect(page.getByLabel(/^ป้ายทะเบียน/)).toBeVisible()
   await page.getByLabel(/^ป้ายทะเบียน/).focus()
   await page.keyboard.type(plate)
+  await page.keyboard.press('Tab') // the job (ล้างรถ is chosen already)
   await page.keyboard.press('Tab') // car type group (first option)
   await page.keyboard.press('Space') // รถเก๋ง
   await expect(page.getByRole('radio', { name: 'รถเก๋ง' })).toHaveAttribute('aria-checked', 'true')
